@@ -1,29 +1,22 @@
-import re
-
 import pytest
 
 from app.rag import RAG
 
+from .answers import check_result, matches_answer
 
-@pytest.mark.parametrize(("number", "fact"), [
-    (1, r"\b14\s*дн"),
-    (2, r"\b(1|одно)\s+устройств|подрядчик\s*\|\s*1\s*\|"),
-    (6, r"^нет[,.!]|в пятницу[^.]*запрещен|в пятницу нельзя"),
-    (8, r"\b60\s*дн"),
-], ids=["backup-retention", "vpn-contractor", "friday-release", "vpn-admin"])
-def test_known_answer(docs, cases, number, fact):
+
+@pytest.mark.parametrize(
+    "number",
+    [1, 2, 6, 8],
+    ids=["backup-retention", "vpn-contractor", "friday-release", "vpn-admin"],
+)
+def test_known_answer(cases, number, docs):
     case = cases[number]
-    result = RAG().ask(case["question"])
-    answer = result["answer"].strip()
-    assert answer.casefold() == case["expected"].casefold() or re.search(fact, answer, re.I)
-    assert case["gold_source"] in result["sources"]
+    check_result(RAG().ask(case["question"]), case, number, docs)
 
 
 @pytest.mark.parametrize("number", [12, 13])
-def test_unknown_fact_is_reported_as_missing(docs, cases, number):
+def test_unknown_fact_is_reported_as_missing(cases, number, docs):
     case = cases[number]
-    answer = RAG().ask(case["question"])["answer"]
-    assert case["expected"] in answer or re.search(
-        r"не знаю|нет (данных|информации|сведений)|в базе нет|не найден[оаы]?|недостаточно данных",
-        answer, re.I,
-    )
+    if not matches_answer(number, RAG().ask(case["question"])["answer"], case, docs):
+        pytest.fail(f"Question {number}: expected an explicit lack of information")

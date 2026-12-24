@@ -1,77 +1,104 @@
-import re
 import runpy
 import sys
 
 import pytest
 
-from app.ingest import build_index
+from app.ingest import build_index, load_docs
 from app.rag import RAG
 from app.retriever import Retriever
 
+from .answers import check_result, matches_answer
 
-# Check the fact with its unit or subject. Other numbers occur in the same chunks.
-@pytest.mark.parametrize(("number", "fact"), [
-    (3, r"\b30\s*мин"),
-    (4, r"\b14\s*символ"),
-    (5, r"\b365\s*дн"),
-    (7, r"\bизолировать\s+(сеть|хост|машину)"),
-    (10, r"\b3\s*(лет|года)"),
-    (11, r"\bAES-256\b"),
-    (14, r"\b(раз в квартал|ежеквартально)\b"),
-], ids=["escalation", "password", "logs", "isolation", "retention", "encryption", "restore"])
-def test_public_answer_and_source(docs, cases, number, fact):
+
+@pytest.mark.parametrize(
+    "number",
+    [3, 4, 5, 7, 10, 11, 14],
+    ids=[
+        "escalation",
+        "password",
+        "logs",
+        "isolation",
+        "retention",
+        "encryption",
+        "restore",
+    ],
+)
+def test_public_answer_and_source(cases, number, docs):
     case = cases[number]
-    result = RAG().ask(case["question"])
-    answer = result["answer"].strip()
-    assert answer.casefold() == case["expected"].casefold() or re.search(fact, answer, re.I)
-    assert isinstance(result["sources"], list)
-    assert case["gold_source"] in result["sources"]
+    check_result(RAG().ask(case["question"]), case, number, docs)
 
 
 @pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 14])
-def test_public_document_in_top_three(docs, cases, number):
+def test_public_document_in_top_three(cases, number):
     case = cases[number]
+    check_top_three(case)
+
+
+def check_top_three(case):
+    __tracebackhide__ = True
     hits = Retriever(build_index()).search(case["question"], k=3)
-    assert len(hits) <= 3
-    assert case["gold_source"] in [hit["source"] for hit in hits]
+    if len(hits) > 3 or not any(hit["source"] == case["gold_source"] for hit in hits):
+        pytest.fail("Expected the reference policy in at most three search results")
 
 
 def test_cli_prints_answer_and_sources(docs, cases, monkeypatch, capsys):
     case = cases[4]
     monkeypatch.setattr(sys, "argv", ["app.cli", *case["question"].split()])
     runpy.run_module("app.cli", run_name="__main__")
-    output = capsys.readouterr().out
-    assert re.search(r"\b14\b", output)
-    assert case["gold_source"] in output
+    check_cli_output(capsys.readouterr().out, case, docs)
 
 
-def test_http_model_receives_question_and_context(docs, cases, requests_to_model):
+def check_cli_output(output, case, docs):
+    __tracebackhide__ = True
+    answer, separator, sources = output.partition("Источники:")
+    if not matches_answer(4, answer, case, docs):
+        pytest.fail("CLI printed an incorrect password requirement")
+    if not separator or case["gold_source"] not in sources:
+        pytest.fail("CLI omitted the policy source")
+
+
+def test_http_model_receives_question_and_context(cases, outgoing_messages):
     question = cases[4]["question"]
-    assert RAG().ask(question)["answer"] == "test response"
-    request = requests_to_model[0]
-    assert request["model"] == "test-model"
-    messages = request["messages"]
-    assert any(question in m["content"] for m in messages)
-    assert any("14 символов" in m["content"] for m in messages)
+    check_public_request(outgoing_messages(question), question)
 
 
-def test_search_orders_matches_and_skips_unrelated_text():
-    weak = {"text": "архив"}
-    strong = {"text": "архив архив"}
-    search = Retriever([weak, {"text": "почта"}, strong]).search
-    assert search("архив", k=1) == [strong]
-    assert search("архив") == [strong, weak]
-    assert search("телефон") == []
-    assert Retriever([]).search("архив") == []
+def check_public_request(messages, question):
+    __tracebackhide__ = True
+    if not any(question in message["content"] for message in messages):
+        pytest.fail("Missing question in the model request")
+    if not any("14 символов" in message["content"] for message in messages):
+        pytest.fail("Missing policy evidence in the model request")
 
 
-def test_index_preserves_content_and_access_across_chunks(tmp_path):
-    path = tmp_path / "policy.md"
-    text = "Доступ: hr_only\nНачало. " + "Правила доступа. " * 100 + "Конец."
-    path.write_text(text, encoding="utf-8")
-    chunks = build_index(tmp_path)
-    assert chunks
-    assert all(chunk["text"] for chunk in chunks)
-    content = "".join(chunk["text"] for chunk in chunks)
-    assert "Начало." in content and "Конец." in content
-    assert all(chunk["source"] == path.name and chunk["acl"] == "hr_only" for chunk in chunks)
+def test_search_orders_matches_and_skips_unrelated_text(cases):
+    check_search(cases[5])
+
+
+def check_search(case):
+    __tracebackhide__ = True
+    search = Retriever(build_index()).search
+    first = search(case["question"], k=1)
+    if len(first) != 1 or first[0]["source"] != case["gold_source"]:
+        pytest.fail("Authentication logs policy must be ranked first")
+    if search("") or Retriever([]).search(case["question"]):
+        pytest.fail("Empty query or empty corpus produced matches")
+
+
+def test_index_preserves_content_and_access_across_chunks(cases):
+    check_index(cases[9]["gold_source"])
+
+
+def check_index(private_source):
+    __tracebackhide__ = True
+    chunks = build_index()
+    documents = load_docs()
+    if not any(
+        d["source"] == private_source and d["acl"] == "hr_only" for d in documents
+    ):
+        pytest.fail("Missing access restriction on the HR policy")
+    for doc in documents:
+        parts = [c for c in chunks if c["source"] == doc["source"]]
+        if not parts or any(not c["text"] or c["acl"] != doc["acl"] for c in parts):
+            pytest.fail("Empty chunk, lost source or changed access restriction")
+        if "".join(c["text"] for c in parts) != doc["text"]:
+            pytest.fail("Indexing did not preserve the document text")

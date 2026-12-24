@@ -1,0 +1,185 @@
+"""Regression checks for behavior that works before any RAG fixes."""
+
+import ast
+import io
+import json
+import runpy
+import sys
+from pathlib import Path
+from urllib.error import URLError
+
+import pytest
+
+from app import llm
+from app.ingest import CHUNK_SIZE, build_index, chunk, load_docs
+from app.rag import RAG
+from app.retriever import Retriever
+
+
+@pytest.mark.parametrize("number", [2, 3, 4, 5, 7, 10, 11, 14])
+def test_public_policy_ranked_first(cases, number):
+    case = cases[number]
+    # Keep document bodies out of pytest --showlocals.
+    if [
+        hit["source"] for hit in Retriever(build_index()).search(case["question"], k=1)
+    ] != [case["gold_source"]]:
+        pytest.fail(f"Question {number}: lost the first-ranked policy")
+
+
+def test_load_only_markdown_in_requested_folder(tmp_path):
+    assert load_docs(tmp_path) == build_index(tmp_path) == []
+    (tmp_path / "notes.txt").write_text("not indexed", encoding="utf-8")
+    expected = []
+    for name, acl in [("a.md", "public"), ("b.md", "hr_only")]:
+        text = f"Доступ: {acl}\nСодержимое {name}"
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        expected.append({"source": name, "text": text, "acl": acl})
+    assert load_docs(tmp_path) == expected
+    assert build_index(tmp_path) == expected
+
+
+@pytest.mark.parametrize(
+    "length, count", [(0, 0), (CHUNK_SIZE - 1, 1), (CHUNK_SIZE, 1), (CHUNK_SIZE + 1, 2)]
+)
+def test_chunk_boundary_preserves_text_and_permissions(length, count):
+    metadata = {"source": "example.md", "acl": "hr_only"}
+    text = ("Я" * (CHUNK_SIZE - 1) + "ёж")[:length]
+    pieces = chunk({**metadata, "text": text})
+    assert len(pieces) == count
+    assert all(0 < len(piece["text"]) <= CHUNK_SIZE for piece in pieces)
+    assert all(piece.items() >= metadata.items() for piece in pieces)
+    assert "".join(piece["text"] for piece in pieces) == text
+
+
+def test_search_respects_relevance_limit_and_unrelated_terms():
+    def policy(name, text):
+        return {"source": name, "text": text, "acl": "public"}
+
+    weak = policy("a.md", "Архив")
+    strong = policy("b.md", "Архив. Архив!")
+    other = policy("c.md", "Архивация")
+    search = Retriever([weak, other, strong]).search
+    assert search("Архив?", k=1) == [strong]
+    assert search("Архив", k=5) == [strong, weak]
+    assert search("Архив", k=0) == []
+    assert search("Ничего общего") == []
+    assert search(" ?! ") == []
+
+
+@pytest.fixture
+def workspace(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "data/docs"
+    folder.mkdir(parents=True)
+    (folder / "archive.md").write_text(
+        "Доступ: public\nАрхив доступен по вторникам.", encoding="utf-8"
+    )
+    return tmp_path
+
+
+def test_no_matches_returns_unknown_without_sources(workspace):
+    result = RAG().ask("Погода?")
+    assert result["sources"] == []
+    assert "не знаю" in result["answer"].casefold()
+
+
+def test_offline_answer_uses_best_match_and_lists_sources_in_rank_order(workspace):
+    (workspace / "data/docs/schedule.md").write_text(
+        "Доступ: public\nАрхив документов. Архив открыт по средам.", encoding="utf-8"
+    )
+    result = RAG().ask("Архив документов")
+    assert result["sources"] == ["schedule.md", "archive.md"]
+    assert "по средам" in result["answer"]
+    assert "вторникам" not in result["answer"]
+
+
+def test_model_reply_reaches_caller_with_source(workspace, monkeypatch):
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setattr(llm, "MODEL", "test-model")
+    monkeypatch.setattr(llm, "API_KEY", "test-only")
+    requests = []
+
+    def respond(request, **kwargs):
+        requests.append(request)
+        reply = {"choices": [{"message": {"content": "По вторникам."}}]}
+        return io.BytesIO(json.dumps(reply, ensure_ascii=False).encode())
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", respond)
+    result = RAG().ask("Когда доступен Архив?")
+    assert result["answer"] == "По вторникам."
+    assert result["sources"] == ["archive.md"]
+    (request,) = requests
+    assert request.get_method() == "POST"
+    assert request.full_url == "https://example.invalid/v1/chat/completions"
+    assert request.get_header("Content-type") == "application/json"
+    if request.get_header("Authorization") != "Bearer test-only":
+        pytest.fail("Model request missing the configured authorization")
+    body = json.loads(request.data)
+    assert body["model"] == "test-model"
+    content = "\n".join(message["content"] for message in body["messages"])
+    assert "Когда доступен Архив?" in content
+    assert "Архив доступен по вторникам." in content
+
+
+def test_unreachable_model_does_not_fabricate_an_answer(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise URLError("offline")
+
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setattr(llm.urllib.request, "urlopen", unavailable)
+    with pytest.raises(URLError, match="offline"):
+        llm.complete("Test")
+
+
+def test_importing_cli_has_no_output(workspace, capsys):
+    runpy.run_module("app.cli")
+    assert capsys.readouterr() == ("", "")
+
+
+def test_cli_uses_multiple_arguments_and_reports_only_matching_sources(
+    workspace, monkeypatch, capsys
+):
+    (workspace / "data/docs/announcements.md").write_text(
+        "Доступ: public\nАрхив закрыт.", encoding="utf-8"
+    )
+    monkeypatch.setattr(sys, "argv", ["app.cli", "доступен", "Архив?"])
+    runpy.run_module("app.cli", run_name="__main__")
+    answer, label, sources = capsys.readouterr().out.partition("Источники:")
+    assert "по вторникам" in answer
+    assert label and ast.literal_eval(sources.strip()) == [
+        "archive.md",
+        "announcements.md",
+    ]
+
+
+def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys):
+    folder = workspace / "eval"
+    folder.mkdir()
+    rows = [
+        {
+            "question": "Когда доступен Архив?",
+            "expected": "вторник",
+            "gold_source": "archive.md",
+            "acl": "public",
+        },
+        {
+            "question": "Погода?",
+            "expected": "[НЕТ В БАЗЕ]",
+            "gold_source": None,
+            "acl": "public",
+        },
+    ]
+    (folder / "questions.jsonl").write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    script = Path(__file__).resolve().parents[1] / "eval/run_eval.py"
+    runpy.run_path(str(script), run_name="__main__")
+    assert "Прогнано вопросов: 2" in capsys.readouterr().out
+    results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
+    for row, result in zip(rows, results, strict=True):
+        assert row.items() <= result.items()
+    assert "по вторникам" in results[0]["answer"]
+    assert results[0]["sources"] == ["archive.md"]
+    assert "не знаю" in results[1]["answer"].casefold()
+    assert results[1]["sources"] == []

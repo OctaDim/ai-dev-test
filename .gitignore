@@ -19,6 +19,26 @@ ENV/
 !.env.template
 .envrc
 
+# Local credentials and private keys
+.netrc
+.pypirc
+.aws/
+.ssh/
+.secrets/
+credentials.json
+service-account.json
+service_account.json
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+
 # Packaging
 build/
 dist/

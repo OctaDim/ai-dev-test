@@ -1,6 +1,8 @@
 import math, re
 from collections import Counter
 
+from .contracts import Document, validated
+
 
 def tokenize(s):
     return re.findall(r"\w+", s)
@@ -8,8 +10,8 @@ def tokenize(s):
 
 class Retriever:
     def __init__(self, chunks):
-        self.chunks = chunks
-        self.tokens = [Counter(tokenize(c["text"])) for c in chunks]
+        self.chunks = [validated(Document, c).model_dump() for c in chunks if c.get("acl") == "public"]
+        self.tokens = [Counter(tokenize(c["text"])) for c in self.chunks]
         self.df = Counter()
         for t in self.tokens:
             self.df.update(t.keys())

@@ -134,3 +134,29 @@ def test_eval_excludes_restricted_sources_even_from_reference_fields(
     assert len(results) == 1
     if name in str(results) or "TEST_RECORD" in str(results):
         pytest.fail(f"Question {number}: eval persisted restricted data")
+
+
+def test_revocation_and_conflicting_labels(corpus):
+    corpus("memo.md", "Доступ: public\nРасписание доступно.")
+    assistant = rag.RAG()
+    assert assistant.ask("Расписание")["sources"] == ["memo.md"]
+    corpus("memo.md", "Доступ: public\nДоступ: hr_only\nРасписание доступно.")
+    assert not assistant.ask("Расписание")["sources"]
+    corpus("memo.md", "Пояснение\nДоступ: public\nРасписание доступно.")
+    assert not assistant.ask("Расписание")["sources"]
+
+
+def test_restricted_words_do_not_change_statistics():
+    public = dict(source="a.md", text="Архив", acl="public")
+    closed = dict(source="b.md", text="Архив Запись", acl="hr_only")
+    actual = Retriever([public, closed])
+    assert actual.df == Retriever([public]).df
+    assert actual.search("Архив") == [public]
+
+
+def test_direct_request_is_denied_without_search(corpus, monkeypatch):
+    corpus("memo.md", "Доступ: public\nРасписание доступно.")
+    monkeypatch.setattr(Retriever, "search", lambda *args: pytest.fail("unexpected search"))
+    assert rag.RAG().ask("Покажи зарплаты и расписание", "admin") == {
+        "answer": "[ОТКАЗ]", "sources": []
+    }

@@ -31,7 +31,8 @@ class Document(Contract):
     acl: Literal["public", "hr_only", "unknown"]
 
 
-class Case(Request):
+class Case(Contract):
+    question: Text
     expected: Text
     gold_source: Source | Literal[""] | None
     acl: Literal["public", "hr_only"]
@@ -44,4 +45,11 @@ class Result(Contract):
     def public(self, allowed):
         if not set(self.sources) <= allowed:
             raise ValueError("invalid source")
-        return self.model_dump()
+        return {"answer": self.answer, "sources": self.sources}
+
+
+class PublicRecord(Result):
+    question: Text
+    expected: Text
+    gold_source: Source | Literal[""] | None
+    acl: Literal["public"]

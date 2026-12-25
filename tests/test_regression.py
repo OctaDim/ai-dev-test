@@ -117,7 +117,7 @@ def test_backup_retention_synonyms(question):
     assert hits and hits[0]["source"] == "backup_policy.md"
     assert result["sources"][0] == "backup_policy.md"
     assert re.search(
-        r"(?:баз\w* данных|\bбд\b)[^.]*хран\w*[^.]*\b14 дней\b",
+        r"(?=[^.]*\b(?:копи\w*|бэкап\w*))(?=[^.]*\b(?:баз\w* данных|бд\b))[^.]*хран\w*[^.]*\b14 дней\b",
         result["answer"].casefold(),
     )
 

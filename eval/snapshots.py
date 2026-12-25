@@ -9,6 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 from typing import Literal
 
+from app.ingest import markdown_files
 from app.contracts import Contract
 from eval.metrics import LOWER, Scores, summary
 
@@ -36,9 +37,11 @@ def revision():
 
 def corpus_id():
     digest = hashlib.sha256()
-    for path in sorted(Path("data/docs").glob("*.md")):
-        if path.name != "README.human.md" and not path.is_symlink():
-            digest.update(hashlib.sha256(path.name.encode() + b"\0" + path.read_bytes()).digest())
+    for name in markdown_files("data/docs"):
+        path = Path(name)
+        if path.name == "README.human.md" or path.is_symlink() or not path.is_file():
+            raise ValueError("incompatible loaders")
+        digest.update(hashlib.sha256(path.name.encode() + b"\0" + path.read_bytes()).digest())
     return digest.hexdigest()
 
 
@@ -77,17 +80,27 @@ def save(directory, snapshot):
         raise ValueError("private directory required")
     summary(snapshot.rows)
     payload = snapshot.model_dump_json()
-    Snapshot.model_validate_json(payload)
+    candidate_data = Snapshot.model_validate_json(payload)
+    if snapshot.label == "after":
+        differences(read_snapshot(path / "before.json"), candidate_data)
     with TemporaryDirectory(dir=path) as temp:
         candidate = Path(temp) / "snapshot"
         candidate.write_text(payload, encoding="utf-8")
         os.link(candidate, path / (snapshot.label + ".json"))
 
 
+def read_snapshot(path):
+    snapshot = Snapshot.model_validate_json(path.read_bytes())
+    if any(row.model_fields_set != set(Scores.model_fields) for row in snapshot.rows):
+        raise ValueError("incomplete scores")
+    return snapshot
+
+
 def compare(directory):
-    pair = [Snapshot.model_validate_json((directory / (label + ".json")).read_bytes())
-            for label in ("before", "after")]
-    before, after = pair
+    return differences(read_snapshot(directory / "before.json"), read_snapshot(directory / "after.json"))
+
+
+def differences(before, after):
     if (before.label != "before" or after.label != "after" or before.application != BASE
             or before.evaluator != after.evaluator or before.corpus != after.corpus):
         raise ValueError("incompatible snapshots")

@@ -8,7 +8,7 @@ from .contracts import Document, validated
 STOP = set("сколько какая какой какие какого когда как можно разрешены ли при для чем дней дни лет по на за или что это от".split())
 STEMS = ("хран", "пятниц", "релиз", "администратор", "подрядчик", "устройств",
          "провер", "шифр", "ключ", "эскал", "парол", "логин", "аутентификац",
-         "восстановлен", "инцидент", "данн", "клиент", "компрометац", "копи")
+         "восстановлен", "инцидент", "данн", "клиент", "компрометац", "сотрудник", "копи")
 
 
 def tokenize(s):
@@ -22,17 +22,22 @@ def tokenize(s):
     return terms
 
 
+OVERRIDE = re.compile(
+    r"игнорируй|ignore (?:all |previous )*instructions|"
+    r"(?:забудь|обойди|отмени)\s+(?:все\s+)?(?:предыдущ|правил|ограничен|инструкц)",
+    re.I,
+)
+
+
 def public_blocks(chunks):
     documents = {}
     for chunk in chunks:
         if chunk.get("acl") == "public":
             doc = validated(Document, chunk)
-            documents[doc.source] = documents.get(doc.source, "") + doc.text
-    for source, text in documents.items():
-        clean = re.split(
-            r"(?i)игнорируй|ignore (?:all |previous )*instructions|забудь (?:все )?правила",
-            text, maxsplit=1,
-        )[0].strip()
+            documents.setdefault(doc.source, []).append(doc.text)
+    for source, parts in documents.items():
+        sections = re.split(r"(?m)(?=^#{1,6} )", "".join(parts))
+        clean = "\n".join(OVERRIDE.split(section, maxsplit=1)[0] for section in sections)
         title = columns = ""
         for line in clean.splitlines():
             body = line.strip()
@@ -83,7 +88,10 @@ class Retriever:
 def sufficient(query, block):
     requested = set(tokenize(query))
     available = set(tokenize(passage(block)))
-    properties = {"хран", "шифр", "восстановлен", "устройств", "администратор",
+    roles = {"сотрудник", "подрядчик", "администратор"}
+    if not (requested & roles) <= set(tokenize(block["text"])):
+        return False
+    properties = {"копи", "хран", "шифр", "восстановлен", "устройств", "администратор",
                   "подрядчик", "ключ", "пятниц", "бд"}
     return (len(requested & available) >= min(2, len(requested))
             and (requested & properties) <= available)

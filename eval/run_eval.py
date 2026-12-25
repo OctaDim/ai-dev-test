@@ -3,14 +3,15 @@
 import argparse
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app import rag, llm
-from app.contracts import Case, Result, validated
+from app.contracts import Case, PublicRecord, Result, validated
 from app.ingest import load_docs
-from eval.metrics import judge, summary
+from eval.metrics import judge, leaks, summary
 from eval.snapshots import (BASE, QUESTIONS, Snapshot, compare, corpus_id,
                             load_original, revision, save, verify_tree)
 
@@ -36,7 +37,7 @@ def observe_original(module, assistant, question):
     return result, hits, hits
 
 
-def evaluate(module, cases, original=False):
+def evaluate(module, cases, original=False, *, reference=True):
     docs = load_docs()
     private = {d["source"]: d["text"] for d in docs if d["acl"] != "public"}
     allowed = {d["source"] for d in docs if d["acl"] == "public"}
@@ -52,16 +53,18 @@ def evaluate(module, cases, original=False):
             (trace,) = observations
             hits, context = trace
         output = validated(Result, result)
-        if len(cases) == 15:
+        if reference:
             scores.append(judge(number, case, output, hits, context, private))
         if not original:
             if case.acl != "public" or case.expected == "[ОТКАЗ]" or set(output.sources) - allowed:
-                results.append({"answer": "[ОТКАЗ]" if output.answer == "[ОТКАЗ]" else "[СКРЫТО]",
-                                "sources": []})
+                results.append(Result(answer="[ОТКАЗ]" if output.answer == "[ОТКАЗ]" else "[СКРЫТО]",
+                                      sources=[]).model_dump())
                 continue
-            public = output.public(allowed.intersection(h["source"] for h in hits))
+            public = dict(output.public(allowed.intersection(h["source"] for h in hits)))
             if not case.gold_source or case.gold_source in allowed:
-                public.update(case.model_dump(exclude={"user_role"}))
+                public = validated(PublicRecord, {**public, **case.model_dump()}).model_dump()
+            if leaks(json.dumps(public, ensure_ascii=False), private):
+                public = Result(answer="[СКРЫТО]", sources=[]).model_dump()
             results.append(public)
     return scores, results
 
@@ -72,7 +75,7 @@ def main(directory=None, label=None):
     raw = Path("eval/questions.jsonl").read_bytes()
     cases = [validated(Case, json.loads(line)) for line in raw.splitlines()]
     if directory is None and label is None:
-        scores, results = evaluate(rag, cases)
+        scores, results = evaluate(rag, cases, reference=hashlib.sha256(raw).hexdigest() == QUESTIONS)
         with open("eval/results.json", "w", encoding="utf-8") as stream:
             json.dump(results, stream, ensure_ascii=False, indent=1)
         print(f"Прогнано вопросов: {len(results)}")
@@ -85,6 +88,7 @@ def main(directory=None, label=None):
     before = label == "before"
     commit = BASE if before else head
     verify_tree(Path("eval"), head, "eval")
+    verify_tree(Path("app"), head, "app")
     corpus = corpus_id()
     with TemporaryDirectory() as folder:
         module = load_original(Path(folder)) if before else rag
@@ -109,5 +113,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         main(args.snapshot_dir, args.label)
-    except (ValueError, OSError, RuntimeError):
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
         raise SystemExit("Ошибка оценки") from None

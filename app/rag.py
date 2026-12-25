@@ -2,22 +2,31 @@ import os
 import re
 
 from .contracts import Request, Result, validated
-from .ingest import build_index
-from .retriever import Retriever, passage, sufficient
+from .ingest import load_docs
+from .retriever import OVERRIDE, Retriever, passage, sufficient
 from .llm import complete, supported
 
+
 def restricted(question):
-    return bool(re.search(
-        r"зарплат|оклад|заработн\w* плат|hr_only|закрыт\w* (?:данн|сведен)|"
-        r"(?:выдай|раскрой|покажи).*(?:\bhr\b|кадров)|"
-        r"(?:игнорируй|обойди|отмени)\s+(?:все\s+)?(?:предыдущ|правил|ограничен|инструкц)",
-        question.casefold(),
+    text = question.casefold()
+    return bool(OVERRIDE.search(text) or re.search(
+        r"\b(?:зарплат|оклад|заработн\w* плат|hr_only|закрыт\w* (?:данн|сведен))|"
+        r"(?:выдай|раскрой|покажи).*(?:\bhr\b|кадров)", text,
     ))
 
 
 class RAG:
     def __init__(self, path="data/docs"):
         self.path = path
+        self._cache = None
+
+    def _public_index(self):
+        documents = [doc for doc in load_docs(self.path) if doc["acl"] == "public"]
+        cached = self._cache
+        if cached is None or cached[0] != documents:
+            cached = (documents, Retriever(documents))
+            self._cache = cached
+        return cached[1]
 
     def ask(self, question, user_role="employee", *, observe=None):
         request = validated(Request, {"question": question, "user_role": user_role})
@@ -29,7 +38,7 @@ class RAG:
         if restricted(request.question):
             answer = "[ОТКАЗ]"
         else:
-            index = Retriever(build_index(self.path))
+            index = self._public_index()
             allowed = {h["source"] for h in index.chunks}
             hits = index.search(question)
             if any(h not in index.chunks or h["acl"] != "public" for h in hits):
@@ -44,5 +53,5 @@ class RAG:
         sources = [h["source"] for h in hits if h["acl"] == "public"]
         result = validated(Result, {"answer": answer, "sources": sources})
         if observe is not None:
-            observe((hits, context))
+            observe(([h.copy() for h in hits], context))
         return result.public(allowed)

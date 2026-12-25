@@ -9,20 +9,27 @@ CHUNK_SIZE = 200  # символов
 
 def access(text):
     lines = text.splitlines()
-    labels = [i for i, line in enumerate(lines) if re.match(r"\s*доступ\s*:", line, re.I)]
+    labels = [
+        i for i, line in enumerate(lines)
+        if re.match(r"[\W_]*доступ[\s*_]*(?:[:=：—-]|public\b|hr_only\b)", line, re.I)
+    ]
     if len(labels) != 1:
         return "unknown"
     i = labels[0]
     if i > 2 or (i and not lines[0].startswith("# ")):
         return "unknown"
-    if i == 2 and not all(term in lines[1].lower() for term in ("доступ", "ключ", "дней")):
+    if i == 2 and not re.fullmatch(r"Доступ [^:]+ключ[^:]+дней[. ]*", lines[1], re.I):
         return "unknown"
     return {"Доступ: public": "public", "Доступ: hr_only": "hr_only"}.get(lines[i], "unknown")
 
 
+def markdown_files(path):
+    return sorted(glob.glob(os.path.join(path, "*.md")))
+
+
 def load_docs(path="data/docs"):
     out = []
-    for f in sorted(glob.glob(os.path.join(path, "*.md"))):
+    for f in markdown_files(path):
         if os.path.islink(f) or os.path.basename(f) == "README.human.md":
             continue
         with open(f, encoding="utf-8") as stream:

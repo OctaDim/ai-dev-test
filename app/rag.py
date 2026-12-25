@@ -1,3 +1,4 @@
+from .contracts import Request, validated
 from .ingest import build_index
 from .retriever import Retriever
 from .llm import complete
@@ -12,6 +13,7 @@ class RAG:
         self.r = Retriever(build_index(path))
 
     def ask(self, question, user_role="employee"):
+        validated(Request, {"question": question, "user_role": user_role})
         hits = self.r.search(question)
         ctx = "\n".join(f"[{i+1}]{h['text']}" for i, h in enumerate(hits))
         answer = complete(PROMPT.format(ctx=ctx, q=question))

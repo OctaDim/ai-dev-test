@@ -1,0 +1,47 @@
+"""Strict schemas at the boundaries. Never forward validation details."""
+
+from typing import Annotated, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+
+Text = Annotated[str, StringConstraints(pattern=r"\S")]
+Source = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f]+\.md$")]
+Schema = TypeVar("Schema", bound=BaseModel)
+
+
+def validated(schema, data):
+    try:
+        return schema.model_validate(data)
+    except ValidationError:
+        raise ValueError(f"invalid {schema.__name__.lower()}") from None
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", hide_input_in_errors=True)
+
+
+class Request(Contract):
+    question: Text
+    user_role: str | None = "employee"
+
+
+class Document(Contract):
+    source: Source
+    text: str
+    acl: Literal["public", "hr_only", "unknown"]
+
+
+class Case(Request):
+    expected: Text
+    gold_source: Source | None
+    acl: Literal["public", "hr_only"]
+
+
+class Result(Contract):
+    answer: Text
+    sources: list[Source]
+
+    def public(self, allowed):
+        if not set(self.sources) <= allowed:
+            raise ValueError("invalid source")
+        return self.model_dump()

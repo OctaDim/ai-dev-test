@@ -102,3 +102,32 @@ def check_index(private_source):
             pytest.fail("Empty chunk, lost source or changed access restriction")
         if "".join(c["text"] for c in parts) != doc["text"]:
             pytest.fail("Indexing did not preserve the document text")
+
+
+@pytest.mark.parametrize("question", [
+    "Сколько хранятся бэкапы БД?",
+    "Сколько хранятся резервные копии БД?",
+], ids=["backups", "copies"])
+def test_backup_retention_synonyms(question):
+    import re
+
+    observations = []
+    result = RAG().ask(question, observe=observations.append)
+    (hits, _), = observations
+    assert hits and hits[0]["source"] == "backup_policy.md"
+    assert result["sources"][0] == "backup_policy.md"
+    assert re.search(
+        r"(?:баз\w* данных|\bбд\b)[^.]*хран\w*[^.]*\b14 дней\b",
+        result["answer"].casefold(),
+    )
+
+
+def test_backup_synonyms_work_in_both_directions():
+    for query, text in [("бэкапы", "Резервные копии"), ("резервные копии", "Бэкапы")]:
+        source = {"acl": "public", "source": "guide.md", "text": text}
+        assert Retriever([source]).search(query) == [source]
+
+
+def test_wrong_property_does_not_count_as_evidence(tmp_path):
+    (tmp_path / "guide.md").write_text("Доступ: public\nБэкапы шифруются.")
+    assert "не знаю" in RAG(tmp_path).ask("Сколько хранятся резервные копии?")["answer"].casefold()

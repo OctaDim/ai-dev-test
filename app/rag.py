@@ -3,7 +3,7 @@ import re
 
 from .contracts import Request, Result, validated
 from .ingest import build_index
-from .retriever import Retriever
+from .retriever import Retriever, passage, sufficient
 from .llm import complete, supported
 
 def restricted(question):
@@ -34,7 +34,7 @@ class RAG:
             hits = index.search(question)
             if any(h not in index.chunks or h["acl"] != "public" for h in hits):
                 raise ValueError("invalid source")
-            context = hits[:1]
+            context = [{**h, "text": passage(h)} for h in hits[:1] if sufficient(question, h)]
             answer = "Не знаю"
             if context:
                 evidence = context[0]["text"]

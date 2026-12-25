@@ -55,7 +55,7 @@ def endpoint():
 
 
 def _mock(evidence):
-    return evidence
+    return evidence.splitlines()[-1]
 
 
 def complete(question, evidence):
@@ -87,7 +87,7 @@ def supported(answer, evidence):
     # Only entire evidence or a contiguous phrase completing the statement.
     text = answer.strip().casefold()
     source = evidence.strip().casefold()
-    return text == source or (
+    return text in (source, source.splitlines()[-1]) or (
         text.startswith("по ") and source.endswith(" " + text)
         and re.fullmatch(r"по [а-яё]+\.", text) is not None
     )

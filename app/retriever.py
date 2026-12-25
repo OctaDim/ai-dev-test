@@ -2,7 +2,6 @@ import math
 import re
 from collections import Counter
 
-from typing import Iterator
 from .contracts import Document, validated
 
 
@@ -12,7 +11,7 @@ STEMS = ("хран", "пятниц", "релиз", "администратор",
          "восстановлен", "инцидент", "данн", "клиент", "компрометац", "копи")
 
 
-def tokenize(s: str) -> list[str]:
+def tokenize(s):
     text = s.casefold().replace("ё", "е")
     text = re.sub(r"\b(?:б[эе]кап\w*|резервн\w*\s+копи\w*)\b", "копи", text)
     text = re.sub(r"\bбаз\w*\s+данных\b", "бд", text)
@@ -23,8 +22,8 @@ def tokenize(s: str) -> list[str]:
     return terms
 
 
-def public_blocks(chunks: list[dict[str, str]]) -> Iterator[dict[str, str]]:
-    documents: dict[str, str] = {}
+def public_blocks(chunks):
+    documents = {}
     for chunk in chunks:
         if chunk.get("acl") == "public":
             doc = validated(Document, chunk)
@@ -57,19 +56,19 @@ def public_blocks(chunks: list[dict[str, str]]) -> Iterator[dict[str, str]]:
             yield block
 
 
-def passage(block: dict[str, str]) -> str:
+def passage(block):
     return "\n".join(filter(None, (block.get("heading"), block["text"])))
 
 
 class Retriever:
-    def __init__(self, chunks: list[dict[str, str]]) -> None:
+    def __init__(self, chunks):
         self.chunks = list(public_blocks(chunks))
         self.tokens = [Counter(tokenize(passage(c))) for c in self.chunks]
-        self.df: Counter[str] = Counter()
+        self.df = Counter()
         for t in self.tokens:
             self.df.update(t.keys())
 
-    def search(self, query: str, k: int=10) -> list[dict[str, str]]:
+    def search(self, query, k=10):
         q = tokenize(query)
         n = len(self.chunks)
         scored = []
@@ -81,7 +80,7 @@ class Retriever:
         return [c for _, c in scored[:k]]
 
 
-def sufficient(query: str, block: dict[str, str]) -> bool:
+def sufficient(query, block):
     requested = set(tokenize(query))
     available = set(tokenize(passage(block)))
     properties = {"хран", "шифр", "восстановлен", "устройств", "администратор",

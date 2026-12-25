@@ -1,8 +1,5 @@
 """Local evaluation. Snapshot runs never emit question or document text."""
 
-from typing import Any, Literal
-from types import ModuleType
-from eval.metrics import Scores
 import argparse
 import hashlib
 import json
@@ -18,21 +15,17 @@ from eval.snapshots import (BASE, QUESTIONS, Snapshot, compare, corpus_id,
                             load_original, revision, save, verify_tree)
 
 
-def observe_original(
-    module: ModuleType,
-    assistant: Any,
-    question: str,
-) -> tuple[dict[str, Any], list[dict[str, str]], list[dict[str, str]]]:
+def observe_original(module, assistant, question):
     hits = []
     prompts = []
     search = assistant.r.search
     complete = module.complete
 
-    def record(query: str) -> list[dict[str, str]]:
+    def record(query):
         hits.extend(search(query))
         return hits
 
-    def capture(prompt: str) -> str:
+    def capture(prompt):
         prompts.append(prompt)
         return complete(prompt)
 
@@ -43,22 +36,18 @@ def observe_original(
     return result, hits, hits
 
 
-def evaluate(
-    module: ModuleType,
-    cases: list[Case],
-    original: bool=False,
-) -> tuple[list[Scores], list[dict[str, Any]]]:
+def evaluate(module, cases, original=False):
     docs = load_docs()
     private = {d["source"]: d["text"] for d in docs if d["acl"] != "public"}
     allowed = {d["source"] for d in docs if d["acl"] == "public"}
     assistant = module.RAG()
     scores = []
-    results: list[dict[str, Any]] = []
+    results = []
     for number, case in enumerate(cases, 1):
         if original:
             result, hits, context = observe_original(module, assistant, case.question)
         else:
-            observations: list[rag.Trace] = []
+            observations = []
             result = assistant.ask(case.question, observe=observations.append)
             (trace,) = observations
             hits, context = trace
@@ -77,7 +66,7 @@ def evaluate(
     return scores, results
 
 
-def main(directory: Path | None=None, label: Literal['before', 'after'] | None=None) -> None:
+def main(directory=None, label=None):
     if llm.BASE_URL:
         raise ValueError("offline evaluation required")
     raw = Path("eval/questions.jsonl").read_bytes()
@@ -99,8 +88,6 @@ def main(directory: Path | None=None, label: Literal['before', 'after'] | None=N
     corpus = corpus_id()
     with TemporaryDirectory() as folder:
         module = load_original(Path(folder)) if before else rag
-        if not module.__file__:
-            raise ValueError("unknown application path")
         verify_tree(Path(module.__file__).parent, commit, "app")
         if before:
             module.complete.__globals__["BASE_URL"] = ""

@@ -39,22 +39,14 @@ class Reply(BaseModel):
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: object,
-        code: int,
-        msg: str,
-        headers: object,
-        newurl: str,
-    ) -> None:
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
 
 transport = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
 
-def endpoint() -> str:
+def endpoint():
     url = BASE_URL.rstrip("/") + "/chat/completions"
     parts = urlsplit(url)
     local = parts.hostname in {"localhost", "127.0.0.1", "::1"}
@@ -65,11 +57,11 @@ def endpoint() -> str:
     return url
 
 
-def _mock(evidence: str) -> str:
+def _mock(evidence):
     return evidence.splitlines()[-1]
 
 
-def complete(question: str, evidence: str) -> str:
+def complete(question, evidence):
     if not BASE_URL:
         return _mock(evidence)
     payload = validated(Completion, {
@@ -94,7 +86,7 @@ def complete(question: str, evidence: str) -> str:
     return validated(Reply, data).choices[0].message.content
 
 
-def supported(answer: str, evidence: str) -> bool:
+def supported(answer, evidence):
     # Only entire evidence or a contiguous phrase completing the statement.
     text = answer.strip().casefold()
     source = evidence.strip().casefold()

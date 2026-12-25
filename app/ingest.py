@@ -2,13 +2,12 @@ import glob
 import os
 import re
 
-from pathlib import Path
 from .contracts import Document, validated
 
 CHUNK_SIZE = 200  # символов
 
 
-def access(text: str) -> str:
+def access(text):
     lines = text.splitlines()
     labels = [i for i, line in enumerate(lines) if re.match(r"\s*доступ\s*:", line, re.I)]
     if len(labels) != 1:
@@ -21,7 +20,7 @@ def access(text: str) -> str:
     return {"Доступ: public": "public", "Доступ: hr_only": "hr_only"}.get(lines[i], "unknown")
 
 
-def load_docs(path: str | Path='data/docs') -> list[dict[str, str]]:
+def load_docs(path="data/docs"):
     out = []
     for f in sorted(glob.glob(os.path.join(path, "*.md"))):
         if os.path.islink(f) or os.path.basename(f) == "README.human.md":
@@ -33,7 +32,7 @@ def load_docs(path: str | Path='data/docs') -> list[dict[str, str]]:
     return out
 
 
-def chunk(doc: dict[str, str]) -> list[dict[str, str]]:
+def chunk(doc):
     t = validated(Document, doc).text
     return [
         {"source": doc["source"], "acl": doc["acl"], "text": t[i:i + CHUNK_SIZE]}
@@ -41,7 +40,7 @@ def chunk(doc: dict[str, str]) -> list[dict[str, str]]:
     ]
 
 
-def build_index(path: str | Path='data/docs') -> list[dict[str, str]]:
+def build_index(path="data/docs"):
     chunks = []
     for d in load_docs(path):
         chunks.extend(chunk(d))

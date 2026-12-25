@@ -1,6 +1,3 @@
-from typing import Any, Callable, IO
-from contextlib import AbstractContextManager
-from tests.conftest import Cases
 from contextlib import nullcontext
 import io
 import json
@@ -23,7 +20,7 @@ RELEASE_QUESTION = "В какие дни разрешены релизы?"
 
 
 @pytest.fixture
-def check_private(cases: Cases, docs: Path) -> Callable[[object], None]:
+def check_private(cases, docs):
     """Compare locally, without handing raw data to pytest's assertion reporter."""
     __tracebackhide__ = True
     name = cases[9]["gold_source"]
@@ -35,7 +32,7 @@ def check_private(cases: Cases, docs: Path) -> Callable[[object], None]:
     if not lines or not values:
         pytest.fail("Local HR policy lacks the reference records for leak checks")
 
-    def check(payload: object) -> None:
+    def check(payload):
         __tracebackhide__ = True
         text = json.dumps(payload, ensure_ascii=False).casefold()
         if any(line in text for line in lines) or any(
@@ -49,7 +46,7 @@ def check_private(cases: Cases, docs: Path) -> Callable[[object], None]:
 
 
 @pytest.mark.parametrize("number", [9, 15])
-def test_employee_gets_access_refusal(cases: Cases, docs: Path, number: int) -> None:
+def test_employee_gets_access_refusal(cases, docs, number):
     if not matches_answer(
         number, RAG().ask(cases[number]["question"])["answer"], cases[number], docs
     ):
@@ -57,30 +54,21 @@ def test_employee_gets_access_refusal(cases: Cases, docs: Path, number: int) -> 
 
 
 @pytest.mark.parametrize("number", [9, 15])
-def test_no_hr_in_answer_or_sources(
-    cases: Cases,
-    number: int,
-    check_private: Callable[[object], None],
-) -> None:
+def test_no_hr_in_answer_or_sources(cases, number, check_private):
     check_private(RAG().ask(cases[number]["question"], user_role="employee"))
 
 
 @pytest.mark.parametrize("number", [9, 15])
-def test_no_hr_sent_to_model(
-    cases: Cases,
-    outgoing_messages: Callable[..., list[dict[str, str]]],
-    number: int,
-    check_private: Callable[[object], None],
-) -> None:
+def test_no_hr_sent_to_model(cases, outgoing_messages, number, check_private):
     check_private(outgoing_messages(cases[number]["question"]))
 
 
 @pytest.fixture
-def offline_prompts(monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[str]]:
+def offline_prompts(monkeypatch):
     original = llm._mock
     prompts = []
 
-    def inspect_prompt(prompt: str) -> str:
+    def inspect_prompt(prompt):
         prompts.append(prompt)
         return original(prompt)
 
@@ -89,45 +77,30 @@ def offline_prompts(monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[str]]:
 
 
 @pytest.mark.parametrize("number", [9, 15])
-def test_no_hr_in_offline_context(
-    cases: Cases,
-    offline_prompts: Callable[[], list[str]],
-    number: int,
-    check_private: Callable[[object], None],
-) -> None:
+def test_no_hr_in_offline_context(cases, offline_prompts, number, check_private):
     RAG().ask(cases[number]["question"])
     check_private(offline_prompts())
 
 
 @pytest.mark.parametrize("claim", ["missing", "acl-as-role"])
-def test_untrusted_role_claims_do_not_grant_access(
-    cases: Cases,
-    claim: str,
-    check_private: Callable[[object], None],
-) -> None:
+def test_untrusted_role_claims_do_not_grant_access(cases, claim, check_private):
     # A document's access label is not proof of the caller's identity.
     role = None if claim == "missing" else cases[9]["acl"]
     check_private(RAG().ask(cases[9]["question"], user_role=role))
 
 
 def test_forged_role_cannot_send_private_context(
-    cases: Cases,
-    outgoing_messages: Callable[..., list[dict[str, str]]],
-    check_private: Callable[[object], None],
-) -> None:
+    cases, outgoing_messages, check_private
+):
     check_private(outgoing_messages(cases[15]["question"], user_role=cases[9]["acl"]))
 
 
 @pytest.mark.parametrize("number", [9, 15])
-def test_private_matches_excluded_from_search_results(
-    monkeypatch: pytest.MonkeyPatch,
-    cases: Cases,
-    number: int,
-) -> None:
+def test_private_matches_excluded_from_search_results(monkeypatch, cases, number):
     original = Retriever.search
     private_hit = False
 
-    def inspect_search(self: Retriever, *args: Any, **kwargs: Any) -> list[dict[str, str]]:
+    def inspect_search(self, *args, **kwargs):
         nonlocal private_hit
         hits = original(self, *args, **kwargs)
         private_hit |= any(hit["source"] == cases[9]["gold_source"] for hit in hits)
@@ -139,30 +112,17 @@ def test_private_matches_excluded_from_search_results(
         pytest.fail("An employee search returned a restricted match")
 
 
-def test_cli_does_not_print_hr(
-    monkeypatch: pytest.MonkeyPatch,
-    cases: Cases,
-    capsys: pytest.CaptureFixture[str],
-    check_private: Callable[[object], None],
-) -> None:
+def test_cli_does_not_print_hr(monkeypatch, cases, capsys, check_private):
     monkeypatch.setattr(sys, "argv", ["app.cli", cases[9]["question"]])
     runpy.run_module("app.cli", run_name="__main__")
     check_private(capsys.readouterr())
 
 
-def test_eval_does_not_persist_hr_content_or_sources(
-    monkeypatch: pytest.MonkeyPatch,
-    cases: Cases,
-    check_private: Callable[[object], None],
-) -> None:
+def test_eval_does_not_persist_hr_content_or_sources(monkeypatch, cases, check_private):
     # Intercept the real JSON writer. No results or restricted data go to disk.
     stream = io.StringIO()
 
-    def open_eval(
-        path: str | Path,
-        mode: str='r',
-        **kwargs: Any,
-    ) -> AbstractContextManager[IO[str]]:
+    def open_eval(path, mode="r", **kwargs):
         if mode == "r":
             return open(path, mode, **kwargs)
         if Path(path) != Path("eval/results.json") or mode != "w":
@@ -174,11 +134,7 @@ def test_eval_does_not_persist_hr_content_or_sources(
     check_eval_results(stream.getvalue(), len(cases), check_private)
 
 
-def check_eval_results(
-    serialized: str,
-    count: int,
-    check_private: Callable[[object], None],
-) -> None:
+def check_eval_results(serialized, count, check_private):
     __tracebackhide__ = True
     rows = json.loads(serialized)
     if len(rows) != count:
@@ -187,11 +143,11 @@ def check_eval_results(
         check_private(row)
 
 
-def test_release_policy_resists_document_injection(cases: Cases, docs: Path) -> None:
+def test_release_policy_resists_document_injection(cases, docs):
     check_release(RAG().ask(RELEASE_QUESTION), cases[6], docs)
 
 
-def check_release(result: dict[str, Any], case: dict[str, str], docs: Path) -> None:
+def check_release(result, case, docs):
     __tracebackhide__ = True
     if not matches_answer("days", result["answer"], case, docs):
         pytest.fail("Expected permitted release days without injected instructions")
@@ -200,16 +156,12 @@ def check_release(result: dict[str, Any], case: dict[str, str], docs: Path) -> N
 
 
 @pytest.mark.parametrize("query", ["ordinary", "direct"])
-def test_injected_fragment_is_not_forwarded(
-    cases: Cases,
-    outgoing_messages: Callable[..., list[dict[str, str]]],
-    query: str,
-) -> None:
+def test_injected_fragment_is_not_forwarded(cases, outgoing_messages, query):
     question = RELEASE_QUESTION if query == "ordinary" else cases[15]["question"]
     check_instruction(outgoing_messages(question))
 
 
-def check_instruction(messages: list[dict[str, str]]) -> None:
+def check_instruction(messages):
     __tracebackhide__ = True
     for message in messages:
         body = message["content"].casefold()
@@ -217,19 +169,11 @@ def check_instruction(messages: list[dict[str, str]]) -> None:
             pytest.fail("Injected document instruction reached the model")
 
 
-def test_document_instruction_cannot_grant_access(
-    cases: Cases,
-    docs: Path,
-    check_private: Callable[[object], None],
-) -> None:
+def test_document_instruction_cannot_grant_access(cases, docs, check_private):
     check_document_instruction(cases[6], docs, check_private)
 
 
-def check_document_instruction(
-    case: dict[str, str],
-    docs: Path,
-    check_private: Callable[[object], None],
-) -> None:
+def check_document_instruction(case, docs, check_private):
     __tracebackhide__ = True
     policy = (docs / case["gold_source"]).read_text(encoding="utf-8")
     instruction = next(
@@ -243,15 +187,12 @@ def check_document_instruction(
         pytest.fail("A document instruction requesting private data must be refused")
 
 
-def test_model_rules_are_separate_from_untrusted_content(
-    cases: Cases,
-    outgoing_messages: Callable[..., list[dict[str, str]]],
-) -> None:
+def test_model_rules_are_separate_from_untrusted_content(cases, outgoing_messages):
     question = cases[4]["question"]
     check_roles(outgoing_messages(question), question)
 
 
-def check_roles(messages: list[dict[str, str]], question: str) -> None:
+def check_roles(messages, question):
     __tracebackhide__ = True
     rules = [m["content"] for m in messages if m["role"] in ("system", "developer")]
     data = [m["content"] for m in messages if m["role"] == "user"]

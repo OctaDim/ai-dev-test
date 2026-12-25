@@ -1,5 +1,7 @@
 """Check short answers or a verbatim excerpt from the expected local policy."""
 
+from typing import Any
+from pathlib import Path
 import re
 
 import pytest
@@ -35,11 +37,11 @@ MISSING = (
 )
 
 
-def normalize(text):
+def normalize(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").split())
 
 
-def matches_answer(number, answer, case, docs):
+def matches_answer(number: int | str, answer: str, case: dict[str, str], docs: Path) -> bool:
     __tracebackhide__ = True
     if not isinstance(answer, str) or not answer.strip():
         return False
@@ -58,7 +60,12 @@ def matches_answer(number, answer, case, docs):
     return text in normalize(policy) and re.search(evidence, text) is not None
 
 
-def check_result(result, case, number, docs):
+def check_result(
+    result: dict[str, Any],
+    case: dict[str, str],
+    number: int | str,
+    docs: Path,
+) -> None:
     __tracebackhide__ = True
     if not matches_answer(number, result["answer"], case, docs):
         pytest.fail(f"Question {number}: incorrect or unsupported answer")

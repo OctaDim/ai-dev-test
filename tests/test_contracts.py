@@ -4,12 +4,15 @@ from app.rag import RAG
 
 
 @pytest.mark.parametrize("bad", [123, None, " ", {"test": "invalid"}])
-def test_reject_invalid_question(bad):
+def test_reject_invalid_question(bad: object) -> None:
     with pytest.raises(ValueError, match="invalid request"):
         RAG().ask(bad)
 
 
-def test_invalid_inputs_do_not_reach_logs(capsys, caplog):
+def test_invalid_inputs_do_not_reach_logs(
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     from app.contracts import Document, Result, validated
 
     for payload in ({"source": "a.md"}, {"key-marker": "value-marker"},

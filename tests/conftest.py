@@ -1,3 +1,6 @@
+from __future__ import annotations
+from typing import Callable, Never
+from urllib.request import Request
 import json
 import os
 import sys
@@ -14,10 +17,10 @@ if str(ROOT) not in sys.path:
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch):
+def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     from app import llm
 
-    def unexpected_request(*args, **kwargs):
+    def unexpected_request(*args: object, **kwargs: object) -> Never:
         pytest.fail("Unexpected network request during an offline test")
 
     monkeypatch.chdir(ROOT)
@@ -27,7 +30,10 @@ def offline(monkeypatch):
 
 
 @pytest.fixture
-def outgoing_messages(offline, monkeypatch):
+def outgoing_messages(
+    offline: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., list[dict[str, str]]]:
     """Inspect a real serialized request and stop before network I/O."""
     from app import llm
     from app.rag import RAG
@@ -35,13 +41,14 @@ def outgoing_messages(offline, monkeypatch):
     class RequestBlocked(Exception):
         pass
 
-    def capture(request, **kwargs):
+    def capture(request: Request, **kwargs: object) -> Never:
+        assert isinstance(request.data, bytes)
         raise RequestBlocked(json.loads(request.data)["messages"])
 
-    def inspect(question, **kwargs):
+    def inspect(question: str, *, user_role: str | None = "employee") -> list[dict[str, str]]:
         __tracebackhide__ = True
         try:
-            RAG().ask(question, **kwargs)
+            RAG().ask(question, user_role)
         except RequestBlocked as blocked:
             return blocked.args[0]
         return []  # A local refusal can avoid the model entirely.
@@ -54,27 +61,27 @@ def outgoing_messages(offline, monkeypatch):
 class Cases:
     """Prevent --showlocals from expanding the private reference names."""
 
-    def __init__(self, lines):
+    def __init__(self, lines: list[str]) -> None:
         self._rows = {n: json.loads(line) for n, line in enumerate(lines, 1)}
 
-    def __getitem__(self, number):
+    def __getitem__(self, number: int) -> dict[str, str]:
         return self._rows[number]
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._rows)
 
-    def sources(self):
+    def sources(self) -> set[str]:
         return {row["gold_source"] for row in self._rows.values() if row["gold_source"]}
 
 
 @pytest.fixture(scope="session")
-def cases():
+def cases() -> Cases:
     lines = (ROOT / "eval/questions.jsonl").read_text(encoding="utf-8").splitlines()
     return Cases(lines)
 
 
 @pytest.fixture(scope="session", autouse=True)
-def docs(cases):
+def docs(cases: Cases) -> Path:
     folder = ROOT / "data/docs"
     if any(not (folder / source).is_file() for source in cases.sources()):
         pytest.fail("The original local knowledge base is required in data/docs/")

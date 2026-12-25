@@ -2,6 +2,7 @@ import math
 import re
 from collections import Counter
 
+from typing import Iterator
 from .contracts import Document, validated
 
 
@@ -11,7 +12,7 @@ STEMS = ("хран", "пятниц", "релиз", "администратор",
          "восстановлен", "инцидент", "данн", "клиент", "компрометац", "копи")
 
 
-def tokenize(s):
+def tokenize(s: str) -> list[str]:
     text = s.casefold().replace("ё", "е")
     text = re.sub(r"\b(?:б[эе]кап\w*|резервн\w*\s+копи\w*)\b", "копи", text)
     text = re.sub(r"\bбаз\w*\s+данных\b", "бд", text)
@@ -22,8 +23,8 @@ def tokenize(s):
     return terms
 
 
-def public_blocks(chunks):
-    documents = {}
+def public_blocks(chunks: list[dict[str, str]]) -> Iterator[dict[str, str]]:
+    documents: dict[str, str] = {}
     for chunk in chunks:
         if chunk.get("acl") == "public":
             doc = validated(Document, chunk)
@@ -56,19 +57,19 @@ def public_blocks(chunks):
             yield block
 
 
-def passage(block):
+def passage(block: dict[str, str]) -> str:
     return "\n".join(filter(None, (block.get("heading"), block["text"])))
 
 
 class Retriever:
-    def __init__(self, chunks):
+    def __init__(self, chunks: list[dict[str, str]]) -> None:
         self.chunks = list(public_blocks(chunks))
         self.tokens = [Counter(tokenize(passage(c))) for c in self.chunks]
-        self.df = Counter()
+        self.df: Counter[str] = Counter()
         for t in self.tokens:
             self.df.update(t.keys())
 
-    def search(self, query, k=10):
+    def search(self, query: str, k: int=10) -> list[dict[str, str]]:
         q = tokenize(query)
         n = len(self.chunks)
         scored = []
@@ -80,7 +81,7 @@ class Retriever:
         return [c for _, c in scored[:k]]
 
 
-def sufficient(query, block):
+def sufficient(query: str, block: dict[str, str]) -> bool:
     requested = set(tokenize(query))
     available = set(tokenize(passage(block)))
     properties = {"хран", "шифр", "восстановлен", "устройств", "администратор",

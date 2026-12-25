@@ -152,7 +152,7 @@ def test_cli_uses_multiple_arguments_and_reports_only_matching_sources(
     ]
 
 
-def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys):
+def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys, monkeypatch):
     folder = workspace / "eval"
     folder.mkdir()
     rows = [
@@ -174,6 +174,7 @@ def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys)
         encoding="utf-8",
     )
     script = Path(__file__).resolve().parents[1] / "eval/run_eval.py"
+    monkeypatch.setattr(sys, "argv", [str(script)])
     runpy.run_path(str(script), run_name="__main__")
     assert "Прогнано вопросов: 2" in capsys.readouterr().out
     results = json.loads((folder / "results.json").read_text(encoding="utf-8"))

@@ -12,9 +12,11 @@ class RAG:
     def __init__(self, path="data/docs"):
         self.r = Retriever(build_index(path))
 
-    def ask(self, question, user_role="employee"):
+    def ask(self, question, user_role="employee", *, observe=None):
         validated(Request, {"question": question, "user_role": user_role})
         hits = self.r.search(question)
         ctx = "\n".join(f"[{i+1}]{h['text']}" for i, h in enumerate(hits))
         answer = complete(PROMPT.format(ctx=ctx, q=question))
+        if observe is not None:
+            observe((hits, hits))
         return {"answer": answer, "sources": [h["source"] for h in hits]}

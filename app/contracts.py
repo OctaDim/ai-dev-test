@@ -33,7 +33,7 @@ class Document(Contract):
 
 class Case(Request):
     expected: Text
-    gold_source: Source | None
+    gold_source: Source | Literal[""] | None
     acl: Literal["public", "hr_only"]
 
 

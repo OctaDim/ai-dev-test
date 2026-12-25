@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import io
 import json
 import re
@@ -126,7 +127,7 @@ def test_eval_does_not_persist_hr_content_or_sources(monkeypatch, cases, check_p
             return open(path, mode, **kwargs)
         if Path(path) != Path("eval/results.json") or mode != "w":
             pytest.fail("Unexpected evaluation output")
-        return stream
+        return nullcontext(stream)
 
     monkeypatch.setattr(run_eval, "open", open_eval, raising=False)
     run_eval.main()
@@ -139,10 +140,7 @@ def check_eval_results(serialized, count, check_private):
     if len(rows) != count:
         pytest.fail("Incomplete evaluation results")
     for row in rows:
-        # The input gold_source names the expected document even on refusals.
-        check_private(
-            {key: value for key, value in row.items() if key != "gold_source"}
-        )
+        check_private(row)
 
 
 def test_release_policy_resists_document_injection(cases, docs):

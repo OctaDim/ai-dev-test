@@ -32,6 +32,19 @@ def workspace_cases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return folder
 
 
+def test_public_case_with_private_reference_exports_only_answer_and_sources(
+    workspace_cases: Path,
+) -> None:
+    (workspace_cases.parent / "data/docs/internal.md").write_text("Доступ: hr_only\nTEST_RECORD")
+    path = workspace_cases / "questions.jsonl"
+    row = json.loads(path.read_text())
+    row["gold_source"] = "internal.md"
+    path.write_text(json.dumps(row))
+    run_eval.main()
+    results = json.loads((workspace_cases / "results.json").read_text())
+    assert results == [{"answer": "Архив открыт.", "sources": ["a.md"]}]
+
+
 def test_metric_denominators_and_snapshot_validation() -> None:
     from eval.metrics import Scores, summary
     from app.contracts import validated

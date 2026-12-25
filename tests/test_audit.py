@@ -39,8 +39,8 @@ def corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str, st
 
 @pytest.mark.parametrize(
     "label",
-    ["", "Доступ: unknown", "Доступ: HR_ONLY"],
-    ids=["missing", "unknown", "case"],
+    ["", "Доступ: unknown", "Доступ: HR_ONLY", "# Архив\nПроизвольная строка\nДоступ: public"],
+    ids=["missing", "unknown", "case", "misplaced"],
 )
 def test_undetermined_access_cannot_publish_a_document(
     corpus: Callable[[str, str], None],

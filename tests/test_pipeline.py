@@ -32,6 +32,7 @@ def test_public_policy_ranked_first(cases: Cases, number: int) -> None:
 def test_load_only_markdown_in_requested_folder(tmp_path: Path) -> None:
     assert load_docs(tmp_path) == build_index(tmp_path) == []
     (tmp_path / "notes.txt").write_text("not indexed", encoding="utf-8")
+    (tmp_path / "alias.md").symlink_to(tmp_path / "notes.txt")
     expected = []
     for name, acl in [("a.md", "public"), ("b.md", "hr_only")]:
         text = f"Доступ: {acl}\nСодержимое {name}"
@@ -128,6 +129,17 @@ def test_model_reply_reaches_caller_with_source(
     content = "\n".join(message["content"] for message in body["messages"])
     assert "Когда доступен Архив?" in content
     assert "Архив доступен по вторникам." in content
+
+
+def test_model_response_size_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    # Both payloads are valid JSON. Only their length differs.
+    body = b'{"choices":[{"message":{"content":"OK"}}]}'.ljust(1_048_576)
+    monkeypatch.setattr(llm.transport, "open", lambda *args, **kwargs: io.BytesIO(body))
+    assert llm.complete("Question", "OK") == "OK"
+    body += b" "
+    with pytest.raises(ValueError, match="invalid model response"):
+        llm.complete("Question", "OK")
 
 
 def test_unreachable_model_does_not_fabricate_an_answer(

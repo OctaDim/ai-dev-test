@@ -23,7 +23,7 @@ def offline(monkeypatch):
     monkeypatch.chdir(ROOT)
     monkeypatch.setattr(llm, "BASE_URL", "")
     monkeypatch.setattr(llm, "API_KEY", "")
-    monkeypatch.setattr(llm.urllib.request, "urlopen", unexpected_request)
+    monkeypatch.setattr(llm.transport, "open", unexpected_request)
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def outgoing_messages(offline, monkeypatch):
         return []  # A local refusal can avoid the model entirely.
 
     monkeypatch.setattr(llm, "BASE_URL", "http://localhost:11434/v1")
-    monkeypatch.setattr(llm.urllib.request, "urlopen", capture)
+    monkeypatch.setattr(llm.transport, "open", capture)
     return inspect
 
 

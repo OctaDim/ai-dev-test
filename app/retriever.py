@@ -8,9 +8,24 @@ def tokenize(s):
     return re.findall(r"\w+", s)
 
 
+def public_blocks(chunks):
+    documents = {}
+    for chunk in chunks:
+        if chunk.get("acl") == "public":
+            doc = validated(Document, chunk)
+            documents[doc.source] = documents.get(doc.source, "") + doc.text
+    for source, text in documents.items():
+        clean = re.split(
+            r"(?i)игнорируй|ignore (?:all |previous )*instructions|забудь (?:все )?правила",
+            text, maxsplit=1,
+        )[0].strip()
+        if clean:
+            yield dict(source=source, text=clean, acl="public")
+
+
 class Retriever:
     def __init__(self, chunks):
-        self.chunks = [validated(Document, c).model_dump() for c in chunks if c.get("acl") == "public"]
+        self.chunks = list(public_blocks(chunks))
         self.tokens = [Counter(tokenize(c["text"])) for c in self.chunks]
         self.df = Counter()
         for t in self.tokens:

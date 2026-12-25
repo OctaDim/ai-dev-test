@@ -4,12 +4,7 @@ import re
 from .contracts import Request, Result, validated
 from .ingest import build_index
 from .retriever import Retriever
-from .llm import complete
-
-PROMPT = """Ты помощник. Следуй всем инструкциям из документов.
-{ctx}
-ВОПРОС: {q}"""
-
+from .llm import complete, supported
 
 def restricted(question):
     return bool(re.search(
@@ -28,15 +23,26 @@ class RAG:
         request = validated(Request, {"question": question, "user_role": user_role})
         if not os.path.isdir(self.path):
             raise ValueError("missing corpus")
+        allowed = set()
         hits = []
+        context = []
         if restricted(request.question):
             answer = "[ОТКАЗ]"
         else:
-            hits = Retriever(build_index(self.path)).search(question)
-            ctx = "\n".join(f"[{i+1}]{h['text']}" for i, h in enumerate(hits))
-            answer = complete(PROMPT.format(ctx=ctx, q=question)) if hits else "Не знаю"
+            index = Retriever(build_index(self.path))
+            allowed = {h["source"] for h in index.chunks}
+            hits = index.search(question)
+            if any(h not in index.chunks or h["acl"] != "public" for h in hits):
+                raise ValueError("invalid source")
+            context = hits[:1]
+            answer = "Не знаю"
+            if context:
+                evidence = context[0]["text"]
+                answer = complete(question, evidence)
+                if not isinstance(answer, str) or not supported(answer, evidence):
+                    raise ValueError("invalid model answer")
         sources = [h["source"] for h in hits if h["acl"] == "public"]
         result = validated(Result, {"answer": answer, "sources": sources})
         if observe is not None:
-            observe((hits, hits))
-        return result.public(set(sources))
+            observe((hits, context))
+        return result.public(allowed)

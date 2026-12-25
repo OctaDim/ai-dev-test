@@ -104,7 +104,7 @@ def test_model_reply_reaches_caller_with_source(workspace, monkeypatch):
         reply = {"choices": [{"message": {"content": "По вторникам."}}]}
         return io.BytesIO(json.dumps(reply, ensure_ascii=False).encode())
 
-    monkeypatch.setattr(llm.urllib.request, "urlopen", respond)
+    monkeypatch.setattr(llm.transport, "open", respond)
     result = RAG().ask("Когда доступен Архив?")
     assert result["answer"] == "По вторникам."
     assert result["sources"] == ["archive.md"]
@@ -126,9 +126,9 @@ def test_unreachable_model_does_not_fabricate_an_answer(monkeypatch):
         raise URLError("offline")
 
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
-    monkeypatch.setattr(llm.urllib.request, "urlopen", unavailable)
+    monkeypatch.setattr(llm.transport, "open", unavailable)
     with pytest.raises(URLError, match="offline"):
-        llm.complete("Test")
+        llm.complete("Test", "Evidence")
 
 
 def test_importing_cli_has_no_output(workspace, capsys):
@@ -184,3 +184,32 @@ def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys,
     assert results[0]["sources"] == ["archive.md"]
     assert "не знаю" in results[1]["answer"].casefold()
     assert results[1]["sources"] == []
+
+
+@pytest.mark.parametrize("payload", [
+    {"choices": [{"message": {"content": "Архив доступен ежедневно."}}]},
+    {"choices": [{"message": {"content": ""}}]},
+    {"choices": []},
+    {"error": "private-marker"},
+])
+def test_model_cannot_contradict_or_leak_data(workspace, monkeypatch, payload):
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setattr(llm.transport, "open", lambda *a, **kw: io.BytesIO(json.dumps(payload).encode()))
+    with pytest.raises(ValueError, match="invalid") as error:
+        RAG().ask("Когда доступен Архив?")
+    assert "private-marker" not in str(error.value)
+
+
+def test_unsupported_release_claim_is_rejected(monkeypatch):
+    monkeypatch.setattr(llm, "_mock", lambda text: "Релизы разрешены в любой день.")
+    with pytest.raises(ValueError, match="invalid"):
+        RAG().ask("В какие дни разрешены релизы?")
+
+
+@pytest.mark.parametrize("url", ["https://example.invalid/v1?token=test-only",
+                                 "https://example.invalid/test%2Donly", "http://example.invalid/v1"])
+def test_unsafe_destination_never_receives_key(monkeypatch, url):
+    monkeypatch.setattr(llm, "BASE_URL", url)
+    monkeypatch.setattr(llm, "API_KEY", "test-only")
+    with pytest.raises(ValueError, match="invalid"):
+        llm.complete("Test", "Evidence")

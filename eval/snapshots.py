@@ -71,8 +71,9 @@ def verify_tree(folder, commit, package):
 
 def save(directory, snapshot):
     path = directory.resolve(strict=True)
-    if (path.is_relative_to(Path.cwd()) or path.stat().st_mode & 0o077
-            or path.stat().st_uid != os.getuid()):
+    info = path.stat()
+    if (path.is_relative_to(Path.cwd()) or info.st_mode & 0o077
+            or info.st_uid != os.getuid()):
         raise ValueError("private directory required")
     summary(snapshot.rows)
     payload = snapshot.model_dump_json()

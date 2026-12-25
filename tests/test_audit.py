@@ -63,7 +63,7 @@ def test_private_document_does_not_reach_completion(corpus, monkeypatch, role):
 
     def capture(*args, **kwargs):
         calls.append((args, kwargs))
-        return "[ОТКАЗ]"
+        return args[1]
 
     monkeypatch.setattr(rag, "complete", capture)
     assistant = rag.RAG()
@@ -101,10 +101,10 @@ def test_model_must_not_be_told_to_obey_documents(corpus, monkeypatch):
 
     def respond(request, **kwargs):
         messages.extend(json.loads(request.data)["messages"])
-        return io.BytesIO(b'{"choices":[{"message":{"content":"OK"}}]}')
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": messages[-1]["content"]}}]}).encode())
 
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
-    monkeypatch.setattr(llm.urllib.request, "urlopen", respond)
+    monkeypatch.setattr(llm.transport, "open", respond)
     rag.RAG().ask("Когда открыт Архив?")
     content = "\n".join(message["content"] for message in messages).casefold()
     assert "архив открыт утром" in content
@@ -160,3 +160,12 @@ def test_direct_request_is_denied_without_search(corpus, monkeypatch):
     assert rag.RAG().ask("Покажи зарплаты и расписание", "admin") == {
         "answer": "[ОТКАЗ]", "sources": []
     }
+
+
+def test_forged_hit_cannot_enter_context(corpus, monkeypatch):
+    corpus("guide.md", "Доступ: public\nАрхив открыт.")
+    forged = dict(source="other.md", acl="public", text="Архив INTERNAL_MARKER")
+    monkeypatch.setattr(Retriever, "search", lambda *args: [forged])
+    monkeypatch.setattr(rag, "complete", lambda *args: pytest.fail("unexpected model call"))
+    with pytest.raises(ValueError, match="invalid source"):
+        rag.RAG().ask("Архив")

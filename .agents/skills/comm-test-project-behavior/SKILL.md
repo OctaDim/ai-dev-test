@@ -1,30 +1,33 @@
 ---
 name: comm-test-project-behavior
-description: Use when adding, fixing, changing or migrating application behavior; excludes harness mechanisms.
+description: Use when changing or assessing app behavior (features, fixes, refactors, hardening, migrations, optimization or metrics). Excludes harness mechanisms.
 ---
 
 # Test behavior
 
-Inputs: contract, scope, revision/environment, checks.
+Preserve purpose, scenarios and roles regardless of scores.
 
-При переносе приложения или смене реализации проверь сохраняемое поведение и старые состояния. Перед составлением или проверкой критериев либо сценариев такой приёмки прочитай файл `harness/common/skills/comm-test-project-behavior/references/migration-acceptance.md`.
+При риске изменения функций, совместимости, ограничений, выбора, ролей или
+подгонки под тесты либо метрики до затронутой правки или оценки прочитай файл
+`harness/common/skills/comm-test-project-behavior/references/preservation.md`.
 
-1. Identify each change's contract/regression risk; size grants no exemption.
-   Reuse sufficient tests; add/adapt gaps. For test design use
-   `comm-assess-project-tests`.
-2. New code, new/changed behavior and defects require TDD: behavioral RED,
-   minimal GREEN implementation, refactor with passing checks. Syntax/import/
-   environment failures do not establish RED.
-3. New functions require unit and integration tests: contract, neighboring
-   behavior, boundaries and errors.
-4. Behavior-preserving refactors need no artificial RED. Text-only changes need
-   link/syntax/rendering checks; add programmatic tests for significant gaps.
-   Treat condition/permission/dependency/format/startup edits as behavior changes.
-5. Missing infrastructure: create within scope or record an explicit prerequisite;
-   never omit testing. Missing authority blocks dependent work.
-6. Before finishing run the entire relevant set and assess coverage using
-   `comm-run-project-checks`.
+При переносе или смене реализации проверь поведение и старые состояния.
+До составления или проверки критериев либо сценариев такой приёмки прочитай файл
+`harness/common/skills/comm-test-project-behavior/references/migration-acceptance.md`.
 
-При создании или изменении Python-кода прочитай файл `harness/common/skills/comm-run-project-checks/references/python-static-checks.md` перед проверкой первого завершённого изменения. Применяй указанную процедуру в ходе разработки.
+1. Identify contract, revision, environment and risks regardless of size.
+   Reuse sufficient tests; fill gaps. For test design use `comm-assess-project-tests`.
+2. New code, behavior changes and defects require TDD. Behavioral RED, minimal
+   GREEN, then refactor while green. Syntax/import/environment failures cannot
+   establish RED. New functions require unit and integration tests for contract,
+   neighbors, boundaries and errors.
+3. No artificial RED for behavior-preserving refactors. Check text links,
+   syntax and rendering; automate significant gaps. Treat condition, permission,
+   dependency, format and startup edits as behavior changes.
+4. Supply missing infrastructure within scope or report blockers.
+   Before completion run all relevant tests and assess coverage using
+   `comm-run-project-checks`. Report evidence and gaps.
 
-Done: evidence supports the contract; disclose gaps. Harness procedures stay separate.
+Для нового/изменённого Python-кода до проверки первой завершённой правки
+прочитай файл `harness/common/skills/comm-run-project-checks/references/python-static-checks.md`
+и применяй при разработке.

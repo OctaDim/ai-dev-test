@@ -9,6 +9,7 @@ fi
 
 baseline=.docs/PROJECT_BASELINE.md
 manifest=.docs/HARNESS_FILES.sha256
+local_manifest=.docs/HARNESS_LOCAL.sha256
 installed=(.agents .claude harness AGENTS.md CLAUDE.md pytest.ini)
 [[ -f "$baseline" && -f "$manifest" && ! -L .docs ]] || exit 1
 if [[ $(grep -Ec '^[0-9a-f]{64}  ' "$baseline") != 11 ]] ||
@@ -29,7 +30,13 @@ done < <(sed -n '/^[0-9a-f]\{64\}  /p' "$baseline")
 # Сверяем весь набор, включая возможные новые файлы, до первого перемещения.
 special=$(find "${installed[@]}" ! -type d ! -type f -print -quit)
 [[ -z "$special" ]] || { echo "Проверьте тип файла $special" >&2; exit 1; }
-if ! find "${installed[@]}" -type f -print0 | sort -z | xargs -0 -r sha256sum | diff -U0 "$manifest" -; then
+manifests=("$manifest")
+if [[ -e "$local_manifest" || -L "$local_manifest" ]]; then
+    [[ -f "$local_manifest" && ! -L "$local_manifest" ]] || exit 1
+    manifests+=("$local_manifest")
+fi
+expected=$(sort -k2 "${manifests[@]}")
+if ! find "${installed[@]}" -type f -print0 | sort -z | xargs -0 -r sha256sum | diff -U0 <(printf '%s\n' "$expected") -; then
     echo "Установка изменилась. Разберите отличия вручную. Перенос отменён." >&2
     exit 1
 fi

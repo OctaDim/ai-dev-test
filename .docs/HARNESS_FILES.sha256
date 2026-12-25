@@ -221,9 +221,10 @@ f9bd542b5c9f2b4195333f552e122cc13b56300b3794cab8109675443a63eb01  .agents/skills
 52b7805c3b89f4b2119263bb79c0cc98c3feaaf8805f6875f36cce2246a3ec09  .agents/skills/comm-separate-application-config/README.human.md
 e9c43d44cb7a3714f7a18e71587af732ef72cf009d1e04957261506335732af0  .agents/skills/comm-separate-application-config/SKILL.md
 99759a7eeee0f6c924c5730a0c60b322ac288f4dec67315c1bb2ee36d2658a69  .agents/skills/comm-test-project-behavior/README.human.md
-81e077c6cbd84cfae0ccda6f92145980478775017d64106c9053d9334a8e1383  .agents/skills/comm-test-project-behavior/SKILL.md
+dfc355ae7b4327b9bb03b8f069556e7e9a0823229dc2004ac717ebc5c0263e59  .agents/skills/comm-test-project-behavior/SKILL.md
 eb3aae63ffab427a8506d98c09becc814a424707acf53d4f428c702634999150  .agents/skills/comm-test-project-behavior/references/README.human.md
 d9201da16eb9bb931ce830513ef210732160ba5c182e62b80054e6da36f0ec78  .agents/skills/comm-test-project-behavior/references/migration-acceptance.md
+ff95eb5e50a6751e90efaa78e185179398ed8523620fdcc5cdba2596b7a601c8  .agents/skills/comm-test-project-behavior/references/preservation.md
 b428798170321f11cc02900d2a7ee0663edfb63e98e4367208e0b05cbbe445bd  .agents/skills/comm-update-git-branch/README.human.md
 e2706deb5962663808db60b4847e50eff4b6533d76c79f021a92da4882b0e795  .agents/skills/comm-update-git-branch/SKILL.md
 cf7222c2022d86494613de5259c06e87ebbd770fe6487fe88922bf7a3810e6d0  .agents/skills/comm-update-git-branch/references/README.human.md
@@ -503,9 +504,10 @@ f9bd542b5c9f2b4195333f552e122cc13b56300b3794cab8109675443a63eb01  .claude/skills
 52b7805c3b89f4b2119263bb79c0cc98c3feaaf8805f6875f36cce2246a3ec09  .claude/skills/comm-separate-application-config/README.human.md
 e9c43d44cb7a3714f7a18e71587af732ef72cf009d1e04957261506335732af0  .claude/skills/comm-separate-application-config/SKILL.md
 99759a7eeee0f6c924c5730a0c60b322ac288f4dec67315c1bb2ee36d2658a69  .claude/skills/comm-test-project-behavior/README.human.md
-81e077c6cbd84cfae0ccda6f92145980478775017d64106c9053d9334a8e1383  .claude/skills/comm-test-project-behavior/SKILL.md
+dfc355ae7b4327b9bb03b8f069556e7e9a0823229dc2004ac717ebc5c0263e59  .claude/skills/comm-test-project-behavior/SKILL.md
 eb3aae63ffab427a8506d98c09becc814a424707acf53d4f428c702634999150  .claude/skills/comm-test-project-behavior/references/README.human.md
 d9201da16eb9bb931ce830513ef210732160ba5c182e62b80054e6da36f0ec78  .claude/skills/comm-test-project-behavior/references/migration-acceptance.md
+ff95eb5e50a6751e90efaa78e185179398ed8523620fdcc5cdba2596b7a601c8  .claude/skills/comm-test-project-behavior/references/preservation.md
 b428798170321f11cc02900d2a7ee0663edfb63e98e4367208e0b05cbbe445bd  .claude/skills/comm-update-git-branch/README.human.md
 e2706deb5962663808db60b4847e50eff4b6533d76c79f021a92da4882b0e795  .claude/skills/comm-update-git-branch/SKILL.md
 cf7222c2022d86494613de5259c06e87ebbd770fe6487fe88922bf7a3810e6d0  .claude/skills/comm-update-git-branch/references/README.human.md
@@ -826,9 +828,10 @@ f9bd542b5c9f2b4195333f552e122cc13b56300b3794cab8109675443a63eb01  harness/common
 52b7805c3b89f4b2119263bb79c0cc98c3feaaf8805f6875f36cce2246a3ec09  harness/common/skills/comm-separate-application-config/README.human.md
 e9c43d44cb7a3714f7a18e71587af732ef72cf009d1e04957261506335732af0  harness/common/skills/comm-separate-application-config/SKILL.md
 99759a7eeee0f6c924c5730a0c60b322ac288f4dec67315c1bb2ee36d2658a69  harness/common/skills/comm-test-project-behavior/README.human.md
-81e077c6cbd84cfae0ccda6f92145980478775017d64106c9053d9334a8e1383  harness/common/skills/comm-test-project-behavior/SKILL.md
+dfc355ae7b4327b9bb03b8f069556e7e9a0823229dc2004ac717ebc5c0263e59  harness/common/skills/comm-test-project-behavior/SKILL.md
 eb3aae63ffab427a8506d98c09becc814a424707acf53d4f428c702634999150  harness/common/skills/comm-test-project-behavior/references/README.human.md
 d9201da16eb9bb931ce830513ef210732160ba5c182e62b80054e6da36f0ec78  harness/common/skills/comm-test-project-behavior/references/migration-acceptance.md
+ff95eb5e50a6751e90efaa78e185179398ed8523620fdcc5cdba2596b7a601c8  harness/common/skills/comm-test-project-behavior/references/preservation.md
 b428798170321f11cc02900d2a7ee0663edfb63e98e4367208e0b05cbbe445bd  harness/common/skills/comm-update-git-branch/README.human.md
 e2706deb5962663808db60b4847e50eff4b6533d76c79f021a92da4882b0e795  harness/common/skills/comm-update-git-branch/SKILL.md
 cf7222c2022d86494613de5259c06e87ebbd770fe6487fe88922bf7a3810e6d0  harness/common/skills/comm-update-git-branch/references/README.human.md

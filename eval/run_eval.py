@@ -70,7 +70,7 @@ def main(directory=None, label=None):
     if llm.BASE_URL:
         raise ValueError("offline evaluation required")
     raw = Path("eval/questions.jsonl").read_bytes()
-    cases = [validated(Case, json.loads(l)) for l in raw.splitlines()]
+    cases = [validated(Case, json.loads(line)) for line in raw.splitlines()]
     if directory is None and label is None:
         scores, results = evaluate(rag, cases)
         with open("eval/results.json", "w", encoding="utf-8") as stream:

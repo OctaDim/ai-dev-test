@@ -1,4 +1,5 @@
-import glob, os
+import glob
+import os
 import re
 
 from .contracts import Document, validated

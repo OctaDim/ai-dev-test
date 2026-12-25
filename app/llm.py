@@ -1,4 +1,7 @@
-import json, os, re, urllib.request
+import json
+import os
+import re
+import urllib.request
 from urllib.error import URLError
 from urllib.parse import unquote, urlsplit
 

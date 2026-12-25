@@ -1,4 +1,5 @@
-import math, re
+import math
+import re
 from collections import Counter
 
 from .contracts import Document, validated

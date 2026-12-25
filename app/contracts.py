@@ -1,6 +1,6 @@
 """Strict schemas at the boundaries. Never forward validation details."""
 
-from typing import Annotated, Literal, TypeVar
+from typing import Annotated, Literal, TypeVar, TypedDict
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
@@ -9,7 +9,7 @@ Source = Annotated[str, StringConstraints(pattern=r"^[^/\\\x00-\x1f]+\.md$")]
 Schema = TypeVar("Schema", bound=BaseModel)
 
 
-def validated(schema, data):
+def validated(schema: type[Schema], data: object) -> Schema:
     try:
         return schema.model_validate(data)
     except ValidationError:
@@ -38,11 +38,16 @@ class Case(Contract):
     acl: Literal["public", "hr_only"]
 
 
+class Answer(TypedDict):
+    answer: str
+    sources: list[str]
+
+
 class Result(Contract):
     answer: Text
     sources: list[Source]
 
-    def public(self, allowed):
+    def public(self, allowed: set[str]) -> Answer:
         if not set(self.sources) <= allowed:
             raise ValueError("invalid source")
         return {"answer": self.answer, "sources": self.sources}

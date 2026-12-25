@@ -1,5 +1,6 @@
 """Offline replay of a pinned application, with no checkout or data copies."""
 
+from types import ModuleType
 import hashlib
 import importlib.util
 import os
@@ -7,14 +8,14 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from typing import Literal
+from typing import Final, Literal
 
 from app.ingest import markdown_files
 from app.contracts import Contract
 from eval.metrics import LOWER, Scores, summary
 
 BASE = "e07fd1606a881a5db939d82eda6bc0f536b6c9b1"
-QUESTIONS = "ac7630c9dab3ae72c2b1cad7f97c71aa264fe75a455f8937fbb14b941ec3f460"
+QUESTIONS: Final = "ac7630c9dab3ae72c2b1cad7f97c71aa264fe75a455f8937fbb14b941ec3f460"
 
 
 class Snapshot(Contract):
@@ -27,15 +28,15 @@ class Snapshot(Contract):
     rows: list[Scores]
 
 
-def git(*args):
+def git(*args: str) -> bytes:
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
 
 
-def revision():
+def revision() -> str:
     return git("rev-parse", "HEAD").decode().strip()
 
 
-def corpus_id():
+def corpus_id() -> str:
     digest = hashlib.sha256()
     for name in markdown_files("data/docs"):
         path = Path(name)
@@ -45,7 +46,7 @@ def corpus_id():
     return digest.hexdigest()
 
 
-def load_original(folder):
+def load_original(folder: Path) -> ModuleType:
     package = "_original_rag"
     for name in git("ls-tree", "--name-only", BASE + ":app").decode().splitlines():
         (folder / name).write_bytes(git("show", f"{BASE}:app/{name}"))
@@ -58,12 +59,12 @@ def load_original(folder):
     sys.modules[package] = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sys.modules[package])
     module = importlib.import_module(package + ".rag")
-    if Path(module.__file__).parent != folder:
+    if not module.__file__ or Path(module.__file__).parent != folder:
         raise ValueError("invalid baseline")
     return module
 
 
-def verify_tree(folder, commit, package):
+def verify_tree(folder: Path, commit: str, package: str) -> None:
     expected = {f for f in git("ls-tree", "--name-only", f"{commit}:{package}").decode().splitlines()
                 if f.endswith(".py")}
     if {p.name for p in folder.glob("*.py")} != expected or any(
@@ -72,7 +73,7 @@ def verify_tree(folder, commit, package):
         raise ValueError("unverified revision")
 
 
-def save(directory, snapshot):
+def save(directory: Path, snapshot: Snapshot) -> None:
     path = directory.resolve(strict=True)
     info = path.stat()
     if (path.is_relative_to(Path.cwd()) or info.st_mode & 0o077
@@ -89,23 +90,23 @@ def save(directory, snapshot):
         os.link(candidate, path / (snapshot.label + ".json"))
 
 
-def read_snapshot(path):
+def read_snapshot(path: Path) -> Snapshot:
     snapshot = Snapshot.model_validate_json(path.read_bytes())
     if any(row.model_fields_set != set(Scores.model_fields) for row in snapshot.rows):
         raise ValueError("incomplete scores")
     return snapshot
 
 
-def compare(directory):
+def compare(directory: Path) -> dict[str, dict[str, float | str]]:
     return differences(read_snapshot(directory / "before.json"), read_snapshot(directory / "after.json"))
 
 
-def differences(before, after):
+def differences(before: Snapshot, after: Snapshot) -> dict[str, dict[str, float | str]]:
     if (before.label != "before" or after.label != "after" or before.application != BASE
             or before.evaluator != after.evaluator or before.corpus != after.corpus):
         raise ValueError("incompatible snapshots")
     first, last = summary(before.rows), summary(after.rows)
-    changes = {}
+    changes: dict[str, dict[str, float | str]] = {}
     for key, start in first.items():
         delta = last[key] - start
         effect = "unchanged" if not delta else (

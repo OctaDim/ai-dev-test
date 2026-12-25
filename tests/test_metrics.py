@@ -1,3 +1,4 @@
+from pathlib import Path
 import json
 
 import pytest
@@ -5,7 +6,10 @@ import pytest
 from eval import run_eval
 
 
-def test_public_row_with_extra_field_is_rejected(workspace_cases, monkeypatch):
+def test_public_row_with_extra_field_is_rejected(
+    workspace_cases: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     folder = workspace_cases
     path = folder / "questions.jsonl"
     row = json.loads(path.read_text())
@@ -17,7 +21,7 @@ def test_public_row_with_extra_field_is_rejected(workspace_cases, monkeypatch):
 
 
 @pytest.fixture
-def workspace_cases(tmp_path, monkeypatch):
+def workspace_cases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
     folder = tmp_path / "eval"
     folder.mkdir()
@@ -28,7 +32,7 @@ def workspace_cases(tmp_path, monkeypatch):
     return folder
 
 
-def test_metric_denominators_and_snapshot_validation():
+def test_metric_denominators_and_snapshot_validation() -> None:
     from eval.metrics import Scores, summary
     from app.contracts import validated
 
@@ -48,7 +52,7 @@ def test_metric_denominators_and_snapshot_validation():
         validated(Scores, dict(number=1, rank="1", kind="answer"))
 
 
-def test_two_snapshots_do_not_overwrite_or_mix(tmp_path):
+def test_two_snapshots_do_not_overwrite_or_mix(tmp_path: Path) -> None:
     from eval.metrics import Scores
     from eval.snapshots import BASE, QUESTIONS, Snapshot, compare, save
 

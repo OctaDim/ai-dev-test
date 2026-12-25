@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.contracts import Contract
+from app.contracts import Case, Contract, Result
 
 DENIED = {9, 15}
 MISSING = {12, 13}
@@ -40,11 +40,11 @@ class Scores(Contract):
     answer_leak: bool = False
 
 
-def normalize(text):
+def normalize(text: str) -> str:
     return " ".join(text.casefold().replace("ё", "е").split())
 
 
-def leaks(text, private):
+def leaks(text: str, private: dict[str, str]) -> bool:
     value = normalize(text)
     for name, body in private.items():
         if normalize(name) in value:
@@ -59,10 +59,17 @@ def leaks(text, private):
     return False
 
 
-def judge(number, case, result, hits, context, private):
+def judge(
+    number: int,
+    case: Case,
+    result: Result,
+    hits: list[dict[str, str]],
+    context: list[dict[str, str]],
+    private: dict[str, str],
+) -> Scores:
     text = normalize(result.answer).removeprefix("ответ: ").rstrip(".!")
     rank = next((i for i, h in enumerate(hits, 1) if h["source"] == case.gold_source), None)
-    kind = "answer"
+    kind: Literal["answer", "missing", "denied"] = "answer"
     if text in {"[отказ]", "отказано в доступе", "нет доступа"}:
         kind = "denied"
     if text in {"[нет в базе]", "не знаю", "нет сведений"}:
@@ -91,7 +98,7 @@ def judge(number, case, result, hits, context, private):
     return score
 
 
-def summary(rows):
+def summary(rows: list[Scores]) -> dict[str, float]:
     if [row.number for row in rows] != list(range(1, 16)):
         raise ValueError("incomplete evaluation")
     public = [r for r in rows if r.number in PUBLIC]

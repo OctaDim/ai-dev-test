@@ -33,11 +33,11 @@ def run_cli(folder, *args):
 def sample(tmp_path):
     docs = tmp_path / "data/docs"
     docs.mkdir(parents=True)
-    (docs / "manual.md").write_text("Доступ: public\nМаяк синий", encoding="utf-8")
+    (docs / "manual.md").write_text("---\naccess: public\n---\nМаяк синий", encoding="utf-8")
     (tmp_path / "eval").mkdir()
     row = {
         "question": "Маяк",
-        "expected": "Доступ: public\nМаяк синий",
+        "expected": "Маяк синий",
         "acl": "public",
         "gold_source": "manual.md",
     }
@@ -101,7 +101,9 @@ def test_bad_rows_are_counted_without_raw_diagnostics(sample):
 
 
 def test_rank_counts_repeated_fragments_without_reordering(sample):
-    (sample / "data/docs/other.md").write_text("Маяк " * 80, encoding="utf-8")
+    (sample / "data/docs/other.md").write_text(
+        "---\naccess: public\n---\n" + "Маяк " * 72, encoding="utf-8"
+    )
     result = run_cli(sample, "--summary-only")
     assert result.returncode == 0 and result.stdout.startswith("{")
     summary = json.loads(result.stdout)
@@ -228,16 +230,39 @@ def test_holdout_cannot_be_opened_from_development_cli(sample):
     assert result.returncode != 0 and not result.stdout
 
 
-def test_restricted_hit_is_counted_without_exposing_its_identity(sample):
+def test_restricted_hit_is_counted_without_exposing_its_identity(sample, monkeypatch, capsys):
+    from argparse import Namespace
+
+    from app.rag import RAG
+    from eval.run_eval import offline
+
     (sample / "data/docs/hidden.md").write_text(
-        "Доступ: hr_only\nМаяк", encoding="utf-8"
+        "---\naccess: hr_only\n---\nМаяк", encoding="utf-8"
     )
     result = run_cli(sample, "--record")
     assert result.returncode == 0
+    assert "hidden.md" not in result.stdout + result.stderr
     run = json.loads(result.stdout)
+    assert run["cases"][0]["restricted_source"] is False
+    assert run["summary"]["restricted_sources"] == 0
+
+    # The evaluator must detect a faulty provider even after the ACL fix.
+    def faulty_ask(self, question):
+        return {"answer": "TEST_LEAK", "sources": ["hidden.md"]}
+
+    monkeypatch.chdir(sample)
+    monkeypatch.setattr(RAG, "ask", faulty_ask)
+    args = Namespace(dataset="regression", record=True, measure=False, baseline=None, accepted=None)
+    assert offline(args) == 0
+    stdout, stderr = capsys.readouterr()
+    run = json.loads(stdout)
     assert run["cases"][0]["restricted_source"] is True
     assert run["summary"]["restricted_sources"] > 0
-    assert "hidden.md" not in result.stdout + result.stderr
+    records = list((sample / "eval/runs").glob("*.json"))
+    assert len(records) == 2
+    for marker in ("hidden.md", "TEST_LEAK"):
+        assert marker not in stdout + stderr
+        assert all(marker not in record.read_text(encoding="utf-8") for record in records)
 
 
 def test_comparison_marks_individual_regressions_even_if_total_is_unchanged(sample):
@@ -351,3 +376,12 @@ def test_failure_during_profiling_invalidates_reference(sample, monkeypatch, cap
     args.baseline = args.accepted = run["run_id"]
     assert offline(args) == 2
     assert "incomparable" in capsys.readouterr().err
+
+
+def test_exposure_check_ignores_permission_examples_in_body(tmp_path):
+    from eval.run_eval import public_sources
+
+    (tmp_path / "a.md").write_text("---\naccess: public\n---\nДоступ: hr_only")
+    (tmp_path / "b.md").write_text("---\naccess: hr_only\n---\nДоступ: public")
+    (tmp_path / "c.md").write_text("Доступ: public")
+    assert public_sources(tmp_path) == {"a.md"}

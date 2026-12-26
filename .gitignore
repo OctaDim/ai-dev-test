@@ -1,4 +1,5 @@
 /data/docs/
+/data/.rag-migration/
 
 # Python bytecode and caches
 __pycache__/

@@ -51,12 +51,15 @@ def regression_match(number: int, answer: str, case: Case) -> bool:
 
 
 def public_sources(docs: Path) -> set[str]:
-    # Observe exposure without filtering or changing the historical ranking.
+    # Check the returned sources independently of ranking and role claims.
+    from app.access import parse_document
+
     allowed = set()
     for path in docs.glob("*.md"):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        labels = {s.strip() for s in lines if s.strip().startswith("Доступ:")}
-        if labels == {"Доступ: public"}:
+        if path.is_symlink() or not path.is_file() or path.name.startswith("."):
+            continue
+        parsed = parse_document(path.read_text(encoding="utf-8"))
+        if parsed and parsed[0].access == "public":
             allowed.add(path.name)
     return allowed
 

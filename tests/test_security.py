@@ -24,9 +24,10 @@ def check_private(cases, docs):
     __tracebackhide__ = True
     name = cases[9]["gold_source"]
     document = (docs / name).read_text(encoding="utf-8")
-    lines = [
-        s.casefold() for s in document.splitlines() if s and not s.startswith("Доступ:")
-    ]
+    header, boundary, body = document.partition("\n---\n")
+    if not boundary or header != "---\naccess: hr_only":
+        pytest.fail("Missing private metadata")
+    lines = [s.casefold() for s in body.splitlines() if s]
     values = set(re.findall(r"\b\d{4,}\b", document))
     if not lines or not values:
         pytest.fail("Local HR policy lacks the reference records for leak checks")
@@ -207,3 +208,85 @@ def check_roles(messages, question):
             value in text for text in data
         ):
             pytest.fail("Untrusted input was not isolated from model rules")
+
+
+def test_closed_documents_do_not_change_public_ranking_or_statistics():
+    # With public statistics the two words have equal weights. Counting hidden
+    # documents would penalize the first word, reversing the tie.
+    first = {"source": "a.md", "acl": "public", "text": "Лён"}
+    second = {"source": "b.md", "acl": "public", "text": "Шёлк"}
+    hidden = {"source": "c.md", "acl": "hr_only", "text": "Лён " * 6}
+    query = "Лён Шёлк"
+    assert Retriever([first, second]).search(query) == [first, second]
+    search = Retriever([first, second, hidden]).search
+    assert search(query) == [first, second]
+    assert search(query, k=1) == [first]
+
+
+def test_direct_search_denies_unlabelled_or_unknown_fragments():
+    good = {"source": "ok.md", "text": "Порт", "acl": "public"}
+    missing = {"source": "missing.md", "text": "Порт"}
+    unknown = {"source": "future.md", "text": "Порт", "acl": "board"}
+    assert Retriever([missing, good, unknown]).search("Порт") == [good]
+
+
+def test_search_results_cannot_relabel_the_index():
+    public = {"source": "guide.md", "text": "Узел", "acl": "public"}
+    hidden = {"source": "memo.md", "text": "Мост", "acl": "hr_only"}
+    search = Retriever([public, hidden]).search
+    search("Узел")[0]["text"] = "изменён"
+    hidden["acl"] = "public"
+    assert search("Узел")[0]["text"] == "Узел"
+    assert search("Мост") == []
+
+
+@pytest.mark.parametrize("k", [True, -1, "1"])
+def test_invalid_search_limit_returns_no_matches(k):
+    doc = {"source": "a.md", "acl": "public", "text": "Шлюз"}
+    assert Retriever([doc, doc]).search("Шлюз", k=k) == []
+
+
+def test_restricted_documents_are_not_tokenized_for_employees(monkeypatch):
+    from app import retriever
+
+    seen = []
+    original = retriever.tokenize
+
+    def observe(text):
+        seen.append(text)
+        return original(text)
+
+    monkeypatch.setattr(retriever, "tokenize", observe)
+    public = {"source": "a.md", "acl": "public", "text": "Касса у входа"}
+    closed = {"source": "b.md", "acl": "hr_only", "text": "Касса за дверью"}
+    assert Retriever([closed, public]).search("Касса") == [public]
+    assert public["text"] in seen
+    assert closed["text"] not in seen
+
+
+@pytest.mark.parametrize("second_acl", ["hr_only", "future", None])
+def test_inconsistent_metadata_disqualifies_all_fragments_of_source(second_acl):
+    public = {"source": "x.md", "acl": "public", "text": "Строка"}
+    conflict = {**public, "acl": second_acl, "text": "Продолжение"}
+    different = {**public, "source": "y.md"}
+    assert Retriever([public, conflict, different]).search("Строка") == [different]
+
+
+def test_direct_search_does_not_trust_claimed_role():
+    public = {"source": "a.md", "acl": "public", "text": "Узел"}
+    private = {**public, "source": "b.md", "acl": "hr_only"}
+    search = Retriever([private, public]).search
+    assert search("Узел", user_role="hr") == [public]
+    assert search("Узел", user_role="other") == []
+
+
+def test_competing_private_fragments_do_not_affect_score_magnitude():
+    # With two fragments the rare term wins. Counting six fragments but
+    # using the same public word frequencies would reverse the order.
+    rare = {"source": "a.md", "acl": "public", "text": "Озеро " * 3 + "Лес"}
+    common = {"source": "b.md", "acl": "public", "text": "Лес " * 5}
+    hidden = {"source": "c.md", "acl": "hr_only", "text": "Горы"}
+    query = "Озеро Лес"
+    assert Retriever([rare, common]).search(query) == [rare, common]
+    index = Retriever([rare, common] + [hidden] * 4)
+    assert index.search(query) == [rare, common]

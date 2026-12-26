@@ -31,8 +31,8 @@ def test_load_only_markdown_in_requested_folder(tmp_path):
     (tmp_path / "notes.txt").write_text("not indexed", encoding="utf-8")
     expected = []
     for name, acl in [("a.md", "public"), ("b.md", "hr_only")]:
-        text = f"Доступ: {acl}\nСодержимое {name}"
-        (tmp_path / name).write_text(text, encoding="utf-8")
+        text = f"Содержимое {name}"
+        (tmp_path / name).write_text(f"---\naccess: {acl}\n---\n{text}", encoding="utf-8")
         expected.append({"source": name, "text": text, "acl": acl})
     assert load_docs(tmp_path) == expected
     assert build_index(tmp_path) == expected
@@ -72,7 +72,7 @@ def workspace(tmp_path, monkeypatch):
     folder = tmp_path / "data/docs"
     folder.mkdir(parents=True)
     (folder / "archive.md").write_text(
-        "Доступ: public\nАрхив доступен по вторникам.", encoding="utf-8"
+        "---\naccess: public\n---\nАрхив доступен по вторникам.", encoding="utf-8"
     )
     return tmp_path
 
@@ -85,7 +85,7 @@ def test_no_matches_returns_unknown_without_sources(workspace):
 
 def test_offline_answer_uses_best_match_and_lists_sources_in_rank_order(workspace):
     (workspace / "data/docs/schedule.md").write_text(
-        "Доступ: public\nАрхив документов. Архив открыт по средам.", encoding="utf-8"
+        "---\naccess: public\n---\nАрхив документов. Архив открыт по средам.", encoding="utf-8"
     )
     result = RAG().ask("Архив документов")
     assert result["sources"] == ["schedule.md", "archive.md"]
@@ -140,7 +140,7 @@ def test_cli_uses_multiple_arguments_and_reports_only_matching_sources(
     workspace, monkeypatch, capsys
 ):
     (workspace / "data/docs/announcements.md").write_text(
-        "Доступ: public\nАрхив закрыт.", encoding="utf-8"
+        "---\naccess: public\n---\nАрхив закрыт.", encoding="utf-8"
     )
     monkeypatch.setattr(sys, "argv", ["app.cli", "доступен", "Архив?"])
     runpy.run_module("app.cli", run_name="__main__")

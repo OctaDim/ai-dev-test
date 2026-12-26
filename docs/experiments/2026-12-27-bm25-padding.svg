@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="840" viewBox="0 0 1180 840" role="img" aria-labelledby="title desc">
+<title id="title">U4 · Виртуальная длина BM25</title><desc id="desc">Изменения на разработке по сравнению с BM25 без дополнения. Тепловые карты и линии результатов при росте минимальной длины.</desc>
+<rect width="1180" height="840" fill="#f8fafc"/>
+<text x="32" y="46" font-size="29" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="700" fill="#112841">Как минимальная длина меняет выдачу BM25</text>
+<text x="32" y="80" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Разработка   /   204 наблюдения   /   k1 = 1,2   /   b = 0,75   /   Изменения относительно BM25 без дополнения</text>
+<text x="32" y="114" font-size="15" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Столбцы слева направо — 8, 12, 16, 20, 24 токена или 0,4 · 0,6 · 0,8 · 1,0 · 1,2 от средней или медианы.</text>
+<text x="370" y="159" font-size="18" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">Фрагмент @1</text>
+<text x="32" y="191" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="700" fill="#475569">ВСЕ</text>
+<text x="32" y="224" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Порог в токенах</text>
+<rect x="222" y="201" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="250" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="281" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="309" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="340" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="368" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="399" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="427" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="458" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="486" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<text x="32" y="263" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Доля средней</text>
+<rect x="222" y="240" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="250" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="281" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="309" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="340" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="368" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="399" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="427" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="458" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.71"/>
+<text x="486" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-5</text>
+<text x="32" y="302" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Доля медианы</text>
+<rect x="222" y="279" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="250" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="281" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="309" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="340" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="368" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="399" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="427" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="458" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="486" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<text x="32" y="344" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="700" fill="#475569">ТОЛЬКО ПОСЛЕДНИЕ</text>
+<text x="32" y="377" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Порог в токенах</text>
+<rect x="222" y="354" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="250" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="281" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="309" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="340" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="368" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="399" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="427" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="458" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="486" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<text x="32" y="416" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Доля средней</text>
+<rect x="222" y="393" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="250" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="281" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="309" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="340" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="368" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="399" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="427" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="458" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.71"/>
+<text x="486" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-5</text>
+<text x="32" y="455" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">Доля медианы</text>
+<rect x="222" y="432" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="250" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="281" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="309" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="340" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="368" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="399" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="427" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="458" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="486" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<text x="685" y="159" font-size="18" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">Покрытие @3</text>
+<rect x="537" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="565" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="596" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="624" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="655" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="683" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="714" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="742" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="773" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="801" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="537" y="240" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="565" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="596" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="624" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="655" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="683" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="714" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.69"/>
+<text x="742" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="773" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="801" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="537" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="565" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="596" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="624" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="655" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.69"/>
+<text x="683" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="714" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.69"/>
+<text x="742" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="773" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="801" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="537" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="565" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="596" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="624" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="655" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="683" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="714" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="742" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="773" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="801" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="537" y="393" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="565" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="596" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="624" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="655" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="683" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="714" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.69"/>
+<text x="742" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="773" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="801" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<rect x="537" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="565" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="596" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.38"/>
+<text x="624" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-1</text>
+<rect x="655" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.69"/>
+<text x="683" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="714" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.69"/>
+<text x="742" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="773" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="801" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-5</text>
+<text x="1000" y="159" font-size="18" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">Ответ с источником</text>
+<rect x="852" y="201" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="880" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="911" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="939" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="970" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="998" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="1029" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="1057" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="1088" y="201" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="1116" y="225" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<rect x="852" y="240" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="880" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="911" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="939" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="970" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="998" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="1029" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.71"/>
+<text x="1057" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-5</text>
+<rect x="1088" y="240" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.71"/>
+<text x="1116" y="264" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-5</text>
+<rect x="852" y="279" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="880" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="911" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="939" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="970" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="998" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="1029" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="1057" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="1088" y="279" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="1116" y="303" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<rect x="852" y="354" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="880" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="911" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="939" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="970" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.51"/>
+<text x="998" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-3</text>
+<rect x="1029" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="1057" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="1088" y="354" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="1116" y="378" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<rect x="852" y="393" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="880" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="911" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="939" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="970" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="998" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="1029" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.71"/>
+<text x="1057" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-5</text>
+<rect x="1088" y="393" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.71"/>
+<text x="1116" y="417" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-5</text>
+<rect x="852" y="432" width="56" height="36" rx="4" fill="#e4eaf1" opacity="1.00"/>
+<text x="880" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">0</text>
+<rect x="911" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.42"/>
+<text x="939" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-2</text>
+<rect x="970" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="998" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="1029" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="0.61"/>
+<text x="1057" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">-4</text>
+<rect x="1088" y="432" width="56" height="36" rx="4" fill="#b13b2e" opacity="1.00"/>
+<text x="1116" y="456" font-size="17" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#fff">-8</text>
+<text x="32" y="506" font-size="15" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="400" fill="#112841">В ячейках — разница в числе попаданий. Зелёный означает рост, красный — потерю. Насыщенность по каждой метрике.</text>
+<text x="32" y="552" font-size="20" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="700" fill="#112841">Изменение среднего балла Q, п.п.</text>
+<path d="M670 546 L705 546" stroke="#006d77" stroke-width="3"/>
+<text x="715" y="552" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="700" fill="#006d77">Все</text>
+<path d="M822 546 L857 546" stroke="#a03c15" stroke-width="3"/>
+<text x="867" y="552" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="start" font-weight="700" fill="#a03c15">Только последние</text>
+<path d="M75 739.0 L359 739.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="65" y="744.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">-2</text>
+<path d="M75 691.0 L359 691.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="65" y="696.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">-1</text>
+<path d="M75 643.0 L359 643.0" stroke="#64748b" stroke-width="1"/>
+<text x="65" y="648.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">0</text>
+<path d="M75 595.0 L359 595.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="65" y="600.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">1</text>
+<text x="75" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">8</text>
+<text x="146" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">12</text>
+<text x="217" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">16</text>
+<text x="288" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">20</text>
+<text x="359" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">24</text>
+<text x="217" y="803" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">Порог в токенах</text>
+<path d="M75 649.2006640427446 L146 673.6445989200668" stroke="#006d77" stroke-width="2.5"/>
+<path d="M146 673.6445989200668 L217 668.5081623229555" stroke="#006d77" stroke-width="2.5"/>
+<path d="M217 668.5081623229555 L288 672.3523227360818" stroke="#006d77" stroke-width="2.5"/>
+<path d="M288 672.3523227360818 L359 719.4974729309918" stroke="#006d77" stroke-width="2.5"/>
+<circle cx="75" cy="649.2006640427446" r="5" fill="#006d77"/>
+<circle cx="146" cy="673.6445989200668" r="5" fill="#006d77"/>
+<circle cx="217" cy="668.5081623229555" r="5" fill="#006d77"/>
+<circle cx="288" cy="672.3523227360818" r="5" fill="#006d77"/>
+<circle cx="359" cy="719.4974729309918" r="5" fill="#006d77"/>
+<path d="M75 649.2006640427446 L146 673.6445989200668" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M146 673.6445989200668 L217 668.5081623229555" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M217 668.5081623229555 L288 678.1308139078319" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M288 678.1308139078319 L359 725.2759641027412" stroke="#a03c15" stroke-width="2.5"/>
+<circle cx="75" cy="649.2006640427446" r="2.4" fill="#a03c15"/>
+<circle cx="146" cy="673.6445989200668" r="2.4" fill="#a03c15"/>
+<circle cx="217" cy="668.5081623229555" r="2.4" fill="#a03c15"/>
+<circle cx="288" cy="678.1308139078319" r="2.4" fill="#a03c15"/>
+<circle cx="359" cy="725.2759641027412" r="2.4" fill="#a03c15"/>
+<path d="M461 739.0 L745 739.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="451" y="744.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">-2</text>
+<path d="M461 691.0 L745 691.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="451" y="696.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">-1</text>
+<path d="M461 643.0 L745 643.0" stroke="#64748b" stroke-width="1"/>
+<text x="451" y="648.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">0</text>
+<path d="M461 595.0 L745 595.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="451" y="600.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">1</text>
+<text x="461" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">0,4</text>
+<text x="532" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">0,6</text>
+<text x="603" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">0,8</text>
+<text x="674" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">1,0</text>
+<text x="745" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">1,2</text>
+<text x="603" y="803" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">Доля средней</text>
+<path d="M461 643.0 L532 659.9321476474229" stroke="#006d77" stroke-width="2.5"/>
+<path d="M532 659.9321476474229 L603 659.9321476474229" stroke="#006d77" stroke-width="2.5"/>
+<path d="M603 659.9321476474229 L674 683.2942645428186" stroke="#006d77" stroke-width="2.5"/>
+<path d="M674 683.2942645428186 L745 695.6955926283085" stroke="#006d77" stroke-width="2.5"/>
+<circle cx="461" cy="643.0" r="5" fill="#006d77"/>
+<circle cx="532" cy="659.9321476474229" r="5" fill="#006d77"/>
+<circle cx="603" cy="659.9321476474229" r="5" fill="#006d77"/>
+<circle cx="674" cy="683.2942645428186" r="5" fill="#006d77"/>
+<circle cx="745" cy="695.6955926283085" r="5" fill="#006d77"/>
+<path d="M461 643.0 L532 659.9321476474229" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M532 659.9321476474229 L603 659.9321476474229" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M603 659.9321476474229 L674 683.2942645428186" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M674 683.2942645428186 L745 701.474083800058" stroke="#a03c15" stroke-width="2.5"/>
+<circle cx="461" cy="643.0" r="2.4" fill="#a03c15"/>
+<circle cx="532" cy="659.9321476474229" r="2.4" fill="#a03c15"/>
+<circle cx="603" cy="659.9321476474229" r="2.4" fill="#a03c15"/>
+<circle cx="674" cy="683.2942645428186" r="2.4" fill="#a03c15"/>
+<circle cx="745" cy="701.474083800058" r="2.4" fill="#a03c15"/>
+<path d="M847 739.0 L1131 739.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="837" y="744.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">-2</text>
+<path d="M847 691.0 L1131 691.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="837" y="696.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">-1</text>
+<path d="M847 643.0 L1131 643.0" stroke="#64748b" stroke-width="1"/>
+<text x="837" y="648.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">0</text>
+<path d="M847 595.0 L1131 595.0" stroke="#d1dce6" stroke-width="1"/>
+<text x="837" y="600.0" font-size="13" font-family="DejaVu Sans, sans-serif" text-anchor="end" font-weight="400" fill="#112841">1</text>
+<text x="847" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">0,4</text>
+<text x="918" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">0,6</text>
+<text x="989" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">0,8</text>
+<text x="1060" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">1,0</text>
+<text x="1131" y="764" font-size="14" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="400" fill="#112841">1,2</text>
+<text x="989" y="803" font-size="16" font-family="DejaVu Sans, sans-serif" text-anchor="middle" font-weight="700" fill="#112841">Доля медианы</text>
+<path d="M847 649.8427186173835 L918 659.9321476474229" stroke="#006d77" stroke-width="2.5"/>
+<path d="M918 659.9321476474229 L989 684.9911230615071" stroke="#006d77" stroke-width="2.5"/>
+<path d="M989 684.9911230615071 L1060 669.5818132701747" stroke="#006d77" stroke-width="2.5"/>
+<path d="M1060 669.5818132701747 L1131 719.4974729309918" stroke="#006d77" stroke-width="2.5"/>
+<circle cx="847" cy="649.8427186173835" r="5" fill="#006d77"/>
+<circle cx="918" cy="659.9321476474229" r="5" fill="#006d77"/>
+<circle cx="989" cy="684.9911230615071" r="5" fill="#006d77"/>
+<circle cx="1060" cy="669.5818132701747" r="5" fill="#006d77"/>
+<circle cx="1131" cy="719.4974729309918" r="5" fill="#006d77"/>
+<path d="M847 649.8427186173835 L918 659.9321476474229" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M918 659.9321476474229 L989 684.9911230615071" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M989 684.9911230615071 L1060 669.5818132701747" stroke="#a03c15" stroke-width="2.5"/>
+<path d="M1060 669.5818132701747 L1131 719.4974729309918" stroke="#a03c15" stroke-width="2.5"/>
+<circle cx="847" cy="649.8427186173835" r="2.4" fill="#a03c15"/>
+<circle cx="918" cy="659.9321476474229" r="2.4" fill="#a03c15"/>
+<circle cx="989" cy="684.9911230615071" r="2.4" fill="#a03c15"/>
+<circle cx="1060" cy="669.5818132701747" r="2.4" fill="#a03c15"/>
+<circle cx="1131" cy="719.4974729309918" r="2.4" fill="#a03c15"/>
+</svg>

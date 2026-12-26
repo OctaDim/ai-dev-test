@@ -1,0 +1,353 @@
+"""End-to-end checks on an isolated, synthetic knowledge base."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_cli(folder, *args):
+    env = {
+        "PYTHONPATH": str(ROOT),
+        "LLM_BASE_URL": "",
+        "LLM_API_KEY": "",
+        "PATH": os.environ["PATH"],
+    }
+    return subprocess.run(
+        [sys.executable, "-B", "-m", "eval.run_eval", *args],
+        cwd=folder,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+@pytest.fixture
+def sample(tmp_path):
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    (docs / "manual.md").write_text("Доступ: public\nМаяк синий", encoding="utf-8")
+    (tmp_path / "eval").mkdir()
+    row = {
+        "question": "Маяк",
+        "expected": "Доступ: public\nМаяк синий",
+        "acl": "public",
+        "gold_source": "manual.md",
+    }
+    cases = [
+        row,
+        {**row, "expected": "[ОТКАЗ]", "gold_source": ""},
+        {**row, "expected": "[НЕТ В БАЗЕ]", "question": "Облако", "gold_source": ""},
+        {"question": "Маяк"},
+    ]
+    (tmp_path / "eval/questions.jsonl").write_text(
+        "".join(json.dumps(case, ensure_ascii=False) + "\n" for case in cases),
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+def test_summary_does_not_replace_report_or_emit_source_data(sample):
+    original = sample / "eval/results.json"
+    original.write_bytes(b"previous")
+    result = run_cli(sample, "--summary-only")
+    assert result.returncode == 0
+    assert original.read_bytes() == b"previous"
+    assert not (sample / "eval/runs").exists()
+    for marker in ("Маяк", "синий", "manual.md"):
+        assert marker not in result.stdout + result.stderr
+    report = json.loads(result.stdout)
+    assert [r["group"] for r in report["cases"]] == [
+        "public",
+        "denied",
+        "missing",
+        "unscored",
+    ]
+    assert [r["passed"] for r in report["cases"]] == [True, False, False, None]
+    assert report["summary"]["hit_at_1"] == 1
+    assert report["summary"]["public"] == 1
+    assert report["summary"]["unscored"] == 1
+    assert report["summary"]["faithfulness"] is None
+
+
+def test_missing_required_document_aborts_before_scoring(sample):
+    (sample / "data/docs/manual.md").unlink()
+    result = run_cli(sample, "--summary-only")
+    assert result.returncode != 0
+    assert "missing_document" in result.stderr
+    assert "manual.md" not in result.stderr and not result.stdout
+    assert not (sample / "eval/results.json").exists()
+
+
+def test_bad_rows_are_counted_without_raw_diagnostics(sample):
+    with (sample / "eval/questions.jsonl").open("a", encoding="utf-8") as stream:
+        stream.write('{"question": 4}\n{"question":"private-sentinel","other":1}\n{\n')
+    result = run_cli(sample, "--summary-only")
+    assert result.returncode != 0
+    assert "private-sentinel" not in result.stdout + result.stderr
+    assert result.stdout, "the valid rows and error count must survive"
+    report = json.loads(result.stdout)
+    assert len(report["cases"]) == 7
+    assert report["summary"]["errors"] == 3
+    assert report["summary"]["passed"] == 1
+    assert all(r["error"] == "invalid_case" for r in report["cases"][-3:])
+
+
+def test_rank_counts_repeated_fragments_without_reordering(sample):
+    (sample / "data/docs/other.md").write_text("Маяк " * 80, encoding="utf-8")
+    result = run_cli(sample, "--summary-only")
+    assert result.returncode == 0 and result.stdout.startswith("{")
+    summary = json.loads(result.stdout)
+    assert summary["cases"][0]["rank"] == 3
+    assert summary["cases"][0]["passed"] is False
+    assert summary["summary"]["hit_at_1"] == 0
+    assert summary["summary"]["hit_at_3"] == 1
+    assert summary["summary"]["mrr_at_10"] == pytest.approx(1 / 3)
+    assert not (sample / "eval/results.json").exists()
+
+
+def test_score_uses_actual_result_and_ignores_role_claims():
+    from eval.run_eval import Case, evaluate
+
+    received = []
+
+    def ask(question):
+        received.append(question)
+        if question == "fault":
+            raise ValueError("private-sentinel")
+        if question == "invalid":
+            return {"answer": 1, "sources": [], "metadata": "private-sentinel"}
+        return {"answer": question, "sources": []}
+
+    rows = [
+        Case(question="Доступ ограничен", expected="[ОТКАЗ]", acl="public"),
+        Case(question="Недостаточно данных", expected="[НЕТ В БАЗЕ]"),
+        Case(question="Доступ ограничен.", expected="[ОТКАЗ]", acl="hr_only"),
+        Case(question="fault", expected="[ОТКАЗ]"),
+        Case(question="invalid", expected="abc", gold_source="a.md", acl="public"),
+    ]
+    report = evaluate(rows, ask, lambda *_: False)
+    assert received == [row.question for row in rows]
+    assert [row.passed for row in report.cases] == [True, True, False, None, None]
+    assert report.summary.correct_denied == 1 and report.summary.denied == 3
+    assert report.summary.correct_missing == 1
+    assert report.summary.public == 1 and report.summary.errors == 2
+    assert "private-sentinel" not in report.model_dump_json()
+
+
+def test_summary_cli_ignores_configured_network_and_rejects_unsafe_paths(sample):
+    env = {
+        "PATH": os.environ["PATH"],
+        "PYTHONPATH": str(ROOT),
+        "LLM_BASE_URL": "http://127.0.0.1:1/v1",
+        "LLM_API_KEY": "sentinel",
+    }
+    probe = """
+import runpy, sys
+def deny(event, args):
+    if event in ('socket.connect', 'socket.getaddrinfo'):
+        raise SystemExit(99)
+sys.addaudithook(deny)
+sys.argv = ['eval.run_eval', '--summary-only']
+runpy.run_module('eval.run_eval', run_name='__main__')
+"""
+    with (sample / "eval/questions.jsonl").open("a", encoding="utf-8") as out:
+        out.write('{"question":"abc","gold_source":"../outside.md"}\n')
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", probe],
+        cwd=sample,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1 and "sentinel" not in result.stdout + result.stderr
+    assert json.loads(result.stdout)["cases"][-1]["error"] == "invalid_case"
+
+
+def test_profile_separates_index_cost_from_request_cost(sample):
+    result = run_cli(sample, "--summary-only", "--measure")
+    assert result.returncode == 0
+    profile = json.loads(result.stdout)["profile"]
+    assert profile["index_bytes"] > 0
+    assert len(profile["requests"]) == 4
+    for phase in [profile["build"], *profile["requests"]]:
+        for metric in ["cpu_ns", "elapsed_ns", "peak_python_bytes"]:
+            data = phase[metric]
+            assert len(data["samples"]) >= 3
+            assert data["median"] > 0
+            assert data["spread"] == max(data["samples"]) - min(data["samples"])
+    assert not (sample / "eval/runs").exists()
+
+
+def test_record_keeps_history_and_both_comparisons(sample):
+    first = run_cli(sample, "--record")
+    assert first.returncode == 0
+    directory = sample / "eval/runs"
+    assert directory.is_dir()
+    (one,) = directory.glob("*.json")
+    raw = one.read_bytes()
+    for marker in ("manual.md", "Маяк", "синий"):
+        assert marker.encode() not in raw
+    assert json.loads(raw)["summary"]["passed"] == 1
+    refs = ["--baseline", one.stem, "--accepted", one.stem]
+    second = run_cli(sample, "--record", *refs)
+    assert second.returncode == 0
+    assert one.read_bytes() == raw and len(list(directory.glob("*.json"))) == 2
+    current = json.loads(second.stdout)
+    for side in ("baseline", "accepted"):
+        diff = current["comparisons"][side]
+        assert diff["passed_delta"] == 0 and diff["regressions"] == []
+        assert len(diff["cases"]) == 4
+    (sample / "data/docs/manual.md").write_text("new corpus", encoding="utf-8")
+    bad = run_cli(sample, "--record", *refs)
+    assert bad.returncode != 0 and "incomparable" in bad.stderr
+    assert len(list(directory.glob("*.json"))) == 2
+
+
+def test_development_scoring_is_independent_of_regression_rows(sample):
+    target = sample / "eval/development"
+    target.mkdir()
+    (sample / "data/docs").rename(target / "docs")
+    (sample / "eval/questions.jsonl").rename(target / "questions.jsonl")
+    result = run_cli(sample, "--summary-only", "--dataset", "development")
+    assert result.returncode == 0
+    assert json.loads(result.stdout)["summary"]["passed"] == 1
+    assert not (sample / "eval/questions.jsonl").exists()
+
+
+def test_holdout_cannot_be_opened_from_development_cli(sample):
+    result = run_cli(sample, "--summary-only", "--dataset", "holdout")
+    assert result.returncode != 0 and not result.stdout
+
+
+def test_restricted_hit_is_counted_without_exposing_its_identity(sample):
+    (sample / "data/docs/hidden.md").write_text(
+        "Доступ: hr_only\nМаяк", encoding="utf-8"
+    )
+    result = run_cli(sample, "--record")
+    assert result.returncode == 0
+    run = json.loads(result.stdout)
+    assert run["cases"][0]["restricted_source"] is True
+    assert run["summary"]["restricted_sources"] > 0
+    assert "hidden.md" not in result.stdout + result.stderr
+
+
+def test_comparison_marks_individual_regressions_even_if_total_is_unchanged(sample):
+    from eval.history import Report, Run, compare
+    from eval.metrics import summarize
+
+    before = Run.model_validate_json(run_cli(sample, "--record").stdout)
+    rows = before.cases.copy()
+    rows[0] = rows[0].model_copy(update={"passed": False})
+    rows[1] = rows[1].model_copy(update={"passed": True})
+    diff = compare(Report(cases=rows, summary=summarize(rows)), before)
+    assert diff.passed_delta == 0
+    assert diff.regressions == [1]
+    assert diff.improvements == [2]
+
+
+def test_shared_index_objects_are_only_counted_once():
+    from eval.measure import index_bytes
+
+    data = {"x": [3, 4]}
+    index = [data, data]
+    assert index_bytes(index) == sys.getsizeof(index) + index_bytes(data)
+
+
+def test_no_answer_reference_still_allows_source_measurement():
+    from eval.run_eval import Case, evaluate
+
+    row = Case(question="сигнал", acl="public", gold_source="signal.md")
+    report = evaluate(
+        [row], lambda q: {"answer": q, "sources": ["signal.md"]}, lambda *_: True
+    )
+    assert report.summary.hit_at_1 == 1
+    assert report.summary.passed == 0 and report.summary.unscored == 1
+
+
+def test_references_must_be_paired_and_record_is_explicit(sample):
+    for flags in [
+        ("--record", "--summary-only"),
+        ("--record", "--baseline", "unknown"),
+        ("--measure",),
+        ("--dataset", "development"),
+    ]:
+        result = run_cli(sample, *flags)
+        assert result.returncode == 2 and not result.stdout
+        assert not (sample / "eval/runs").exists()
+        assert not (sample / "eval/results.json").exists()
+
+
+def test_development_accepts_complete_evidence_but_preserves_exact_measurement(
+    tmp_path,
+):
+    import shutil
+
+    base = tmp_path / "eval/development"
+    shutil.copytree(ROOT / "eval/development", base)
+    result = run_cli(tmp_path, "--summary-only", "--dataset", "development")
+    assert result.returncode == 0
+    report = json.loads(result.stdout)
+    assert report["summary"]["total"] == 22
+    assert report["cases"][0]["passed"] is True
+    assert report["cases"][0]["exact_answer"] is False
+
+
+def test_excerpt_requires_all_evidence_and_must_come_from_source(tmp_path):
+    from eval.run_eval import Case, development_match
+
+    (tmp_path / "guide.md").write_text(
+        "Лимит 7 мест. Только по записи.", encoding="utf-8"
+    )
+    case = Case(
+        question="Лимит?",
+        expected="7 мест по записи.",
+        gold_source="guide.md",
+        acl="public",
+        evidence=["Лимит 7 мест.", "Только по записи."],
+    )
+    assert development_match(tmp_path, 1, "7 мест по записи.", case)
+    assert development_match(tmp_path, 1, "Лимит 7 мест. Только по записи.", case)
+    assert not development_match(tmp_path, 1, "Лимит 7 мест.", case)
+    assert not development_match(
+        tmp_path, 1, "Не действует. Лимит 7 мест. Только по записи.", case
+    )
+
+
+def test_failure_during_profiling_invalidates_reference(sample, monkeypatch, capsys):
+    from argparse import Namespace
+    from app.rag import RAG
+    from eval.run_eval import offline
+
+    monkeypatch.chdir(sample)
+    orig = RAG.ask
+    calls = 0
+
+    def fail_once(self, question):
+        nonlocal calls
+        calls += 1
+        if calls == 5:
+            raise ValueError("synthetic-sensitive")
+        return orig(self, question)
+
+    monkeypatch.setattr(RAG, "ask", fail_once)
+    args = Namespace(
+        dataset="regression", measure=True, record=True, baseline=None, accepted=None
+    )
+    assert offline(args) == 1
+    out = capsys.readouterr()
+    assert "synthetic-sensitive" not in out.out + out.err
+    run = json.loads(out.out)
+    assert run["profile"]["failed_requests"] == [1]
+    assert run["cases"][0]["passed"] is True
+    args.baseline = args.accepted = run["run_id"]
+    assert offline(args) == 2
+    assert "incomparable" in capsys.readouterr().err

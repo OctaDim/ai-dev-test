@@ -79,3 +79,7 @@ Desktop.ini
 *.log
 *.tmp
 *.bak
+
+# Local evaluation history and sealed control data
+/eval/runs/
+/eval/holdout/

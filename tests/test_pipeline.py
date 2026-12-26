@@ -183,3 +183,21 @@ def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys)
     assert results[0]["sources"] == ["archive.md"]
     assert "не знаю" in results[1]["answer"].casefold()
     assert results[1]["sources"] == []
+
+
+def test_search_counts_case_variants_and_keeps_original_fragments():
+    single = {"source": "a.md", "text": "Клён", "acl": "public"}
+    repeated = {"source": "b.md", "text": "КЛЁН, клён.", "acl": "public"}
+    other = {"source": "c.md", "text": "клен", "acl": "public"}
+    search = Retriever([single, repeated, other]).search
+
+    assert search("кЛёН?") == [repeated, single]
+    assert search("КЛЕН") == [other]
+
+
+def test_offline_answer_preserves_original_case_after_search(tmp_path):
+    (tmp_path / "map.md").write_text(
+        "---\naccess: public\n---\nМаяк NorthStar открыт.", encoding="utf-8"
+    )
+    result = RAG(tmp_path).ask("мАяК northSTAR")
+    assert result == {"answer": "Маяк NorthStar открыт.", "sources": ["map.md"]}

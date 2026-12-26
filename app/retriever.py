@@ -15,7 +15,7 @@ class Search(Contract):
 
 
 def tokenize(s: str) -> list[str]:
-    return re.findall(r"\w+", s)
+    return [word.lower() for word in re.findall(r"\w+", s)]
 
 
 class Retriever:

@@ -57,10 +57,19 @@ class Retriever:
 
         q = tokenize(request.query)
         n = len(allowed)
+        if not q or not allowed:
+            return []
+        mean_length = sum(counts.total() for counts in tokens) / n
+        if not mean_length:
+            return []
+        k1, b = 1.2, 0.75
         scored = []
         for fragment, counts in zip(allowed, tokens, strict=True):
+            norm = k1 * (1 - b + b * counts.total() / mean_length)
             weight = sum(
-                counts[w] * math.log(1 + n / (1 + df[w])) for w in q if w in counts
+                math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
+                * counts[w] * (k1 + 1) / (counts[w] + norm)
+                for w in q if w in counts
             )
             if weight > 0:
                 scored.append((weight, fragment))

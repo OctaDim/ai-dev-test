@@ -201,3 +201,27 @@ def test_offline_answer_preserves_original_case_after_search(tmp_path):
     )
     result = RAG(tmp_path).ask("мАяК northSTAR")
     assert result == {"answer": "Маяк NorthStar открыт.", "sources": ["map.md"]}
+
+
+def test_search_rewards_distinct_matches_over_term_repetition():
+    repeated = {"source": "a.md", "acl": "public", "text": "Цинк " * 4}
+    both = {"source": "b.md", "acl": "public", "text": "цинк и медь рядом"}
+    assert Retriever([repeated, both]).search("ЦИНК медь") == [both, repeated]
+
+
+def test_length_normalization_uses_only_visible_fragments(tmp_path):
+    for name, access, text in [
+        ("a.md", "public", "Рубин рубин стекло дерево бронза"),
+        ("b.md", "public", "Рубин"),
+        ("c.md", "hr_only", "Рубин " * 30),
+    ]:
+        (tmp_path / name).write_text(
+            f"---\naccess: {access}\n---\n{text}", encoding="utf-8"
+        )
+    result = RAG(tmp_path).ask("рубин")
+    assert result == {"answer": "Рубин", "sources": ["b.md", "a.md"]}
+
+
+def test_search_handles_an_index_without_words():
+    fragment = {"source": "a.md", "acl": "public", "text": "..."}
+    assert Retriever([fragment]).search("Слово") == []

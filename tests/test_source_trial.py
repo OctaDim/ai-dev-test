@@ -71,3 +71,31 @@ def test_experiment_preserves_unscored_and_repeats(tmp_path: Path):
     questions.write_text("{}\n")
     with pytest.raises(ValueError):
         experiment(docs, questions)
+
+
+def test_original_regression_uses_public_corpus_without_changing_references():
+    from eval.source_trial import experiment
+
+    questions = Path("eval/questions.jsonl")
+    original = questions.read_bytes()
+    rows = experiment(Path("data/docs"), questions)
+    assert len(rows) == 15
+    assert all(len(row.variants) == 4 for row in rows)
+    assert questions.read_bytes() == original
+
+
+def test_profile_and_unavailable_or_ambiguous_inputs(tmp_path: Path):
+    from eval.source_trial import Snapshot, experiment, prepare
+
+    questions = tmp_path / "questions.jsonl"
+    questions.write_text(Case(question="Пример").model_dump_json())
+    with pytest.raises(ValueError):
+        experiment(tmp_path / "absent", questions)
+    with pytest.raises(ValueError):
+        experiment(tmp_path, Path("eval/questions.jsonl"))
+    row, = experiment(tmp_path, questions, profile=True)
+    assert all(len(row.costs[mode].cpu_ns.samples) == 5 for mode in MODES)
+    (tmp_path / "one.md").write_text("---\naccess: public\n---\nПример")
+    seen = retrieve(tmp_path, "Пример")
+    with pytest.raises(ValueError):
+        prepare(Snapshot(documents=seen.documents * 2, selected=seen.selected), "both")

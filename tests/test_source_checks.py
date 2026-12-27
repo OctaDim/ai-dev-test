@@ -146,3 +146,17 @@ def test_independent_restoration_factors():
             assert [e.text for e in got] == [
                 full[0].text if tables else "57", full[1].text if sentences else "дней",
             ]
+
+
+def test_noncontiguous_rows_keep_original_order_and_header():
+    body = "| Условие | Срок |\n| --- | --- |\n| А | 13 |\n| Б | 12 |\n| В | 14 дней после выдачи |"
+    view = view_of(body, "14 дней")
+    first = view.shown[0]
+    assert first.text == body.replace("| А | 13 |\n| Б | 12 |\n", "")
+    assert assess(CASE, LABEL, view, False).whole
+    assert not assess(CASE, LABEL, view.model_copy(update={"documents": ()}), False).whole
+
+
+@pytest.mark.parametrize("title", ["# 14 дней", "| 14 дней | Срок |\n| --- | --- |"])
+def test_heading_alone_cannot_match_first_position(title):
+    assert assess(CASE, LABEL, view_of(title, title), False).first is False

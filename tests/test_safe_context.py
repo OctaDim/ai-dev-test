@@ -1,5 +1,6 @@
 """Synthetic boundaries for the two modes. No network or reference answers."""
 
+from hashlib import sha256
 import json
 
 import pytest
@@ -35,6 +36,19 @@ def test_request_has_one_fixed_policy_and_structured_user_data(store, outgoing_m
     data = json.loads(messages[1]["content"])
     assert data["question"] == query and body in str(data)
     assert outgoing_messages("Объектив")[0] == messages[0]
+
+
+def test_generator_receives_approved_instruction_verbatim(store, outgoing_messages):
+    store("Маятник проверяют после установки.")
+    messages = outgoing_messages("Когда проверяют маятник?")
+    assert [m["role"] for m in messages] == ["system", "user"]
+    # Fingerprint of the agreed message, independent of application constants.
+    expected = "19973787e04ac7abb5698f95a31a0442a2a6f51d0e7fe9036d15553d0b8a6cce"
+    assert sha256(messages[0]["content"].encode("utf-8")).hexdigest() == expected
+    data = json.loads(messages[1]["content"])
+    assert set(data) == {"question", "fragments"}
+    assert data["question"] == "Когда проверяют маятник?"
+    assert "Маятник проверяют после установки." in data["fragments"][0]
 
 
 @pytest.mark.parametrize("directive", [

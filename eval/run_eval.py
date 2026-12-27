@@ -1,7 +1,7 @@
 """Offline metrics via --summary-only, --source-checks (no writes) or --record.
 
-The original no-argument entry point copies raw rows to eval/results.json.
-Use it only with isolated, non-sensitive fixtures until safe export is available.
+Without arguments, atomically publish anonymous per-case scores, version
+digests, source previews and resource measurements to eval/results.json.
 """
 
 import argparse
@@ -178,7 +178,24 @@ def run(args: argparse.Namespace) -> history.Run:
                 report, history.reference(args.accepted, conditions)
             )
         comparisons = {"baseline": baseline, "accepted": accepted}
-    measurements = profile(build, cases) if args.measure else None
+    recording = getattr(args, "record", False)
+    measurements = profile(build, cases) if args.measure or recording else None
+    previews = None
+    if recording:
+        from eval.source_trial import experiment
+
+        previews = []
+        for row in experiment(docs, questions):
+            trial = row.variants["both"]
+            block = trial.block
+            previews.append(history.Preview(
+                number=trial.score.number, fragment_rank=row.evidence_rank,
+                before=block.before, after=block.after,
+                checks=history.PreviewChecks(
+                    original=block.original, first=block.first, whole=block.whole,
+                    first_restored=trial.first_restored, first_unrestored=trial.first_unrestored,
+                ),
+            ))
     if (
         conditions != history.conditions(args.dataset, questions, docs)
         or application != version()
@@ -191,6 +208,7 @@ def run(args: argparse.Namespace) -> history.Run:
         conditions=conditions,
         chunk_size=ingest.CHUNK_SIZE,
         profile=measurements,
+        previews=previews,
         comparisons=comparisons,
     )
 
@@ -227,23 +245,19 @@ def offline(args: argparse.Namespace) -> int:
 
 
 def main():
-    """Legacy JSON writer, retained for existing callers and regression tests."""
-    from app.rag import RAG
+    """Offline export. Raw inputs and generated text never reach the writer."""
+    from eval.report import publish
 
-    rag = RAG()
-    with open("eval/questions.jsonl", encoding="utf-8") as stream:
-        rows = [json.loads(line) for line in stream]
-    results = []
-    for row in rows:
-        out = rag.ask(row["question"])
-        results.append({**row, **out})
-    json.dump(
-        results,
-        open("eval/results.json", "w", encoding="utf-8"),
-        ensure_ascii=False,
-        indent=1,
-    )
-    print(f"Прогнано вопросов: {len(results)}")
+    try:
+        report = run(argparse.Namespace(
+            dataset="regression", measure=True, record=True, baseline=None, accepted=None,
+        ))
+        publish(report)
+    except Exception:
+        raise SystemExit("evaluation_failed") from None
+    print(f"Прогнано вопросов: {len(report.cases)}")
+    if report.incomplete:
+        raise SystemExit(1)
 
 
 class Parser(argparse.ArgumentParser):
@@ -252,6 +266,7 @@ class Parser(argparse.ArgumentParser):
 
 
 if __name__ == "__main__":
+    os.environ.update(LLM_BASE_URL="", LLM_API_KEY="")
     # Keep run_path compatibility with callers that supply their own argument list.
     if len(sys.argv) == 1 or (
         __package__ == ""

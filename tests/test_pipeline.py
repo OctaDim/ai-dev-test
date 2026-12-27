@@ -152,7 +152,7 @@ def test_cli_uses_multiple_arguments_and_reports_only_matching_sources(
     ]
 
 
-def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys):
+def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys, monkeypatch):
     folder = workspace / "eval"
     folder.mkdir()
     rows = [
@@ -173,16 +173,29 @@ def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys)
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
         encoding="utf-8",
     )
+    observed = {}
+    ask = RAG.ask
+
+    def capture(self, question):
+        reply = ask(self, question)
+        observed.setdefault(question, reply)
+        return reply
+
+    monkeypatch.setattr(RAG, "ask", capture)
     script = Path(__file__).resolve().parents[1] / "eval/run_eval.py"
     runpy.run_path(str(script), run_name="__main__")
     assert "Прогнано вопросов: 2" in capsys.readouterr().out
     results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
-    for row, result in zip(rows, results, strict=True):
-        assert row.items() <= result.items()
-    assert "по вторникам" in results[0]["answer"]
-    assert results[0]["sources"] == ["archive.md"]
-    assert results[1]["answer"] == "Недостаточно данных"
-    assert results[1]["sources"] == []
+    assert list(observed) == [row["question"] for row in rows]
+    first, second = observed.values()
+    assert "по вторникам" in first["answer"]
+    assert first["sources"] == [rows[0]["gold_source"]]
+    assert second == {"answer": "Недостаточно данных", "sources": []}
+    for number, (row, result) in enumerate(zip(rows, results, strict=True), 1):
+        assert result["number"] == number
+        assert not (set(row) | {"answer", "sources"}) & result.keys()
+    assert results[0]["group"] == "public" and results[0]["rank"] == 1
+    assert results[1]["group"] == "missing" and results[1]["passed"] is True
 
 
 def test_search_counts_case_variants_and_keeps_original_fragments():

@@ -1,16 +1,16 @@
-import io
 import json
 import re
 import runpy
 import sys
-from pathlib import Path
+from itertools import count
+from types import SimpleNamespace
 
 import pytest
 
 from app import llm
 from app.rag import RAG
 from app.retriever import Retriever
-from eval import run_eval
+from eval import measure, report, run_eval
 
 from .answers import matches_answer
 
@@ -123,19 +123,18 @@ def test_cli_does_not_print_hr(monkeypatch, cases, capsys, check_private):
 
 
 def test_eval_does_not_persist_hr_content_or_sources(monkeypatch, cases, check_private):
-    # Intercept the real JSON writer. No results or restricted data go to disk.
-    stream = io.StringIO()
-
-    def open_eval(path, mode="r", **kwargs):
-        if mode == "r":
-            return open(path, mode, **kwargs)
-        if Path(path) != Path("eval/results.json") or mode != "w":
-            pytest.fail("Unexpected evaluation output")
-        return stream
-
-    monkeypatch.setattr(run_eval, "open", open_eval, raising=False)
+    # Random nanosecond samples can contain a restricted number by chance.
+    # Keep the leak check deterministic without removing fields from the export.
+    clock = count().__next__
+    monkeypatch.setattr(measure, "time", SimpleNamespace(
+        process_time_ns=clock, perf_counter_ns=clock,
+    ))
+    # Intercept the final serialized bytes before any filesystem operation.
+    writes = []
+    monkeypatch.setattr(report, "_replace", writes.append)
     run_eval.main()
-    check_eval_results(stream.getvalue(), len(cases), check_private)
+    assert len(writes) == 1
+    check_eval_results(writes[0], len(cases), check_private)
 
 
 def check_eval_results(serialized, count, check_private):
@@ -144,7 +143,8 @@ def check_eval_results(serialized, count, check_private):
     if len(rows) != count:
         pytest.fail("Incomplete evaluation results")
     for row in rows:
-        # The input gold_source names the expected document even on refusals.
+        # This legacy check excludes gold_source on every row. test_audit.py
+        # independently checks the entire stored record, including references.
         check_private(
             {key: value for key, value in row.items() if key != "gold_source"}
         )

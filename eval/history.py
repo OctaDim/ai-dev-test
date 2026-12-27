@@ -106,6 +106,24 @@ class Report(Strict):
         return self
 
 
+class PreviewChecks(Strict):
+    original: bool | None
+    first: bool | None
+    whole: bool | None
+    first_restored: bool | None
+    first_unrestored: bool | None
+
+
+class Preview(Strict):
+    """Separate from the score of the answer actually returned by the app."""
+
+    number: int = Field(gt=0)
+    fragment_rank: int | None = Field(gt=0)
+    before: Literal["all", "some", "none"] | None
+    after: Literal["all", "some", "none"] | None
+    checks: PreviewChecks
+
+
 class Run(Report):
     run_id: RunId = Field(default_factory=lambda: uuid4().hex)
     created: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -113,6 +131,7 @@ class Run(Report):
     application: Digest
     chunk_size: int = Field(gt=0)
     profile: Profile | None
+    previews: list[Preview] | None = Field(default=None, exclude_if=lambda value: value is None)
     comparisons: Comparisons
     purpose: Literal["reproduction"] = "reproduction"
     hypothesis: Literal["same_offline_results"] = "same_offline_results"
@@ -127,6 +146,10 @@ class Run(Report):
 
     @model_validator(mode="after")
     def check_profile(self) -> "Run":
+        if self.previews is not None and [p.number for p in self.previews] != [
+            case.number for case in self.cases
+        ]:
+            raise ValueError("misaligned source checks")
         if self.profile and len(self.profile.requests) != len(self.cases):
             raise ValueError("incomplete profile")
         return self

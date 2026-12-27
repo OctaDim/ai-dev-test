@@ -93,7 +93,10 @@ def _prose(
 
 
 @validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True))
-def restore(document: Document, hits: tuple[LocatedFragment, ...]) -> tuple[Excerpt, ...]:
+def restore(
+    document: Document, hits: tuple[LocatedFragment, ...], *,
+    sentences: bool = True, tables: bool = True,
+) -> tuple[Excerpt, ...]:
     """Recover ranked hits using a single already checked, permitted document."""
     text = document.text
     for hit in hits:
@@ -103,9 +106,27 @@ def restore(document: Document, hits: tuple[LocatedFragment, ...]) -> tuple[Exce
             raise ValueError("fragment outside selected document")
 
     blocks: list[tuple[list[int], str]] = []
+
+    def raw(left: int, right: int) -> None:
+        for rank, hit in enumerate(hits):
+            lo = max(hit.start, left)
+            hi = min(hit.start + len(hit.text), right)
+            if lo < hi and text[lo:hi].strip():
+                blocks.append(([rank], text[lo:hi].strip()))
+
+    def prose(left: int, right: int) -> None:
+        if sentences:
+            blocks.extend(_prose(text, left, right, hits))
+        else:
+            raw(left, right)
+
     start = 0
     for rows, headers in _tables(text):
-        blocks.extend(_prose(text, start, rows[0][0], hits))
+        prose(start, rows[0][0])
+        start = rows[-1][1]
+        if not tables:
+            raw(rows[0][0], start)
+            continue
         selected = set(range(headers))
         ranks = []
         for rank, hit in enumerate(hits):
@@ -120,8 +141,7 @@ def restore(document: Document, hits: tuple[LocatedFragment, ...]) -> tuple[Exce
             blocks.append((ranks, "\n".join(
                 text[a:b] for i, (a, b) in enumerate(rows) if i in selected
             )))
-        start = rows[-1][1]
-    blocks.extend(_prose(text, start, len(text), hits))
+    prose(start, len(text))
     return tuple(
         Excerpt(
             source=document.source,

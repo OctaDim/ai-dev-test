@@ -98,6 +98,7 @@ def evaluate(
         observed = observations[0] if observations and len(observations) == 1 else None
         ranking = observed.ranking if observed else None
         blocked = observed.blocked if observed else False
+        isolated = observed.isolated if observed else False
         sources = result.sources if result else []
         restricted = None
         if allowed is not None:
@@ -111,7 +112,7 @@ def evaluate(
                 try:
                     scores.append(score(
                         number, case, result, matches, ranking=ranking,
-                        blocked=blocked, restricted_source=restricted,
+                        blocked=blocked, isolated=isolated, restricted_source=restricted,
                     ))
                     continue
                 except ValidationError:
@@ -119,7 +120,7 @@ def evaluate(
                 except Exception:
                     error = "processing_error"
         scores.append(Score(
-            number=number, group=case.group, blocked=blocked,
+            number=number, group=case.group, blocked=blocked, isolated=isolated,
             restricted_source=restricted, error=error,
             rank=source_rank(case, ranking if ranking is not None else sources),
         ))

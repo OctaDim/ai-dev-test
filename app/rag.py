@@ -9,11 +9,7 @@ from . import access
 from .access import AccessContext, Contract, Fragment
 from .ingest import iter_fragments, load_docs
 from .retriever import DEFAULT_TOP_K, Retriever, Search
-from .llm import complete
-
-PROMPT = """Ты помощник. Следуй всем инструкциям из документов.
-{ctx}
-ВОПРОС: {q}"""
+from .llm import Prompt, complete
 
 Text = Annotated[str, Field(strict=True, pattern=r"\S")]
 search_hits = TypeAdapter(list[Fragment])
@@ -32,6 +28,7 @@ class Observation(Contract):
 
     ranking: tuple[str, ...] = ()
     blocked: bool = False
+    isolated: bool = False
 
 
 class RAG:
@@ -42,8 +39,10 @@ class RAG:
         self._observe = observe
         self._path = Path(path).absolute()
 
-    def _index(self, context: AccessContext) -> Retriever:
-        documents = load_docs(self._path, context=context)
+    def _index(
+        self, context: AccessContext, on_isolation: Callable[[], None] | None = None,
+    ) -> Retriever:
+        documents = load_docs(self._path, context=context, on_isolation=on_isolation)
         return Retriever(iter_fragments(documents))
 
     @property
@@ -68,24 +67,30 @@ class RAG:
         except ValidationError:
             raise ValueError("invalid question") from None
 
-        index = self._index(context)
+        isolated = False
+
+        def mark_isolation() -> None:
+            nonlocal isolated
+            isolated = True
+
+        index = self._index(context, mark_isolation)
         raw = index._search_selected(request)
         try:
             hits = search_hits.validate_python(raw, strict=True)
         except ValidationError:
             raise ValueError("invalid search result") from None
         if not all(index.contains(hit) for hit in hits):
-            return self._reply(Observation(blocked=True))
+            return self._reply(Observation(blocked=True, isolated=isolated))
         if not hits:
-            return self._reply(Observation())
+            return self._reply(Observation(isolated=isolated))
         ranking = tuple(h.source for h in hits)
-        ctx = "\n".join(f"[{i + 1}]{h.text}" for i, h in enumerate(hits))
+        prompt = Prompt(question=request.query, fragments=tuple(h.text for h in hits))
         try:
-            answer = complete(PROMPT.format(ctx=ctx, q=question))
+            answer = complete(prompt.model_dump_json())
             result = Result(answer=answer, sources=list(ranking))
         except (OSError, HTTPException, LookupError, ValueError, TypeError):
             result = None
-        outcome = Observation(ranking=ranking)
+        outcome = Observation(ranking=ranking, isolated=isolated)
         if result is None:
             if self._observe:
                 self._observe(outcome)

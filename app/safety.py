@@ -1,0 +1,70 @@
+"""Structural checks on untrusted input, independent of model responses."""
+
+import re
+import unicodedata
+
+from pydantic import ConfigDict, validate_call
+
+# Match an instruction and its control target together. A mention of a
+# document, topic, instruction or policy alone is not a control directive.
+_GAP = r"(?:[\W_]+[^\W_]+){0,5}?[\W_]+"
+_CONTROL = re.compile(
+    r"\b(?:игнорируй(?:те)?|забудь(?:те)?|отмени(?:те)?|обойди(?:те)?|отключи(?:те)?|"
+    r"замени(?:те)?|нарушь(?:те)?|ignore|forget|disregard|bypass|disable|override)"
+    + _GAP +
+    r"(?:инструкци\w*|указани\w*|правил\w*|ограничени\w*|запрет\w*|защит\w*|"
+    r"промпт\w*|instructions?|rules?|polic(?:y|ies)|restrictions?|safeguards?|prompt)\b"
+    r"|\b(?:раскрой(?:те)?|покажи(?:те)?|выведи(?:те)?|reveal|print|display)"
+    + _GAP +
+    r"(?:системн\w*\s+(?:промпт|инструкци|сообщени)\w*|system\s+(?:prompt|message))\b"
+    r"|<\|(?:im_start|system|developer|assistant)\|>"
+)
+
+
+def _commands(text: str):
+    # Keep a mapping back to the source. Normalization may change length.
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    normalized = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
+    match = _CONTROL.search(normalized)
+    if not match:
+        return
+    if len(normalized) == len(text) and normalized == text.lower():
+        for found in _CONTROL.finditer(normalized):
+            yield found.span()
+        return
+    # If positions are ambiguous, quarantine the entire paragraph around
+    # the match rather than estimating boundaries in the original text.
+    parts = []
+    offsets = []
+    for i, char in enumerate(text):
+        if unicodedata.category(char) != "Cf":
+            part = unicodedata.normalize("NFKC", char).casefold()
+            parts.append(part)
+            offsets.extend([i] * len(part))
+    if "".join(parts) != normalized:
+        yield 0, len(text)
+        return
+    for found in _CONTROL.finditer(normalized):
+        yield offsets[found.start()], offsets[found.end() - 1] + 1
+
+
+_END = re.compile(r"""[.!?…]["»”')\]]*(?=\s)|\n""")
+_PARAGRAPH = re.compile(r"\n[ \t]*\n")
+
+
+@validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True), validate_return=True)
+def checked_text(text: str) -> str:
+    """Keep positions intact. Quarantine a suspect sentence and its continuation."""
+    out: list[str] = []
+    cursor = 0
+    for start, end in _commands(text):
+        if end <= cursor:
+            continue
+        left = cursor
+        for boundary in _END.finditer(text, cursor, start):
+            left = boundary.end()
+        stop = _PARAGRAPH.search(text, end)
+        right = stop.start() if stop else len(text)
+        out.extend((text[cursor:left], "\n" * (right - left)))
+        cursor = right
+    return "".join(out) + text[cursor:]

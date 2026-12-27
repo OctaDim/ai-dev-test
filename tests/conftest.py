@@ -28,7 +28,7 @@ def simulated_models(offline, monkeypatch):
     from app import llm
 
     def send(req, remaining):
-        return llm.urllib.request.urlopen(req, timeout=remaining).read()
+        return llm.urllib.request.urlopen(req, timeout=remaining)
 
     monkeypatch.setattr(llm, "transport", send)
     monkeypatch.setattr(llm, "confirm", lambda prompt, candidate, remaining: True)

@@ -1,5 +1,6 @@
 """One request deadline shared by simulated model calls. No external requests."""
 
+import io
 import json
 import runpy
 import sys
@@ -26,7 +27,7 @@ def models(tmp_path, monkeypatch):
     def transport(request, remaining):
         calls.append(("generator", remaining))
         elapsed[0] += durations[0]
-        return json.dumps({"choices": [{"message": {"content": "Синяя."}}]}).encode()
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "Синяя."}}]}).encode())
 
     def check(prompt, answer, remaining):
         calls.append(("judge", remaining))
@@ -72,7 +73,7 @@ def test_slow_transport_cannot_hold_caller_or_start_review(models, monkeypatch):
     def stalled(request, remaining):
         calls.append(("generator", remaining))
         release.wait(2)
-        return b'{"choices":[{"message":{"content":"late"}}]}'
+        return io.BytesIO(b'{"choices":[{"message":{"content":"late"}}]}')
 
     monkeypatch.setattr(llm, "transport", stalled)
     try:
@@ -145,12 +146,154 @@ def test_attempt_limits_are_separate_and_do_not_reset_the_deadline(models):
 
     def attempt(remaining):
         calls.append(("request", remaining))
-        raise ConnectionRefusedError()
+        raise ConnectionError()
 
     for role in ("generator", "judge"):
-        for _ in range(3):
-            with pytest.raises(ConnectionRefusedError):
+        for _ in range(2):
+            with pytest.raises(ConnectionError):
                 budget.call(role, attempt)
         with pytest.raises(ValueError, match="attempt limit"):
             budget.call(role, attempt)
-    assert len(calls) == 6
+    assert len(calls) == 4
+
+
+@pytest.fixture
+def retry_clock(models, monkeypatch):
+    current = [0.0]
+    pauses = []
+
+    def pause(seconds):
+        pauses.append(seconds)
+        current[0] += seconds
+
+    monkeypatch.setattr(llm, "monotonic", lambda: current[0])
+    monkeypatch.setattr(llm, "sleep", pause)
+    return current, pauses
+
+
+def test_transient_failure_retries_only_affected_step_with_shared_time(retry_clock, monkeypatch):
+    from urllib.error import URLError
+
+    current, pauses = retry_clock
+    sends, reviews = [], []
+
+    def send(request, remaining):
+        sends.append((request.data, remaining))
+        current[0] += 2
+        if len(sends) < 2:
+            raise URLError(ConnectionRefusedError())
+        return io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    def review(prompt, answer, remaining):
+        reviews.append((prompt, answer, remaining))
+        current[0] += 1
+        if len(reviews) < 2:
+            raise ConnectionRefusedError()
+        return True
+
+    monkeypatch.setattr(llm, "transport", send)
+    monkeypatch.setattr(llm, "confirm", review)
+    assert rag.RAG().ask("Линза")["answer"].startswith("ok\n\nНайденные источники")
+    assert [t for _, t in sends] == [120, 115]
+    assert [t for _, _, t in reviews] == [113, 109]
+    assert len({body for body, _ in sends}) == 1
+    assert all(item[:2] == reviews[0][:2] for item in reviews)
+    assert pauses == [3] * 2
+
+
+@pytest.mark.parametrize("role", ["transport", "confirm"])
+def test_transient_failure_stops_after_one_repeat(retry_clock, monkeypatch, role):
+    _, pauses = retry_clock
+    seen = []
+
+    def unavailable(*args):
+        seen.append(args[-1])
+        raise ConnectionRefusedError()
+
+    monkeypatch.setattr(llm, role, unavailable)
+    with pytest.raises(ValueError):
+        rag.RAG().ask("Линза")
+    assert seen == [120, 117] and pauses == [3]
+
+
+@pytest.mark.parametrize("status, wait, pauses", [
+    (503, None, [3]), (429, "7", [7]), (503, "1", [3]),
+    (503, "120", []), (503, "invalid", []), (401, None, []), (400, None, []),
+    (500, None, []), (504, None, []),
+])
+def test_server_delay_obeys_remaining_time_and_status(retry_clock, status, wait, pauses):
+    from email.message import Message
+    from urllib.error import HTTPError
+
+    _, slept = retry_clock
+    calls = []
+
+    def send(remaining):
+        calls.append(remaining)
+        if len(calls) == 1:
+            headers = Message()
+            if wait is not None:
+                headers["Retry-After"] = wait
+            raise HTTPError("https://unused.invalid", status, "offline", headers, None)
+        return True
+
+    budget = llm.ModelBudget()
+    if pauses:
+        assert budget.call("generator", send) is True
+    else:
+        with pytest.raises(OSError):
+            budget.call("generator", send)
+    assert slept == pauses and len(calls) == 1 + len(pauses)
+
+
+def test_no_retry_if_delay_would_exhaust_deadline(retry_clock):
+    current, pauses = retry_clock
+    calls = []
+
+    def unavailable(remaining):
+        calls.append(remaining)
+        current[0] += 117
+        raise ConnectionRefusedError()
+
+    with pytest.raises(OSError):
+        llm.ModelBudget().call("judge", unavailable)
+    assert calls == [120] and not pauses
+
+
+def test_server_date_and_clock_overrun_prevent_late_start(retry_clock, monkeypatch):
+    from email.message import Message
+    from email.utils import formatdate
+    from urllib.error import HTTPError
+
+    current, pauses = retry_clock
+    calls = []
+    monkeypatch.setattr(llm, "time", lambda: 1000.0)
+
+    def defer(remaining):
+        calls.append(remaining)
+        headers = Message()
+        headers["Retry-After"] = formatdate(1009, usegmt=True)
+        raise HTTPError("https://unused.invalid", 503, "offline", headers, None)
+
+    def oversleep(seconds):
+        pauses.append(seconds)
+        current[0] += 120
+
+    monkeypatch.setattr(llm, "sleep", oversleep)
+    with pytest.raises(TimeoutError):
+        llm.ModelBudget().call("judge", defer)
+    assert calls == [120] and pauses == [9]
+
+
+@pytest.mark.parametrize("error", [TimeoutError(), ConnectionResetError(), PermissionError()])
+def test_no_retry_for_ambiguous_or_forbidden_operation(retry_clock, error):
+    _, pauses = retry_clock
+    calls = []
+
+    def fail(remaining):
+        calls.append(remaining)
+        raise error
+
+    with pytest.raises(type(error)):
+        llm.ModelBudget().call("generator", fail)
+    assert calls == [120] and not pauses

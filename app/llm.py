@@ -1,8 +1,12 @@
 from collections.abc import Callable
 from concurrent.futures import Future
+from email.utils import parsedate_to_datetime
+from errno import EHOSTUNREACH, ENETUNREACH
+from socket import EAI_AGAIN, gaierror
 from threading import Thread
-from time import monotonic
-from typing import Literal, TypeVar
+from time import monotonic, sleep, time
+from typing import BinaryIO, Literal, TypeVar
+from urllib.error import HTTPError, URLError
 import urllib.request
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,9 +28,41 @@ RULES = (
 
 
 MODEL_SECONDS = 120.0
-MAX_REPEATS = 2
+MAX_REPEATS = 1
+RETRY_SECONDS = 3.0
 Role = Literal["generator", "judge"]
 _T = TypeVar("_T")
+
+
+def _retry_delay(error: OSError) -> float | None:
+    """Retry only clear unavailability. A lost response may already have cost a call."""
+    if isinstance(error, HTTPError):
+        if error.code not in (429, 503):
+            return None
+        header = error.headers.get("Retry-After") if error.headers else None
+        if header is None:
+            return RETRY_SECONDS
+        value = header.strip()
+        try:
+            if value.isascii() and value.isdecimal():
+                delay = float(value)
+            else:
+                retry_at = parsedate_to_datetime(value)
+                if retry_at.tzinfo is None:
+                    return None
+                delay = retry_at.timestamp() - time()
+        except (ValueError, TypeError, OverflowError, OSError):
+            return None
+        return max(RETRY_SECONDS, delay)
+
+    cause = error.reason if isinstance(error, URLError) else error
+    if isinstance(cause, ConnectionRefusedError):
+        return RETRY_SECONDS
+    if isinstance(cause, gaierror) and cause.errno == EAI_AGAIN:
+        return RETRY_SECONDS
+    if isinstance(cause, OSError) and cause.errno in (ENETUNREACH, EHOSTUNREACH):
+        return RETRY_SECONDS
+    return None
 
 
 class ModelBudget:
@@ -43,8 +79,21 @@ class ModelBudget:
         return seconds
 
     def call(self, role: Role, operation: Callable[[float], _T]) -> _T:
-        if self._attempts[role] >= 1 + MAX_REPEATS:
-            raise ValueError("model attempt limit reached")
+        while self._attempts[role] <= MAX_REPEATS:
+            self.remaining()
+            self._attempts[role] += 1
+            try:
+                return self._attempt(operation)
+            except OSError as error:
+                delay = _retry_delay(error)
+                if delay is None or self._attempts[role] > MAX_REPEATS:
+                    raise
+                if delay >= self.remaining():
+                    raise TimeoutError("no time for another attempt") from None
+                sleep(delay)
+        raise ValueError("model attempt limit reached")
+
+    def _attempt(self, operation: Callable[[float], _T]) -> _T:
         # The transport receives the remaining timeout. Bound the caller's wait
         # as well, even when a client ignores it or only times out individual reads.
         result: Future[_T] = Future()
@@ -55,8 +104,6 @@ class ModelBudget:
             except BaseException as exc:
                 result.set_exception(exc)
 
-        self.remaining()
-        self._attempts[role] += 1
         Thread(target=invoke, daemon=True).start()
         value = result.result(timeout=self.remaining())
         self.remaining()
@@ -96,7 +143,7 @@ class Response(BaseModel):
 
 # A configured URL is not authorization to send a question or its sources.
 # Only isolated tests supply a transport and a post-generation check for now.
-transport: Callable[[urllib.request.Request, float], bytes] | None = None
+transport: Callable[[urllib.request.Request, float], BinaryIO] | None = None
 confirm: Callable[[Prompt, str, float], bool] | None = None
 
 
@@ -104,24 +151,67 @@ def configured() -> bool:
     return bool(BASE_URL)
 
 
-def complete(prompt: str, budget: ModelBudget | None = None) -> str:
-    budget = budget or ModelBudget()
-    if not configured():
+MAX_BODY_BYTES = 1_048_576
+
+
+def _read_body(stream: BinaryIO, deadline: float) -> bytearray:
+    headers = getattr(stream, "headers", None)
+    length = headers.get("Content-Length") if headers else None
+    expected = None
+    if length is not None:
+        if not length.isascii() or not length.isdecimal():
+            raise ValueError("invalid model response length")
+        expected = int(length)
+        if expected > MAX_BODY_BYTES:
+            raise ValueError("oversized model response")
+    body = bytearray()
+    while len(body) <= MAX_BODY_BYTES:
+        if monotonic() >= deadline:
+            raise TimeoutError("response deadline exceeded")
+        chunk = stream.read(min(65536, MAX_BODY_BYTES + 1 - len(body)))
+        if not chunk:
+            if expected is not None and len(body) != expected:
+                raise ValueError("incomplete model response")
+            return body
+        body.extend(chunk)
+    raise ValueError("oversized model response")
+
+
+def request_model(
+    role: Role, messages: tuple[Message, Message], remaining: float,
+) -> str:
+    """One attempt for either role. Only the outer request budget schedules retries."""
+    deadline = monotonic() + remaining
+    if role == "generator":
+        address, model, key = BASE_URL, MODEL, API_KEY
+    elif role == "judge":
+        address, model, key = JUDGE.base_url, JUDGE.model, JUDGE.api_key.get_secret_value()
+    else:
+        raise ValueError("unknown model role")
+    if not address:
         raise ValueError("model not configured")
-    request = Completion(model=MODEL, messages=(
-        Message(role="system", content=RULES),
-        Message(role="user", content=prompt),
-    ))
+    request = Completion(model=model, messages=messages)
     body = request.model_dump_json().encode()
     Completion.model_validate_json(body)
     headers = {"Content-Type": "application/json"}
-    if API_KEY:
-        headers["Authorization"] = "Bearer " + API_KEY
-    req = urllib.request.Request(BASE_URL + "/chat/completions", body, headers)
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    req = urllib.request.Request(address + "/chat/completions", body, headers)
     send = transport
     if send is None:
         raise PermissionError("model transport not authorized")
-    raw = budget.call("generator", lambda remaining: send(req, remaining))
-    content = Response.model_validate_json(raw).choices[0].message.content
-    budget.remaining()
-    return content
+    timeout = deadline - monotonic()
+    if timeout <= 0:
+        raise TimeoutError("model deadline exceeded")
+    with send(req, timeout) as stream:
+        raw = _read_body(stream, deadline)
+    return Response.model_validate_json(raw).choices[0].message.content
+
+
+def complete(prompt: str, budget: ModelBudget | None = None) -> str:
+    budget = budget or ModelBudget()
+    messages = (
+        Message(role="system", content=RULES),
+        Message(role="user", content=prompt),
+    )
+    return budget.call("generator", lambda seconds: request_model("generator", messages, seconds))

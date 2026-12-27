@@ -11,13 +11,17 @@ import json
 import os
 from pathlib import Path
 import sys
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from app.rag import Observation
 
 from pydantic import ValidationError
 
 from eval import history
 from eval.history import Report
 from eval.measure import profile
-from eval.metrics import Answer, Case, Matcher, Score, score, summarize
+from eval.metrics import Answer, Case, Matcher, Score, score, source_rank, summarize
 
 
 class MissingDocument(Exception):
@@ -52,45 +56,68 @@ def regression_match(number: int, answer: str, case: Case) -> bool:
 
 def public_sources(docs: Path) -> set[str]:
     # Check the returned sources independently of ranking and role claims.
-    from app.access import parse_document
+    from app.access import read_metadata
 
     allowed = set()
     for path in docs.glob("*.md"):
         if path.is_symlink() or not path.is_file() or path.name.startswith("."):
             continue
-        parsed = parse_document(path.read_text(encoding="utf-8"))
-        if parsed and parsed[0].access == "public":
+        with path.open(encoding="utf-8", errors="surrogateescape") as stream:
+            metadata = read_metadata(stream)
+        if metadata and metadata.access == "public":
             allowed.add(path.name)
     return allowed
 
 
 def evaluate(
-    cases: Sequence[Case | None], ask, matches: Matcher, allowed: set[str] | None = None
+    cases: Sequence[Case | None], ask, matches: Matcher, allowed: set[str] | None = None,
+    *, observations: list["Observation"] | None = None,
 ) -> Report:
     scores = []
     for number, case in enumerate(cases, 1):
         if case is None:
             scores.append(Score(number=number, group="unscored", error="invalid_case"))
             continue
+        result = None
+        error: Literal["invalid_result", "processing_error"] | None = None
+        if observations is not None:
+            observations.clear()
         try:
-            # Only the question reaches the app. Score the single returned ranking,
-            # including repeated sources, before any presentation grouping.
             result = Answer.model_validate(ask(case.question))
-            row = score(number, case, result, matches)
-            if allowed is not None:
-                row = row.model_copy(
-                    update={"restricted_source": not allowed.issuperset(result.sources)}
-                )
-            scores.append(row)
         except ValidationError:
-            scores.append(
-                Score(number=number, group=case.group, error="invalid_result")
-            )
+            error = "invalid_result"
         except Exception:
             # Failure details can contain the full question, source or model response.
-            scores.append(
-                Score(number=number, group=case.group, error="processing_error")
+            error = "processing_error"
+
+        observed = observations[0] if observations and len(observations) == 1 else None
+        ranking = observed.ranking if observed else None
+        blocked = observed.blocked if observed else False
+        sources = result.sources if result else []
+        restricted = None
+        if allowed is not None:
+            restricted = not allowed.issuperset(sources) or any(
+                not allowed.issuperset(event.ranking) for event in observations or ()
             )
+        if result is not None:
+            if observations is not None and observed is None and not restricted:
+                error = "invalid_result"
+            else:
+                try:
+                    scores.append(score(
+                        number, case, result, matches, ranking=ranking,
+                        blocked=blocked, restricted_source=restricted,
+                    ))
+                    continue
+                except ValidationError:
+                    error = "invalid_result"
+                except Exception:
+                    error = "processing_error"
+        scores.append(Score(
+            number=number, group=case.group, blocked=blocked,
+            restricted_source=restricted, error=error,
+            rank=source_rank(case, ranking if ranking is not None else sources),
+        ))
 
     # Correctness uses a reference or independently confirmed facts. Faithfulness
     # needs evidence for each claim from retrieved fragments. Null means unmeasured.
@@ -137,7 +164,9 @@ def run(args: argparse.Namespace) -> history.Run:
     application = version()
     conditions = history.conditions(args.dataset, questions, docs)
     cases = load_cases(questions, docs)
-    report = evaluate(cases, build().ask, matcher, public_sources(docs))
+    observations: list[Observation] = []
+    system = RAG(path=str(docs), observe=observations.append)
+    report = evaluate(cases, system.ask, matcher, public_sources(docs), observations=observations)
     comparisons: history.Comparisons = {}
     if args.baseline is not None:
         baseline = history.compare(report, history.reference(args.baseline, conditions))

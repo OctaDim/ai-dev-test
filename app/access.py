@@ -1,7 +1,8 @@
 """Document permissions for local retrieval. Only the application assigns roles."""
 
 import re
-from typing import Literal
+from io import StringIO
+from typing import Literal, TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -30,22 +31,28 @@ class Metadata(Contract):
     access: Permission
 
 
-def parse_document(text: str) -> tuple[Metadata, str] | None:
-    if not text.startswith("---\n"):
-        return None
-    header, boundary, body = text[4:].partition("\n---\n")
-    if not boundary:
+def read_metadata(stream: TextIO) -> Metadata | None:
+    """Read only the initial metadata block, leaving the stream at the body."""
+    if stream.readline() != "---\n":
         return None
     fields: dict[str, str] = {}
-    for line in header.split("\n"):
-        match = _FIELD.fullmatch(line)
-        if not match or match["key"] in fields:
+    for line in stream:
+        if line == "---\n":
+            try:
+                return Metadata.model_validate(fields)
+            except ValidationError:
+                return None
+        match = _FIELD.fullmatch(line.removesuffix("\n"))
+        if not match or match["key"] in fields or match["key"] not in Metadata.model_fields:
             return None
         fields[match["key"]] = match["value"]
-    try:
-        return Metadata.model_validate(fields), body
-    except ValidationError:
-        return None
+    return None
+
+
+def parse_document(text: str) -> tuple[Metadata, str] | None:
+    stream = StringIO(text)
+    metadata = read_metadata(stream)
+    return (metadata, stream.read()) if metadata else None
 
 
 class Document(Contract):
@@ -61,10 +68,17 @@ class Fragment(Document):
 class AccessContext(Contract):
     role: Literal["employee", "hr"]
 
+    def permits(self, permission: Permission) -> bool:
+        return permission in _GRANTS[self.role]
+
     def allows(self, fragment: Fragment) -> bool:
-        return fragment.acl == "public" or (
-            self.role == "hr" and fragment.acl == "hr_only"
-        )
+        return self.permits(fragment.acl)
+
+
+_GRANTS = {
+    "employee": frozenset({"public"}),
+    "hr": frozenset({"public", "hr_only"}),
+}
 
 
 def trusted_role() -> str:

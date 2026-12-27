@@ -8,4 +8,6 @@ if __name__ == "__main__":
         res = RAG().ask(" ".join(sys.argv[1:]))
     except DocumentReadError as error:
         sys.exit(str(error))
-    print(res["answer"], "\n\nИсточники:", res["sources"])
+    except ValueError:
+        sys.exit("Техническая ошибка обработки запроса.")
+    print(res["answer"] + "\n\nИсточники:", res["sources"])

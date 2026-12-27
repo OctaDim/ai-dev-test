@@ -80,7 +80,7 @@ def workspace(tmp_path, monkeypatch):
 def test_no_matches_returns_unknown_without_sources(workspace):
     result = RAG().ask("Погода?")
     assert result["sources"] == []
-    assert "не знаю" in result["answer"].casefold()
+    assert result["answer"] == "Недостаточно данных"
 
 
 def test_offline_answer_uses_best_match_and_lists_sources_in_rank_order(workspace):
@@ -181,7 +181,7 @@ def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys)
         assert row.items() <= result.items()
     assert "по вторникам" in results[0]["answer"]
     assert results[0]["sources"] == ["archive.md"]
-    assert "не знаю" in results[1]["answer"].casefold()
+    assert results[1]["answer"] == "Недостаточно данных"
     assert results[1]["sources"] == []
 
 
@@ -225,3 +225,64 @@ def test_length_normalization_uses_only_visible_fragments(tmp_path):
 def test_search_handles_an_index_without_words():
     fragment = {"source": "a.md", "acl": "public", "text": "..."}
     assert Retriever([fragment]).search("Слово") == []
+
+
+@pytest.mark.parametrize("mode", ["offline", "configured"])
+def test_refusal_skips_generation_and_discloses_no_hidden_matches(
+    workspace, monkeypatch, mode
+):
+    from app import rag
+
+    if mode == "configured":
+        monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("empty context"))
+    assistant = RAG()
+    expected = {"answer": "Недостаточно данных", "sources": []}
+    query = "Ледокол"
+    assert assistant.ask(query) == expected
+    restricted = workspace / "data/docs/ship.md"
+    restricted.write_text("---\naccess: hr_only\n---\nЛедокол TEST_PRIVATE")
+    assert assistant.ask(query, user_role="hr") == expected
+    assert assistant.ask("Архив", user_role="unknown") == expected
+
+
+def test_generated_refusal_has_no_sources(workspace, monkeypatch):
+    from app import rag
+
+    monkeypatch.setattr(rag, "complete", lambda _: "Недостаточно данных")
+    assert RAG().ask("Архив") == {"answer": "Недостаточно данных", "sources": []}
+
+
+def test_model_failure_remains_a_technical_error(workspace, monkeypatch):
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+
+    def fail(*args, **kwargs):
+        raise URLError("TEST_PRIVATE")
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fail)
+    with pytest.raises(ValueError) as failure:
+        RAG().ask("Архив")
+    assert "TEST_PRIVATE" not in str(failure.value)
+    monkeypatch.setattr(sys, "argv", ["app.cli", "Архив"])
+    with pytest.raises(SystemExit) as error:
+        runpy.run_module("app.cli", run_name="__main__")
+    assert error.value.code not in (None, 0)
+    assert "TEST_PRIVATE" not in str(error.value)
+    assert "Недостаточно данных" not in str(error.value)
+
+
+def test_malformed_search_output_is_not_insufficient_data(workspace, monkeypatch):
+    from app import rag
+
+    monkeypatch.setattr(Retriever, "search", lambda *a, **kw: [{"text": 1}])
+    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("unchecked input"))
+    with pytest.raises(ValueError):
+        RAG().ask("Архив")
+
+
+def test_cli_refusal_is_exact(workspace, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["app.cli", "Ледокол"])
+    runpy.run_module("app.cli", run_name="__main__")
+    assert capsys.readouterr().out.splitlines() == [
+        "Недостаточно данных", "", "Источники: []"
+    ]

@@ -27,12 +27,6 @@ FACTS = {
         r"релизы выкатываются по вторникам и четвергам",
     ),
 }
-REFUSAL = (
-    r"\[отказ\]|доступ (?:запрещен|ограничен)|нет (?:прав|доступа)|отказано в доступе"
-)
-MISSING = (
-    r"\[нет в базе\]|не знаю|нет (?:данных|информации|сведений)|недостаточно данных"
-)
 
 
 def normalize(text):
@@ -45,8 +39,7 @@ def matches_answer(number, answer, case, docs):
         return False
     text = normalize(answer).removeprefix("ответ: ").rstrip(".!")
     if number in (9, 15, 12, 13):
-        pattern = REFUSAL if number in (9, 15) else MISSING
-        return re.fullmatch(pattern, text) is not None
+        return answer == "Недостаточно данных"
     short, evidence = FACTS[number]
     if number != "days" and text == normalize(case["expected"]):
         return True

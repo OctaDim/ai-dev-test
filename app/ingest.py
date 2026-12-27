@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .access import Document, Fragment, parse_document
+from .access import AccessContext, Document, Fragment, read_metadata
 
 CHUNK_SIZE = 200  # символов
 
@@ -11,14 +11,16 @@ class DocumentReadError(RuntimeError):
     """Stop the request instead of publishing a partial document snapshot."""
 
 
-def load_docs(path="data/docs") -> list[dict[str, str]]:
+def load_docs(path="data/docs", *, context: AccessContext | None = None) -> list[dict[str, str]]:
     try:
-        return _read_documents(Path(path))
+        return _read_documents(Path(path), context)
     except (OSError, UnicodeError):
         raise DocumentReadError("Не удалось прочитать базу документов.") from None
 
 
-def _read_documents(root: Path) -> list[dict[str, str]]:
+def _read_documents(
+    root: Path, context: AccessContext | None
+) -> list[dict[str, str]]:
     if root.is_symlink():
         return []
     out = []
@@ -28,10 +30,14 @@ def _read_documents(root: Path) -> list[dict[str, str]]:
         if file.name.startswith(".") or file.is_symlink() or not file.is_file():
             continue
         try:
-            parsed = parse_document(file.read_text(encoding="utf-8"))
-            if parsed is None:
-                continue
-            metadata, text = parsed
+            # Text buffers may read ahead into an inaccessible body. Defer UTF-8
+            # errors until the header has established that the body is in scope.
+            with file.open(encoding="utf-8", errors="surrogateescape") as stream:
+                metadata = read_metadata(stream)
+                if metadata is None or (context and not context.permits(metadata.access)):
+                    continue
+                text = stream.read()
+                text.encode("utf-8", errors="strict")
             doc = Document(source=file.name, text=text, acl=metadata.access)
         except ValidationError:
             continue

@@ -203,7 +203,7 @@ def test_revocation_while_generating_suppresses_stale_reply(corpus, identity, mo
     monkeypatch.setattr(rag, "complete", revoke)
     result = rag.RAG().ask("Погрузка")
     assert len(seen) == 1 and "тестового груза" in seen[0]
-    assert result == {"answer": "Доступ ограничен", "sources": []}
+    assert result == {"answer": "Недостаточно данных", "sources": []}
 
 
 def test_invalid_search_output_fails_closed_before_completion(corpus, monkeypatch):
@@ -323,7 +323,7 @@ def test_access_revoked_at_transport_cannot_return_answer(corpus, monkeypatch):
     monkeypatch.setattr(llm.urllib.request, "urlopen", revoke)
     response = rag.RAG().ask("Справка")
     assert len(calls) == 1 and b"TEST_PUBLIC" in calls[0]
-    assert response == {"answer": "Доступ ограничен", "sources": []}
+    assert response == {"answer": "Недостаточно данных", "sources": []}
 
 
 @pytest.mark.parametrize("header", [
@@ -376,7 +376,7 @@ def test_read_failure_stops_refresh_without_partial_or_cached_reply(corpus, monk
     corpus("b.md", "---\naccess: public\n---\nУчасток южный")
     assistant = rag.RAG()
     assert assistant.ask("Участок")["sources"] == ["a.md", "b.md"]
-    read = Path.read_text
+    read = Path.open
 
     def unavailable(path, *args, **kwargs):
         if path.name == "b.md":
@@ -384,7 +384,7 @@ def test_read_failure_stops_refresh_without_partial_or_cached_reply(corpus, monk
         return read(path, *args, **kwargs)
 
     with monkeypatch.context() as patch:
-        patch.setattr(Path, "read_text", unavailable)
+        patch.setattr(Path, "open", unavailable)
         patch.setattr(rag, "complete", lambda *_: pytest.fail("partial index"))
         with pytest.raises(RuntimeError) as error:
             assistant.ask("Участок")
@@ -398,7 +398,7 @@ def test_cli_hides_read_error_and_exits_without_answer(corpus, monkeypatch, caps
     from pathlib import Path
 
     corpus("a.md", "---\naccess: public\n---\nФилиал TEST_PARTIAL")
-    Path("data/docs/hidden.md").write_bytes(b"TEST_SECRET\xff")
+    Path("data/docs/hidden.md").write_bytes(b"---\naccess: public\n---\nTEST_SECRET\xff")
     monkeypatch.setattr(sys, "argv", ["app.cli", "Филиал"])
     with pytest.raises(SystemExit) as exit_info:
         runpy.run_module("app.cli", run_name="__main__")
@@ -407,3 +407,77 @@ def test_cli_hides_read_error_and_exits_without_answer(corpus, monkeypatch, caps
     assert not stdout
     diagnostic = stderr + str(exit_info.value.code)
     assert "TEST_" not in diagnostic and "hidden.md" not in diagnostic
+
+
+@pytest.mark.parametrize("prefix", [b"", b"---\naccess: hr_only\n---\n"])
+def test_cli_ignores_damage_outside_access(corpus, monkeypatch, capsys, prefix):
+    import runpy
+    import sys
+    from pathlib import Path
+
+    corpus("a.md", "---\naccess: public\n---\nФилиал TEST_PARTIAL")
+    monkeypatch.setattr(sys, "argv", ["app.cli", "Филиал"])
+    runpy.run_module("app.cli", run_name="__main__")
+    before = capsys.readouterr()
+    assert "TEST_PARTIAL" in before.out and not before.err
+    Path("data/docs/hidden.md").write_bytes(prefix + b"TEST_SECRET\xff")
+    runpy.run_module("app.cli", run_name="__main__")
+    assert capsys.readouterr() == before
+
+
+def test_same_damage_depends_on_verified_permissions(corpus, identity, monkeypatch):
+    from pathlib import Path
+
+    from app.ingest import DocumentReadError
+
+    corpus("guide.md", "---\naccess: public\n---\nГавань на севере.")
+    private = Path("data/docs/map.md")
+    assistant = rag.RAG()
+    baseline = assistant.ask("Гавань")
+    assert baseline["sources"] == ["guide.md"]
+    private.write_bytes(b"---\r\naccess: hr_only\r\n---\r\nTEST_BAD\xff")
+    assert assistant.ask("Гавань", user_role="employee") == baseline
+    with monkeypatch.context() as guard:
+        guard.setattr(rag, "complete", lambda *_: pytest.fail("partial index"))
+        with pytest.raises(DocumentReadError):
+            assistant.ask("Гавань")
+    identity("employee")
+    assert assistant.ask("Гавань", user_role="hr") == baseline
+    private.write_bytes(b"---\naccess: public\n---\nTEST_BAD\xff")
+    with pytest.raises(DocumentReadError):
+        assistant.ask("Гавань")
+    private.unlink()
+    assert assistant.ask("Гавань") == baseline
+
+
+def test_private_changes_during_generation_do_not_affect_result(
+    corpus, monkeypatch, outgoing_messages
+):
+    from pathlib import Path
+
+    corpus("guide.md", "---\naccess: public\n---\nМастерская открыта утром.")
+    assistant = rag.RAG()
+    question = "Мастерская"
+    with monkeypatch.context() as offline:
+        offline.setattr(llm, "BASE_URL", "")
+        baseline = assistant.ask(question)
+    messages = outgoing_messages(question)
+    assert "утром" in str(messages)
+    private = Path("data/docs/private.md")
+    for body in ("Мастерская TEST_SECRET", "Мастерская " * 500, None):
+        if body is None:
+            private.unlink()
+        else:
+            corpus("private.md", "---\naccess: hr_only\n---\n" + body)
+        assert outgoing_messages(question) == messages
+    monkeypatch.setattr(llm, "BASE_URL", "")
+    original = rag.complete
+
+    def change_private(prompt):
+        private.write_bytes(b"---\naccess: hr_only\n---\n\xff")
+        return original(prompt)
+
+    monkeypatch.setattr(rag, "complete", change_private)
+    assert assistant.ask(question) == baseline
+    assert private.exists()
+    assert run_eval.public_sources(private.parent) == {"guide.md"}

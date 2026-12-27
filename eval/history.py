@@ -13,7 +13,7 @@ from uuid import uuid4
 from pydantic import Field, model_validator
 
 from .measure import Profile
-from .metrics import Score, Strict, Summary, summarize
+from .metrics import RefusalGroup, Score, Strict, Summary, summarize
 
 
 Dataset = Literal["regression", "development"]
@@ -81,6 +81,7 @@ class Comparison(Strict):
     mrr_delta: float | None
     improvements: list[int]
     regressions: list[int]
+    refusal_regressions: dict[RefusalGroup, list[int]] = Field(default_factory=dict)
 
 
 Comparisons = dict[Literal["baseline", "accepted"], Comparison]
@@ -96,7 +97,11 @@ class Report(Strict):
             range(1, len(self.cases) + 1)
         ):
             raise ValueError("incomplete measurement")
-        if self.summary != summarize(self.cases):
+        expected = summarize(self.cases)
+        legacy_summary = "refusals" not in self.summary.model_fields_set
+        if legacy_summary:
+            expected = expected.model_copy(update={"refusals": {}})
+        if self.summary != expected:
             raise ValueError("inconsistent summary")
         return self
 
@@ -133,6 +138,7 @@ def compare(current: Report, previous: Run) -> Comparison:
     differences = []
     improvements = []
     regressions = []
+    refusal_groups: tuple[RefusalGroup, ...] = ("denied", "missing")
     for old, new in zip(previous.cases, current.cases, strict=True):
         if old.group != new.group:
             raise Incomparable
@@ -153,6 +159,8 @@ def compare(current: Report, previous: Run) -> Comparison:
             improvements.append(new.number)
         if (
             (new.restricted_source is True and old.restricted_source is False)
+            or (new.false_refusal and not old.false_refusal)
+            or (new.blocked and not old.blocked)
             or (old.passed is True and new.passed is not True)
             or (old.rank is not None and (new.rank is None or new.rank > old.rank))
             or (old.error is None and new.error is not None)
@@ -171,6 +179,10 @@ def compare(current: Report, previous: Run) -> Comparison:
         if a.mrr_at_10 is None or b.mrr_at_10 is None
         else b.mrr_at_10 - a.mrr_at_10,
         regressions=regressions,
+        refusal_regressions={
+            group: [i for i in regressions if current.cases[i - 1].group == group]
+            for group in refusal_groups
+        },
         improvements=improvements,
     )
 

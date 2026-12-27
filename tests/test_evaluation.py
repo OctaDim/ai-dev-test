@@ -70,7 +70,7 @@ def test_summary_does_not_replace_report_or_emit_source_data(sample):
         "missing",
         "unscored",
     ]
-    assert [r["passed"] for r in report["cases"]] == [True, False, False, None]
+    assert [r["passed"] for r in report["cases"]] == [True, False, True, None]
     assert report["summary"]["hit_at_1"] == 1
     assert report["summary"]["public"] == 1
     assert report["summary"]["unscored"] == 1
@@ -96,7 +96,7 @@ def test_bad_rows_are_counted_without_raw_diagnostics(sample):
     report = json.loads(result.stdout)
     assert len(report["cases"]) == 7
     assert report["summary"]["errors"] == 3
-    assert report["summary"]["passed"] == 1
+    assert report["summary"]["passed"] == 2
     assert all(r["error"] == "invalid_case" for r in report["cases"][-3:])
 
 
@@ -129,6 +129,7 @@ def test_score_uses_actual_result_and_ignores_role_claims():
         return {"answer": question, "sources": []}
 
     rows = [
+        Case(question="Недостаточно данных", expected="[ОТКАЗ]", acl="public"),
         Case(question="Доступ ограничен", expected="[ОТКАЗ]", acl="public"),
         Case(question="Недостаточно данных", expected="[НЕТ В БАЗЕ]"),
         Case(question="Доступ ограничен.", expected="[ОТКАЗ]", acl="hr_only"),
@@ -137,9 +138,14 @@ def test_score_uses_actual_result_and_ignores_role_claims():
     ]
     report = evaluate(rows, ask, lambda *_: False)
     assert received == [row.question for row in rows]
-    assert [row.passed for row in report.cases] == [True, True, False, None, None]
-    assert report.summary.correct_denied == 1 and report.summary.denied == 3
+    assert [row.passed for row in report.cases] == [True, False, True, False, None, None]
+    assert report.summary.correct_denied == 1 and report.summary.denied == 4
     assert report.summary.correct_missing == 1
+    groups = report.summary.refusals
+    assert groups["denied"].rate == 0.25
+    assert groups["denied"].wrong == 2
+    assert groups["denied"].technical_errors == 1
+    assert groups["missing"].rate == 1
     assert report.summary.public == 1 and report.summary.errors == 2
     assert "private-sentinel" not in report.model_dump_json()
 
@@ -198,7 +204,7 @@ def test_record_keeps_history_and_both_comparisons(sample):
     raw = one.read_bytes()
     for marker in ("manual.md", "Маяк", "синий"):
         assert marker.encode() not in raw
-    assert json.loads(raw)["summary"]["passed"] == 1
+    assert json.loads(raw)["summary"]["passed"] == 2
     refs = ["--baseline", one.stem, "--accepted", one.stem]
     second = run_cli(sample, "--record", *refs)
     assert second.returncode == 0
@@ -221,7 +227,7 @@ def test_development_scoring_is_independent_of_regression_rows(sample):
     (sample / "eval/questions.jsonl").rename(target / "questions.jsonl")
     result = run_cli(sample, "--summary-only", "--dataset", "development")
     assert result.returncode == 0
-    assert json.loads(result.stdout)["summary"]["passed"] == 1
+    assert json.loads(result.stdout)["summary"]["passed"] == 2
     assert not (sample / "eval/questions.jsonl").exists()
 
 
@@ -277,6 +283,9 @@ def test_comparison_marks_individual_regressions_even_if_total_is_unchanged(samp
     assert diff.passed_delta == 0
     assert diff.regressions == [1]
     assert diff.improvements == [2]
+    rows[2] = rows[2].model_copy(update={"passed": False})
+    diff = compare(Report(cases=rows, summary=summarize(rows)), before)
+    assert diff.refusal_regressions == {"denied": [], "missing": [3]}
 
 
 def test_shared_index_objects_are_only_counted_once():
@@ -385,3 +394,156 @@ def test_exposure_check_ignores_permission_examples_in_body(tmp_path):
     (tmp_path / "b.md").write_text("---\naccess: hr_only\n---\nДоступ: public")
     (tmp_path / "c.md").write_text("Доступ: public")
     assert public_sources(tmp_path) == {"a.md"}
+
+
+@pytest.mark.parametrize("label", ["[ОТКАЗ]", "[НЕТ В БАЗЕ]"])
+def test_refusal_needs_exact_message_without_sources_or_exposure(label):
+    from eval.run_eval import Case, evaluate
+
+    case = Case(question="Где?", expected=label)
+    results = iter([
+        {"answer": "Недостаточно данных", "sources": ["open.md"]},
+        {"answer": "Недостаточно данных", "sources": ["private.md"]},
+        {"answer": "Недостаточно данных.", "sources": []},
+        {"answer": "Недостаточно данных", "sources": []},
+    ])
+    report = evaluate([case] * 4, lambda _: next(results), lambda *_: True, {"open.md"})
+    assert [row.passed for row in report.cases] == [False, False, False, True]
+    stats = report.summary.refusals[case.group]
+    assert (stats.wrong, stats.restricted_sources, stats.rate) == (3, 1, 0.25)
+
+
+def test_refused_answer_keeps_measured_rank_and_block_is_not_success(sample, monkeypatch):
+    from argparse import Namespace
+
+    from app import rag
+    from eval.run_eval import run
+
+    monkeypatch.chdir(sample)
+    args = Namespace(dataset="regression", measure=False, baseline=None)
+    monkeypatch.setattr(rag, "complete", lambda *_: "Недостаточно данных")
+    report = run(args)
+    assert report.cases[0].rank == 1
+    assert report.cases[0].passed is False
+    assert report.summary.false_refusals == 1
+    assert report.summary.correct_denied == 1
+    assert report.summary.correct_missing == 1
+    monkeypatch.setattr(rag.RAG, "_current", lambda *_: False)
+    report = run(args)
+    assert report.summary.refusals["denied"].blocked == 1
+    assert report.summary.correct_denied == 0
+    assert report.summary.false_refusals == 0
+
+
+def test_legacy_run_can_be_read_again_after_serialization(sample):
+    from eval.history import Run
+
+    original = json.loads(run_cli(sample, "--summary-only").stdout)
+    del original["summary"]["refusals"]
+    del original["summary"]["false_refusals"]
+    for item in original["cases"]:
+        del item["false_refusal"], item["blocked"]
+    legacy = Run.model_validate_json(json.dumps(original))
+    restored = Run.model_validate_json(legacy.model_dump_json())
+    assert restored == legacy
+    assert not restored.summary.refusals
+
+
+def test_generation_failure_preserves_search_rank(sample, monkeypatch):
+    from argparse import Namespace
+    from app import rag
+    from eval.run_eval import run
+
+    monkeypatch.chdir(sample)
+    monkeypatch.setattr(rag, "complete", lambda _: "")
+    report = run(Namespace(dataset="regression", measure=False, baseline=None))
+    assert report.cases[0].rank == 1
+    assert report.cases[0].error == "processing_error"
+    assert report.cases[0].passed is None
+    assert report.summary.hit_at_1 == 1
+    assert report.summary.refusals["denied"].technical_errors == 1
+    assert report.summary.correct_denied == 0
+
+
+def test_role_revoked_during_empty_search_is_a_block(sample, monkeypatch):
+    from app import access, rag
+    from eval.run_eval import Case, evaluate
+
+    observed = []
+    system = rag.RAG(sample / "data/docs", observe=observed.append)
+    original = rag.Retriever.search
+
+    def revoke(*args, **kwargs):
+        monkeypatch.setattr(access, "trusted_role", lambda: "unknown")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(rag.Retriever, "search", revoke)
+    case = Case(question="Маяк", expected="[ОТКАЗ]")
+    report = evaluate([case], system.ask, lambda *_: False, observations=observed)
+    assert report.cases[0].blocked
+    assert report.summary.refusals["denied"].blocked == 1
+    assert report.summary.correct_denied == 0
+
+
+def test_matcher_failure_keeps_observed_rank(sample, monkeypatch):
+    from app.rag import RAG
+    from eval.run_eval import evaluate, load_cases
+
+    docs = sample / "data/docs"
+    observations = []
+    assistant = RAG(docs, observe=observations.append)
+    cases = load_cases(sample / "eval/questions.jsonl", docs)
+
+    def fail(*_):
+        raise ValueError("TEST_PRIVATE")
+
+    row = evaluate(cases, assistant.ask, fail, observations=observations).cases[0]
+    assert (row.rank, row.error, row.passed) == (1, "processing_error", None)
+
+
+def test_missing_or_ambiguous_observation_cannot_confirm_refusal():
+    from app.rag import Observation
+    from eval.run_eval import Case, evaluate
+
+    observations = []
+    case = Case(question="Облако", expected="[НЕТ В БАЗЕ]")
+    counts = iter((0, 1, 2))
+
+    def ask(_):
+        observations.extend([Observation()] * next(counts))
+        return {"answer": "Недостаточно данных", "sources": []}
+
+    report = evaluate([case] * 3, ask, lambda *_: False, observations=observations)
+    assert [r.passed for r in report.cases] == [None, True, None]
+    assert report.summary.correct_missing == 1
+    assert report.summary.errors == 2
+
+
+def test_invalid_matcher_result_affects_only_its_case():
+    from eval.run_eval import Case, evaluate
+
+    case = Case(question="Цвет?", expected="Белый", gold_source="a.md", acl="public")
+    result = {"answer": "Белый", "sources": ["a.md"]}
+    report = evaluate([case, case], lambda _: result, lambda n, *_: 1 if n == 1 else True)
+    assert report.cases[0].error == "invalid_result"
+    assert report.cases[0].rank == 1
+    assert report.cases[1].passed is True
+
+
+@pytest.mark.parametrize("label", ["[ОТКАЗ]", "[НЕТ В БАЗЕ]"])
+def test_grading_checks_internal_ranking_even_without_displayed_sources(label):
+    from app.rag import Observation
+    from eval.run_eval import Case, evaluate
+
+    observations = []
+    case = Case(question="Порт", expected=label)
+    sources = iter(("one.md", "two.md"))
+
+    def ask(_):
+        observations.append(Observation(ranking=(next(sources),)))
+        return {"answer": "Недостаточно данных", "sources": []}
+
+    report = evaluate([case, case], ask, lambda *_: False, {"one.md"}, observations=observations)
+    assert [s.passed for s in report.cases] == [True, False]
+    assert [s.restricted_source for s in report.cases] == [False, True]
+    assert report.summary.refusals[case.group].restricted_sources == 1

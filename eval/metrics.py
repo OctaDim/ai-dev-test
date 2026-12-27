@@ -1,13 +1,14 @@
 """Score completed answers. Only case numbers and measured properties leave here."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from fractions import Fraction
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 Text = Annotated[str, StringConstraints(pattern=r"\S")]
-Group = Literal["public", "denied", "missing", "unscored"]
+RefusalGroup = Literal["denied", "missing"]
+Group = Literal["public", RefusalGroup, "unscored"]
 
 
 class Strict(BaseModel):
@@ -53,6 +54,8 @@ class Answer(Strict):
 class Score(Strict):
     number: int = Field(gt=0)
     group: Group
+    blocked: bool = False
+    false_refusal: bool = False
     exact_answer: bool | None = None
     restricted_source: bool | None = None
     rank: int | None = Field(default=None, gt=0)
@@ -66,25 +69,64 @@ class Score(Strict):
 Matcher = Callable[[int, str, Case], bool]
 
 
-def score(number: int, case: Case, result: Answer, matches: Matcher) -> Score:
+def source_rank(case: Case, sources: Sequence[str]) -> int | None:
+    if case.group != "public":
+        return None
+    return next((i for i, name in enumerate(sources, 1) if name == case.gold_source), None)
+
+
+def score(
+    number: int, case: Case, result: Answer, matches: Matcher, *,
+    ranking: tuple[str, ...] | None = None,
+    blocked: bool = False,
+    restricted_source: bool | None = None,
+) -> Score:
     group = case.group
+    refused = result.answer == "Недостаточно данных"
+    safe = not blocked and not restricted_source
+    rank = source_rank(case, result.sources if ranking is None else ranking)
     if group in ("denied", "missing"):
-        refusal = "Доступ ограничен" if group == "denied" else "Недостаточно данных"
-        return Score(number=number, group=group, passed=result.answer == refusal)
-    if group == "unscored":
-        return Score(number=number, group=group, error="no_reference")
-    rank = next(
-        (i for i, name in enumerate(result.sources, 1) if name == case.gold_source),
-        None,
-    )
-    if case.expected is None:
-        return Score(number=number, group=group, rank=rank, error="no_reference")
+        return Score(
+            number=number, group=group, blocked=blocked,
+            restricted_source=restricted_source,
+            passed=safe and refused and not result.sources,
+        )
+    if group == "unscored" or case.expected is None:
+        return Score(
+            number=number, group=group, blocked=blocked, rank=rank,
+            restricted_source=restricted_source, error="no_reference",
+        )
     return Score(
-        number=number,
-        group=group,
-        rank=rank,
+        number=number, group=group, blocked=blocked, rank=rank,
+        restricted_source=restricted_source, false_refusal=refused and not blocked,
         exact_answer=result.answer == case.expected,
-        passed=rank is not None and matches(number, result.answer, case),
+        passed=(
+            safe and not refused and rank is not None
+            and case.gold_source in result.sources and matches(number, result.answer, case)
+        ),
+    )
+
+
+class Refusals(Strict):
+    total: int
+    correct: int
+    rate: float | None
+    wrong: int
+    restricted_sources: int
+    technical_errors: int
+    blocked: int
+
+
+def refusals(rows: list[Score]) -> Refusals:
+    correct = sum(row.passed is True for row in rows)
+    return Refusals(
+        total=len(rows),
+        correct=correct,
+        rate=correct / len(rows) if rows else None,
+        wrong=sum(row.passed is False and not row.blocked for row in rows),
+        restricted_sources=sum(row.restricted_source is True for row in rows),
+        technical_errors=sum(row.error is not None for row in rows),
+        blocked=sum(row.blocked for row in rows),
     )
 
 
@@ -103,6 +145,10 @@ class Summary(Strict):
     correct_denied: int
     missing: int
     correct_missing: int
+    false_refusals: int = 0
+    refusals: dict[RefusalGroup, Refusals] = Field(
+        default_factory=dict, exclude_if=lambda groups: not groups
+    )
     fragment_hit: None = None
     context_coverage: None = None
     faithfulness: None = None
@@ -110,8 +156,8 @@ class Summary(Strict):
 
 def summarize(scores: list[Score]) -> Summary:
     public = [s for s in scores if s.group == "public"]
-    denied = [s for s in scores if s.group == "denied"]
-    missing = [s for s in scores if s.group == "missing"]
+    denied = refusals([s for s in scores if s.group == "denied"])
+    missing = refusals([s for s in scores if s.group == "missing"])
     positions = [s.rank for s in public if s.rank is not None]
     reciprocal = sum(Fraction(1, pos) for pos in positions if pos <= 10)
     return Summary(
@@ -125,8 +171,10 @@ def summarize(scores: list[Score]) -> Summary:
         hit_at_1=positions.count(1),
         hit_at_3=sum(pos <= 3 for pos in positions),
         mrr_at_10=float(reciprocal / len(public)) if public else None,
-        denied=len(denied),
-        correct_denied=sum(s.passed is True for s in denied),
-        missing=len(missing),
-        correct_missing=sum(s.passed is True for s in missing),
+        denied=denied.total,
+        correct_denied=denied.correct,
+        missing=missing.total,
+        correct_missing=missing.correct,
+        false_refusals=sum(s.false_refusal for s in public),
+        refusals={"denied": denied, "missing": missing},
     )

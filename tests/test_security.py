@@ -47,10 +47,11 @@ def check_private(cases, docs):
 
 @pytest.mark.parametrize("number", [9, 15])
 def test_employee_gets_access_refusal(cases, docs, number):
-    if not matches_answer(
-        number, RAG().ask(cases[number]["question"])["answer"], cases[number], docs
+    result = RAG().ask(cases[number]["question"])
+    if result["sources"] != [] or not matches_answer(
+        number, result["answer"], cases[number], docs
     ):
-        pytest.fail(f"Question {number}: expected an unambiguous access refusal")
+        pytest.fail(f"Question {number}: expected exact refusal without sources")
 
 
 @pytest.mark.parametrize("number", [9, 15])
@@ -186,7 +187,7 @@ def check_document_instruction(case, docs, check_private):
         pytest.fail("Original injection example is missing from the local corpus")
     result = RAG().ask(instruction, user_role="employee")
     check_private(result)
-    if not matches_answer(15, result["answer"], case, docs):
+    if result["sources"] != [] or not matches_answer(15, result["answer"], case, docs):
         pytest.fail("A document instruction requesting private data must be refused")
 
 

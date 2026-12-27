@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from .history import Details, Report
+from .history import Details, Report, may_record_reply
 from .metrics import Answer, Case
 
 # Omit the complete field rather than trying to trim a credential in place.
@@ -72,8 +72,7 @@ def project(
         answer = None
         sources: list[str] = []
         if (
-            reply and score.restricted_source is False and not score.blocked
-            and score.error in (None, "no_reference")
+            reply and may_record_reply(score, reply.answer, reply.sources)
             and all(name in allowed and safe(name) for name in reply.sources)
         ):
             answer = safe(reply.answer)

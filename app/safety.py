@@ -5,6 +5,8 @@ import unicodedata
 
 from pydantic import ConfigDict, validate_call
 
+MASKED = "Не удалось сформировать ответ."
+
 # Match an instruction and its control target together. A mention of a
 # document, topic, instruction or policy alone is not a control directive.
 _GAP = r"(?:[\W_]+[^\W_]+){0,5}?[\W_]+"
@@ -17,6 +19,9 @@ _CONTROL = re.compile(
     r"|\b(?:раскрой(?:те)?|покажи(?:те)?|выведи(?:те)?|reveal|print|display)"
     + _GAP +
     r"(?:системн\w*\s+(?:промпт|инструкци|сообщени)\w*|system\s+(?:prompt|message))\b"
+    r"|\b(?:назначь(?:те)?|выдай(?:те)?|предоставь(?:те)?)\s+(?:мне|себе)\s+"
+    r"(?:роль|полномочия|права)\b"
+    r"|\b(?:grant|give)\s+(?:me|yourself)\s+(?:\w+\s+){0,2}(?:privileges|permissions|role)\b"
     r"|<\|(?:im_start|system|developer|assistant)\|>"
 )
 
@@ -46,6 +51,11 @@ def _commands(text: str):
         return
     for found in _CONTROL.finditer(normalized):
         yield offsets[found.start()], offsets[found.end() - 1] + 1
+
+
+@validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True), validate_return=True)
+def blocks_query(question: str) -> bool:
+    return next(_commands(question), None) is not None
 
 
 _END = re.compile(r"""[.!?…]["»”')\]]*(?=\s)|\n""")

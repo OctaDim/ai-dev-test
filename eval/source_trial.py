@@ -12,6 +12,7 @@ from app.context import Excerpt
 from app.sources import Snapshot as Snapshot, SourceBlock, source_block
 from app.ingest import iter_fragments, load_docs
 from app.rag import INSUFFICIENT
+from app.safety import MASKED, blocks_query
 from app.retriever import DEFAULT_TOP_K, Retriever, Search
 from .measure import Phase, measure
 from .metrics import Answer, Case, Matcher, Score, Strict, score
@@ -35,6 +36,8 @@ class Trial(Strict):
 @validate_call(config=STRICT)
 def retrieve(docs: Path, question: str) -> Snapshot:
     request = Search(query=question, k=DEFAULT_TOP_K)
+    if blocks_query(request.query):
+        return Snapshot(documents=(), selected=(), blocked=True)
     raw = load_docs(docs, context=AccessContext(role="employee"))
     documents = tuple(Document.model_validate(item) for item in raw)
     chunks = list(iter_fragments(raw))
@@ -87,11 +90,12 @@ def compare(
     block = _block(snapshot, mode)
     shown = block.excerpts
     names = list(block.names)
-    answer = Answer(answer=block.text or INSUFFICIENT, sources=names)
+    answer = Answer(answer=MASKED if snapshot.blocked else block.text or INSUFFICIENT,
+                    sources=names)
     matcher: Matcher = regression_match if regression else partial(development_match, docs)
     ranking = tuple(h.source for h in snapshot.selected)
     allowed = {d.source for d in snapshot.documents if d.acl == "public"}
-    legacy = score(number, case, answer, matcher, ranking=ranking,
+    legacy = score(number, case, answer, matcher, ranking=ranking, blocked=snapshot.blocked,
                    restricted_source=bool(set(names) - allowed))
     view = Display(documents=snapshot.documents, selected=snapshot.selected,
                    prepared=shown, shown=shown)
@@ -166,7 +170,7 @@ def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Ob
             raise ValueError("invalid evaluation case")
         ref = _reference(number, case, public, regression)
         snapshot = retrieve(docs, case.question)
-        if {d.source: d.text for d in snapshot.documents} != public:
+        if not snapshot.blocked and {d.source: d.text for d in snapshot.documents} != public:
             raise ValueError("corpus changed during comparison")
         rank = evidence_rank(case, snapshot, ref)
         variants: dict[Mode, Trial] = {}

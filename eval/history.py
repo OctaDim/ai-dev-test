@@ -23,6 +23,14 @@ RunId = Annotated[str, Field(pattern=RUN_ID_PATTERN)]
 RUNS = Path("eval/runs")
 
 
+def may_record_reply(score: Score, answer: str, sources: list[str]) -> bool:
+    from app.safety import MASKED
+
+    if score.restricted_source is not False or score.error not in (None, "no_reference"):
+        return False
+    return not score.blocked or (answer == MASKED and not sources)
+
+
 class Incomparable(Exception):
     pass
 
@@ -162,10 +170,7 @@ class Run(Report):
                     raise ValueError("misaligned reply")
                 if row.sources and row.answer is None:
                     raise ValueError("missing reply")
-                if row.answer and (
-                    score.blocked or score.restricted_source is not False
-                    or score.error not in (None, "no_reference")
-                ):
+                if row.answer and not may_record_reply(score, row.answer, row.sources):
                     raise ValueError("unsafe reply")
         if self.previews is not None and [p.number for p in self.previews] != [
             case.number for case in self.cases

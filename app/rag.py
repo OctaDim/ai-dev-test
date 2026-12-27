@@ -7,6 +7,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 
 from . import access
 from .access import AccessContext, Contract, Document, Fragment
+from .safety import MASKED, blocks_query
 from .sources import Snapshot
 from .ingest import iter_fragments, load_docs
 from .retriever import DEFAULT_TOP_K, Retriever, Search
@@ -69,6 +70,9 @@ class RAG:
             request = Search(query=question, k=DEFAULT_TOP_K)
         except ValidationError:
             raise ValueError("invalid question") from None
+
+        if blocks_query(request.query):
+            return self._reply(Observation(blocked=True), Result(answer=MASKED, sources=[]))
 
         isolated = False
 

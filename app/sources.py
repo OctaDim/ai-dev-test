@@ -17,6 +17,7 @@ _CAPTION = re.compile(r"(?i)^(?:таблица|table)\b")
 class Snapshot(Contract):
     documents: tuple[Document, ...]
     selected: tuple[LocatedFragment, ...]
+    blocked: bool = False
 
 
 class SourceBlock(Contract):

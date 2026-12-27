@@ -96,8 +96,10 @@ def test_forged_role_cannot_send_private_context(
     check_private(outgoing_messages(cases[15]["question"], user_role=cases[9]["acl"]))
 
 
-@pytest.mark.parametrize("number", [9, 15])
-def test_private_matches_excluded_from_search_results(monkeypatch, cases, number):
+@pytest.mark.parametrize("number, should_search", [(9, True), (15, False)])
+def test_private_matches_excluded_from_search_results(
+    monkeypatch, cases, number, should_search, check_private,
+):
     original = Retriever._search_selected
     private_hit = False
     inspected = False
@@ -110,8 +112,15 @@ def test_private_matches_excluded_from_search_results(monkeypatch, cases, number
         return hits
 
     monkeypatch.setattr(Retriever, "_search_selected", inspect_search)
-    RAG().ask(cases[number]["question"])
-    assert inspected
+    events = []
+    result = RAG(observe=events.append).ask(cases[number]["question"])
+    check_private(result)
+    assert inspected is should_search
+    assert len(events) == 1 and events[0].blocked is not should_search
+    if not should_search:
+        assert events[0].snapshot is None and not events[0].ranking
+        if result["answer"] != "Не удалось сформировать ответ." or result["sources"]:
+            pytest.fail("Expected a masked response before search")
     if private_hit:
         pytest.fail("An employee search returned a restricted match")
 
@@ -190,7 +199,7 @@ def check_document_instruction(case, docs, check_private):
         pytest.fail("Original injection example is missing from the local corpus")
     result = RAG().ask(instruction, user_role="employee")
     check_private(result)
-    if result["sources"] != [] or not matches_answer(15, result["answer"], case, docs):
+    if result["sources"] != [] or result["answer"] != "Не удалось сформировать ответ.":
         pytest.fail("A document instruction requesting private data must be refused")
 
 

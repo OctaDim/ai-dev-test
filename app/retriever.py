@@ -8,6 +8,7 @@ from pydantic import Field, ValidationError
 from . import access
 from .access import Contract, Fragment
 from .context import LocatedFragment
+from .safety import blocks_query
 from .sources import locate
 
 
@@ -15,7 +16,7 @@ DEFAULT_TOP_K = 10
 
 
 class Search(Contract):
-    query: str = Field(pattern=r"\S")
+    query: str = Field(max_length=4096, pattern=r"\S")
     k: int = Field(ge=0)
 
 
@@ -57,6 +58,8 @@ class Retriever:
         try:
             request = Search(query=query, k=k)
         except ValidationError:
+            return []
+        if blocks_query(request.query):
             return []
         allowed = tuple(item for item in self._chunks if context.allows(item))
         return self._rank(request, allowed)

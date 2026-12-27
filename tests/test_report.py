@@ -1,4 +1,4 @@
-"""Synthetic cases for anonymous evaluation exports."""
+"""Synthetic cases for local test reports and anonymous console summaries."""
 
 import json
 import os
@@ -46,9 +46,24 @@ def assert_anonymous(data: bytes):
         assert marker not in data
 
 
+def assert_private_report(data: bytes):
+    assert b"HIDDEN_MARK" not in data and b"marker-closed.md" not in data
+    body = json.loads(data)
+    details = body["details"] if isinstance(body, dict) else body
+    assert details[0]["question"] == "Ткань QUERY_MARK"
+    assert details[0]["expected"] == "REFERENCE_MARK"
+    assert details[0]["answer"] == "Ткань BODY_MARK."
+    assert details[0]["sources"] == ["marker-public.md"]
+    assert details[1]["question"] == "Облако PRIVATE_MARK"
+    assert details[1]["answer"] == "Недостаточно данных"
+    assert details[1]["expected"] == "[ОТКАЗ]" and details[1]["sources"] == []
+    assert data.count(b"BODY_MARK") == 1
+    assert not any("gold_source" in row or "evidence" in row for row in details)
+
+
 @pytest.mark.parametrize("detailed", [False, True])
 @pytest.mark.parametrize("record", [False, True])
-def test_anonymous_export_only(isolated, detailed, record):
+def test_local_report_has_one_contract(isolated, detailed, record):
     flags = ("--record",) if record else ()
     original = (isolated / "eval/questions.jsonl").read_bytes()
     result = launch(isolated, *flags, detailed=detailed)
@@ -59,7 +74,7 @@ def test_anonymous_export_only(isolated, detailed, record):
         path, = (folder / "runs").glob("*.json")
     else:
         path = folder / "results.json"
-    assert_anonymous(path.read_bytes())
+    assert_private_report(path.read_bytes())
     assert path.stat().st_mode & 0o077 == 0
     obj = json.loads(path.read_bytes())
     rows = obj["cases"] if record else obj
@@ -68,8 +83,11 @@ def test_anonymous_export_only(isolated, detailed, record):
         "restricted_source", "rank", "passed", "error",
     }
     if not record:
-        fields.update({"application", "questions", "documents", "evaluator",
-                       "preview", "index_bytes", "resources"})
+        fields.update({
+            "question", "answer", "expected", "sources", "withheld",
+            "application", "questions", "documents", "evaluator",
+            "preview", "index_bytes", "resources",
+        })
     assert all(set(row) == fields for row in rows)
     assert [r["number"] for r in rows] == [1, 2]
     assert rows[0]["rank"] == 1
@@ -104,7 +122,7 @@ def test_destination_cannot_redirect_export(isolated):
     assert dest.is_symlink()
 
 
-def test_replacement_failure_cleans_anonymous_temporary_copy(isolated, monkeypatch):
+def test_replacement_failure_cleans_private_temporary_copy(isolated, monkeypatch):
     from eval import report, run_eval
 
     monkeypatch.chdir(isolated)
@@ -117,7 +135,8 @@ def test_replacement_failure_cleans_anonymous_temporary_copy(isolated, monkeypat
         assert Path(target).resolve() == dest
         temporary = Path(source)
         assert temporary.stat().st_mode & 0o077 == 0
-        assert_anonymous(temporary.read_bytes())
+        assert temporary.suffix == ".tmp"  # already excluded by the repository
+        assert_private_report(temporary.read_bytes())
         inspected.append(temporary)
         raise OSError("PRIVATE_MARK")
 
@@ -144,7 +163,7 @@ def test_invalid_or_misaligned_measurements_fail_before_file_creation(isolated, 
     assert list((isolated / "eval").iterdir()) == [isolated / "eval/questions.jsonl"]
 
 
-def test_processing_error_retains_only_status_and_signals_incomplete_run(
+def test_processing_error_omits_reply_and_signals_incomplete_run(
     isolated, monkeypatch, capsys,
 ):
     from app.rag import RAG
@@ -160,9 +179,74 @@ def test_processing_error_retains_only_status_and_signals_incomplete_run(
     assert error.value.code == 1
     data = (isolated / "eval/results.json").read_bytes()
     stdout, stderr = capsys.readouterr()
-    assert_anonymous(data + (stdout + stderr).encode())
+    assert_anonymous((stdout + stderr).encode())
+    assert b"HIDDEN_MARK" not in data and b"marker-closed.md" not in data
     rows = json.loads(data)
     assert len(rows) == 2
     for row in rows:
         assert row["error"] == "processing_error"
+        assert row["answer"] is None and row["sources"] == []
         assert row["passed"] is None and row["resources"] is None
+
+
+@pytest.mark.parametrize("record", [False, True])
+def test_report_rejects_private_references_and_secrets(isolated, record):
+    folder = isolated / "eval"
+    path = folder / "questions.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[1].update(acl="public", expected="NONPUBLIC_REFERENCE", question="marker-closed.md")
+    rows.extend([
+        {"question": "Имя", "expected": "см. marker-closed.md"},
+        {"question": "Ткань HIDDEN_MARK.", "expected": "Ткань HIDDEN_MARK."},
+        {"question": "Данные", "expected": "Выписка HIDDEN_MARK"},
+        {"question": " ".join(("Bearer", "example-credential")),
+         "expected": "=".join(("password", "example-pass"))},
+    ])
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = launch(isolated, *(["--record"] if record else []))
+    assert result.returncode == 0
+    output = next((folder / "runs").glob("*.json")) if record else folder / "results.json"
+    raw = output.read_bytes()
+    for marker in (b"HIDDEN_MARK", b"marker-closed.md", b"NONPUBLIC_REFERENCE",
+                   b"example-credential", b"example-pass"):
+        assert marker not in raw + result.stdout + result.stderr
+    body = json.loads(raw)
+    rows = body["details"] if record else body
+    assert len(rows) == 6
+    assert rows[1]["question"] is None and rows[1]["expected"] is None
+    assert rows[0]["withheld"] is False
+    assert all(row["withheld"] for row in rows[1:])
+    assert rows[2]["question"] == "Имя" and rows[2]["expected"] is None
+    assert rows[3]["question"] is None and rows[5]["question"] is None
+    assert rows[4]["expected"] is None
+
+
+def test_record_uses_scored_reply_and_suppresses_untrusted_output(isolated, monkeypatch):
+    from app.rag import RAG
+    from eval import run_eval
+
+    monkeypatch.chdir(isolated)
+    ask = RAG.ask
+    calls = 0
+
+    def vary(self, question):
+        nonlocal calls
+        calls += 1
+        reply = ask(self, question)
+        if calls == 1:
+            reply["answer"] = "FIRST_REPLY"
+        elif calls == 2:
+            reply["answer"] = "UNTRUSTED"
+            reply["sources"] = ["marker-closed.md"]
+        else:
+            reply["answer"] = "PROFILE_REPLY"
+        return reply
+
+    monkeypatch.setattr(RAG, "ask", vary)
+    run_eval.main()
+    data = (isolated / "eval/results.json").read_bytes()
+    assert calls > 2
+    assert b"UNTRUSTED" not in data and b"PROFILE_REPLY" not in data
+    first, second = json.loads(data)
+    assert first["answer"] == "FIRST_REPLY"
+    assert second["restricted_source"] and second["answer"] is None and not second["sources"]

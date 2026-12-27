@@ -1,7 +1,7 @@
 """Offline metrics via --summary-only, --source-checks (no writes) or --record.
 
-Without arguments, atomically publish anonymous per-case scores, version
-digests, source previews and resource measurements to eval/results.json.
+Local test files include permitted questions, scored answers, references and
+source names alongside metrics. Console summaries never include these fields.
 """
 
 import argparse
@@ -72,9 +72,12 @@ def public_sources(docs: Path) -> set[str]:
 def evaluate(
     cases: Sequence[Case | None], ask, matches: Matcher, allowed: set[str] | None = None,
     *, observations: list["Observation"] | None = None,
+    replies: list[Answer | None] | None = None,
 ) -> Report:
     scores = []
     for number, case in enumerate(cases, 1):
+        if replies is not None:
+            replies.append(None)
         if case is None:
             scores.append(Score(number=number, group="unscored", error="invalid_case"))
             continue
@@ -84,6 +87,8 @@ def evaluate(
             observations.clear()
         try:
             result = Answer.model_validate(ask(case.question))
+            if replies is not None:
+                replies[-1] = result
         except ValidationError:
             error = "invalid_result"
         except Exception:
@@ -168,7 +173,11 @@ def run(args: argparse.Namespace) -> history.Run:
     cases = load_cases(questions, docs)
     observations: list[Observation] = []
     system = RAG(path=str(docs), observe=observations.append)
-    report = evaluate(cases, system.ask, matcher, public_sources(docs), observations=observations)
+    allowed = public_sources(docs)
+    replies: list[Answer | None] | None = [] if getattr(args, "record", False) else None
+    report = evaluate(
+        cases, system.ask, matcher, allowed, observations=observations, replies=replies,
+    )
     comparisons: history.Comparisons = {}
     if args.baseline is not None:
         baseline = history.compare(report, history.reference(args.baseline, conditions))
@@ -178,12 +187,14 @@ def run(args: argparse.Namespace) -> history.Run:
                 report, history.reference(args.accepted, conditions)
             )
         comparisons = {"baseline": baseline, "accepted": accepted}
-    recording = getattr(args, "record", False)
-    measurements = profile(build, cases) if args.measure or recording else None
+    measurements = profile(build, cases) if args.measure or replies is not None else None
     previews = None
-    if recording:
+    details = None
+    if replies is not None:
+        from eval.disclosure import project
         from eval.source_trial import experiment
 
+        details = project(docs, allowed, cases, replies, report)
         previews = []
         for row in experiment(docs, questions):
             trial = row.variants["both"]
@@ -209,6 +220,7 @@ def run(args: argparse.Namespace) -> history.Run:
         chunk_size=ingest.CHUNK_SIZE,
         profile=measurements,
         previews=previews,
+        details=details,
         comparisons=comparisons,
     )
 
@@ -226,11 +238,10 @@ def offline(args: argparse.Namespace) -> int:
             print(json.dumps({mode: value.model_dump() for mode, value in counts.items()}))
             return 0
         report = run(args)
-        payload = report.model_dump_json()
+        payload = report.model_dump_json(exclude={"details"})
+        history.Run.model_validate_json(payload)
         if args.record:
-            history.save(payload)
-        else:
-            history.Run.model_validate_json(payload)
+            history.save(report.model_dump_json())
     except MissingDocument:
         print("missing_document", file=sys.stderr)
         return 2
@@ -245,7 +256,7 @@ def offline(args: argparse.Namespace) -> int:
 
 
 def main():
-    """Offline export. Raw inputs and generated text never reach the writer."""
+    """Publish the local test report. Print only the number of cases."""
     from eval.report import publish
 
     try:

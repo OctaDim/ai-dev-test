@@ -1,4 +1,4 @@
-"""Local, schema-checked measurements. No source texts or free-form diagnostics."""
+"""Validated local test runs. Only metrics are used for comparison and stdout."""
 
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -13,7 +13,7 @@ from uuid import uuid4
 from pydantic import Field, model_validator
 
 from .measure import Profile
-from .metrics import RefusalGroup, Score, Strict, Summary, summarize
+from .metrics import RefusalGroup, Score, Strict, Summary, Text, summarize
 
 
 Dataset = Literal["regression", "development"]
@@ -124,7 +124,17 @@ class Preview(Strict):
     checks: PreviewChecks
 
 
+class Details(Strict):
+    number: int = Field(gt=0)
+    question: Text | None
+    answer: Text | None
+    expected: Text | None
+    sources: list[Text]
+    withheld: bool
+
+
 class Run(Report):
+    details: list[Details] | None = Field(default=None, repr=False, exclude_if=lambda v: v is None)
     run_id: RunId = Field(default_factory=lambda: uuid4().hex)
     created: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     conditions: Conditions
@@ -146,6 +156,17 @@ class Run(Report):
 
     @model_validator(mode="after")
     def check_profile(self) -> "Run":
+        if self.details is not None:
+            for row, score in zip(self.details, self.cases, strict=True):
+                if row.number != score.number:
+                    raise ValueError("misaligned reply")
+                if row.sources and row.answer is None:
+                    raise ValueError("missing reply")
+                if row.answer and (
+                    score.blocked or score.restricted_source is not False
+                    or score.error not in (None, "no_reference")
+                ):
+                    raise ValueError("unsafe reply")
         if self.previews is not None and [p.number for p in self.previews] != [
             case.number for case in self.cases
         ]:

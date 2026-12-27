@@ -193,7 +193,11 @@ def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys,
     assert second == {"answer": "Недостаточно данных", "sources": []}
     for number, (row, result) in enumerate(zip(rows, results, strict=True), 1):
         assert result["number"] == number
-        assert not (set(row) | {"answer", "sources"}) & result.keys()
+        assert result["question"] == row["question"]
+        assert result["expected"] == row["expected"]
+        assert result["answer"] == observed[row["question"]]["answer"]
+        assert result["sources"] == observed[row["question"]]["sources"]
+        assert "gold_source" not in result and "acl" not in result
     assert results[0]["group"] == "public" and results[0]["rank"] == 1
     assert results[1]["group"] == "missing" and results[1]["passed"] is True
 

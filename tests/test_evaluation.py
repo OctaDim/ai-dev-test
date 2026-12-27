@@ -202,9 +202,13 @@ def test_record_keeps_history_and_both_comparisons(sample):
     assert directory.is_dir()
     (one,) = directory.glob("*.json")
     raw = one.read_bytes()
+    stored = json.loads(raw)
     for marker in ("manual.md", "Маяк", "синий"):
-        assert marker.encode() not in raw
-    assert json.loads(raw)["summary"]["passed"] == 2
+        assert marker not in first.stdout + first.stderr
+    assert stored["summary"]["passed"] == 2
+    assert stored["details"][0]["sources"] == ["manual.md"]
+    assert stored["details"][0]["answer"] == "Маяк синий"
+    assert stored["details"][3]["expected"] is None
     refs = ["--baseline", one.stem, "--accepted", one.stem]
     second = run_cli(sample, "--record", *refs)
     assert second.returncode == 0

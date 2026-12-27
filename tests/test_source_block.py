@@ -202,11 +202,11 @@ def test_confirmed_answer_uses_identical_context_without_model_source_selection(
     reviews = []
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid")
 
-    def generate(data):
+    def generate(data, budget):
         candidates.append(json.loads(data))
         return "Датчик g"
 
-    def confirm(prompt, answer):
+    def confirm(prompt, answer, remaining):
         reviews.append((prompt, answer))
         return True
 

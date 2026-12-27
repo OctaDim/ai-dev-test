@@ -471,7 +471,7 @@ def test_generation_failure_preserves_search_rank(sample, monkeypatch):
 
     monkeypatch.chdir(sample)
     monkeypatch.setattr(rag.llm, "configured", lambda: True)
-    monkeypatch.setattr(rag, "complete", lambda _: "")
+    monkeypatch.setattr(rag, "complete", lambda *_: "")
     report = run(Namespace(dataset="regression", measure=False, baseline=None))
     assert report.cases[0].rank == 1
     assert report.cases[0].error == "processing_error"

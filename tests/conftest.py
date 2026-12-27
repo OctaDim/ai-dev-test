@@ -27,8 +27,11 @@ def simulated_models(offline, monkeypatch):
     """Exercise serialization and output with a local transport and simulated approval."""
     from app import llm
 
-    monkeypatch.setattr(llm, "transport", lambda req: llm.urllib.request.urlopen(req).read())
-    monkeypatch.setattr(llm, "confirm", lambda prompt, candidate: True)
+    def send(req, remaining):
+        return llm.urllib.request.urlopen(req, timeout=remaining).read()
+
+    monkeypatch.setattr(llm, "transport", send)
+    monkeypatch.setattr(llm, "confirm", lambda prompt, candidate, remaining: True)
 
 
 @pytest.fixture

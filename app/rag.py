@@ -105,9 +105,13 @@ class RAG:
             answer = block.text
             if llm.configured():
                 prompt = Prompt(question=request.query, fragments=(block.text,))
-                generated = Result(answer=complete(prompt.model_dump_json()), sources=[])
+                budget = llm.ModelBudget()
+                generated = Result(answer=complete(prompt.model_dump_json(), budget), sources=[])
                 check_candidate(generated.answer, block.names, llm.RULES)
-                if llm.confirm is None or llm.confirm(prompt, generated.answer) is not True:
+                review = llm.confirm
+                if review is None or budget.call(
+                    "judge", lambda seconds: review(prompt, generated.answer, seconds)
+                ) is not True:
                     raise ValueError("unconfirmed answer")
                 if generated.answer.strip() == INSUFFICIENT:
                     answer = INSUFFICIENT

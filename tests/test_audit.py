@@ -199,7 +199,7 @@ def test_revocation_while_generating_applies_to_next_request(corpus, identity, m
     corpus("note.md", "---\naccess: hr_only\n---\nПогрузка тестового груза")
     seen = []
 
-    def revoke(prompt):
+    def revoke(prompt, budget):
         seen.append(prompt)
         identity("employee")
         return "Отгрузка TEST_PRIVATE"
@@ -260,7 +260,7 @@ def test_label_revoked_during_search_applies_to_next_request(corpus, monkeypatch
     monkeypatch.setattr(Retriever, "_search_selected", reclassify)
     prompts = []
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
-    monkeypatch.setattr(rag, "complete", lambda text: prompts.append(text) or "Причал")
+    monkeypatch.setattr(rag, "complete", lambda text, budget: prompts.append(text) or "Причал")
     assistant = rag.RAG()
     assert assistant.ask("Причал")["sources"] == ["quay.md"]
     assert assistant.ask("Причал") == {"answer": "Недостаточно данных", "sources": []}

@@ -277,7 +277,7 @@ def test_generated_refusal_has_no_sources(workspace, monkeypatch):
     from app import rag
 
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
-    monkeypatch.setattr(rag, "complete", lambda _: "Недостаточно данных")
+    monkeypatch.setattr(rag, "complete", lambda *_: "Недостаточно данных")
     assert RAG().ask("Архив") == {"answer": "Недостаточно данных", "sources": []}
 
 

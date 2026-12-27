@@ -52,7 +52,7 @@ def assert_private_report(data: bytes):
     details = body["details"] if isinstance(body, dict) else body
     assert details[0]["question"] == "Ткань QUERY_MARK"
     assert details[0]["expected"] == "REFERENCE_MARK"
-    assert details[0]["answer"] == "Ткань BODY_MARK."
+    assert details[0]["answer"] == "Найденные источники\n\n1. marker-public.md\n\nТкань BODY_MARK."
     assert details[0]["sources"] == ["marker-public.md"]
     assert details[1]["question"] == "Облако PRIVATE_MARK"
     assert details[1]["answer"] == "Недостаточно данных"
@@ -264,7 +264,7 @@ def test_document_event_is_not_a_blocked_request_or_a_source(isolated, monkeypat
     first, second = json.loads(raw)
     assert first["isolated"] and second["isolated"]
     assert not first["blocked"] and not second["blocked"]
-    assert first["answer"] == "Ткань BODY_MARK."
+    assert first["answer"] == "Найденные источники\n\n1. marker-public.md\n\nТкань BODY_MARK."
     assert second["passed"] is True
 
 

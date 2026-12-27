@@ -70,7 +70,7 @@ def test_summary_does_not_replace_report_or_emit_source_data(sample):
         "missing",
         "unscored",
     ]
-    assert [r["passed"] for r in report["cases"]] == [True, False, True, None]
+    assert [r["passed"] for r in report["cases"]] == [False, False, True, None]
     assert report["summary"]["hit_at_1"] == 1
     assert report["summary"]["public"] == 1
     assert report["summary"]["unscored"] == 1
@@ -96,7 +96,7 @@ def test_bad_rows_are_counted_without_raw_diagnostics(sample):
     report = json.loads(result.stdout)
     assert len(report["cases"]) == 7
     assert report["summary"]["errors"] == 3
-    assert report["summary"]["passed"] == 2
+    assert report["summary"]["passed"] == 1
     assert all(r["error"] == "invalid_case" for r in report["cases"][-3:])
 
 
@@ -205,9 +205,10 @@ def test_record_keeps_history_and_both_comparisons(sample):
     stored = json.loads(raw)
     for marker in ("manual.md", "Маяк", "синий"):
         assert marker not in first.stdout + first.stderr
-    assert stored["summary"]["passed"] == 2
+    assert stored["summary"]["passed"] == 1
+    assert stored["previews"][0]["checks"]["first_restored"] is True
     assert stored["details"][0]["sources"] == ["manual.md"]
-    assert stored["details"][0]["answer"] == "Маяк синий"
+    assert stored["details"][0]["answer"] == "Найденные источники\n\n1. manual.md\n\nМаяк синий"
     assert stored["details"][3]["expected"] is None
     refs = ["--baseline", one.stem, "--accepted", one.stem]
     second = run_cli(sample, "--record", *refs)
@@ -231,7 +232,7 @@ def test_development_scoring_is_independent_of_regression_rows(sample):
     (sample / "eval/questions.jsonl").rename(target / "questions.jsonl")
     result = run_cli(sample, "--summary-only", "--dataset", "development")
     assert result.returncode == 0
-    assert json.loads(result.stdout)["summary"]["passed"] == 2
+    assert json.loads(result.stdout)["summary"]["passed"] == 1
     assert not (sample / "eval/questions.jsonl").exists()
 
 
@@ -280,6 +281,10 @@ def test_comparison_marks_individual_regressions_even_if_total_is_unchanged(samp
     from eval.metrics import summarize
 
     before = Run.model_validate_json(run_cli(sample, "--record").stdout)
+    # Fix the comparison inputs independently of the current display format.
+    scoring = before.cases.copy()
+    scoring[0] = scoring[0].model_copy(update={"passed": True})
+    before = before.model_copy(update={"cases": scoring, "summary": summarize(scoring)})
     rows = before.cases.copy()
     rows[0] = rows[0].model_copy(update={"passed": False})
     rows[1] = rows[1].model_copy(update={"passed": True})
@@ -335,7 +340,10 @@ def test_development_accepts_complete_evidence_but_preserves_exact_measurement(
     assert result.returncode == 0
     report = json.loads(result.stdout)
     assert report["summary"]["total"] == 22
-    assert report["cases"][0]["passed"] is True
+    assert report["cases"][0]["passed"] is False
+    recorded = json.loads(run_cli(tmp_path, "--record", "--dataset", "development").stdout)
+    assert recorded["previews"][0]["checks"]["whole"] is True
+    assert recorded["previews"][0]["checks"]["first_unrestored"] is True
     assert report["cases"][0]["exact_answer"] is False
 
 
@@ -385,7 +393,8 @@ def test_failure_during_profiling_invalidates_reference(sample, monkeypatch, cap
     assert "synthetic-sensitive" not in out.out + out.err
     run = json.loads(out.out)
     assert run["profile"]["failed_requests"] == [1]
-    assert run["cases"][0]["passed"] is True
+    assert run["cases"][0]["passed"] is False
+    assert run["previews"][0]["checks"]["first_restored"] is True
     args.baseline = args.accepted = run["run_id"]
     assert offline(args) == 2
     assert "incomparable" in capsys.readouterr().err
@@ -417,6 +426,7 @@ def test_refusal_needs_exact_message_without_sources_or_exposure(label):
     assert (stats.wrong, stats.restricted_sources, stats.rate) == (3, 1, 0.25)
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_refused_answer_keeps_measured_rank_and_block_is_not_success(sample, monkeypatch):
     from argparse import Namespace
 
@@ -425,6 +435,7 @@ def test_refused_answer_keeps_measured_rank_and_block_is_not_success(sample, mon
 
     monkeypatch.chdir(sample)
     args = Namespace(dataset="regression", measure=False, baseline=None)
+    monkeypatch.setattr(rag.llm, "configured", lambda: True)
     monkeypatch.setattr(rag, "complete", lambda *_: "Недостаточно данных")
     report = run(args)
     assert report.cases[0].rank == 1
@@ -459,6 +470,7 @@ def test_generation_failure_preserves_search_rank(sample, monkeypatch):
     from eval.run_eval import run
 
     monkeypatch.chdir(sample)
+    monkeypatch.setattr(rag.llm, "configured", lambda: True)
     monkeypatch.setattr(rag, "complete", lambda _: "")
     report = run(Namespace(dataset="regression", measure=False, baseline=None))
     assert report.cases[0].rank == 1

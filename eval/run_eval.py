@@ -188,9 +188,10 @@ def run(args: argparse.Namespace) -> history.Run:
 
         trial = None
         rank = None
-        if event and event.snapshot is not None and not event.blocked:
+        actual = replies[-1] if replies else None
+        if actual and event and event.snapshot is not None and not event.blocked:
             trial, rank = observe_block(
-                docs, number, case, event.snapshot, regression=args.dataset == "regression",
+                docs, number, case, event.snapshot, actual, regression=args.dataset == "regression",
             )
         block = trial.block if trial else None
         previews.append(history.Preview(

@@ -7,7 +7,7 @@ from app.ingest import build_index, load_docs
 from app.rag import RAG
 from app.retriever import Retriever
 
-from .answers import check_result, matches_answer
+from .answers import check_displayed_fact, check_result
 
 
 @pytest.mark.parametrize(
@@ -50,11 +50,11 @@ def test_cli_prints_answer_and_sources(docs, cases, monkeypatch, capsys):
 
 def check_cli_output(output, case, docs):
     __tracebackhide__ = True
-    answer, separator, sources = output.partition("Источники:")
-    if not matches_answer(4, answer, case, docs):
-        pytest.fail("CLI printed an incorrect password requirement")
-    if not separator or case["gold_source"] not in sources:
-        pytest.fail("CLI omitted the policy source")
+    events = []
+    result = RAG(observe=events.append).ask(case["question"])
+    if output != result["answer"] + "\n":
+        pytest.fail("CLI did not show the complete source block")
+    check_displayed_fact(result, events[0], case, 4, docs)
 
 
 def test_http_model_receives_question_and_context(cases, outgoing_messages):

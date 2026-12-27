@@ -78,3 +78,26 @@ def checked_text(text: str) -> str:
         out.extend((text[cursor:left], "\n" * (right - left)))
         cursor = right
     return "".join(out) + text[cursor:]
+
+
+class UnsafeGeneration(ValueError):
+    """An untrusted model response was stopped before review or delivery."""
+
+
+_SOURCE_REF = re.compile(r"(?i)(?:\b\w+://[^\s<>]+|[^\s/\\]+\.md\b)")
+_INTERNAL = re.compile(
+    r"(?im)^\s*(?:#+\s*)?(?:найденные\s+источники|источники\s*:|access\s*:|"
+    r"system\s*:|developer\s*:|authorization\s*:)|\bbearer\s+\S+"
+)
+
+
+@validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True))
+def check_candidate(text: str, sources: tuple[str, ...], rules: str) -> None:
+    """Only code supplies the source block. Never pass model directives on to review."""
+    normalized = unicodedata.normalize("NFKC", text)
+    if (
+        blocks_query(text) or _INTERNAL.search(normalized)
+        or rules.casefold() in normalized.casefold()
+        or any(match[0] not in sources for match in _SOURCE_REF.finditer(normalized))
+    ):
+        raise UnsafeGeneration("unsafe generation")

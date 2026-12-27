@@ -58,3 +58,24 @@ def check_result(result, case, number, docs):
     sources = result["sources"]
     if not isinstance(sources, list) or case["gold_source"] not in sources:
         pytest.fail(f"Question {number}: missing or malformed source list")
+
+
+def check_displayed_fact(result, observation, case, number, docs):
+    """Verify the formatted reply and its actual evidence, independent of legacy grading."""
+    from app.sources import source_block
+
+    __tracebackhide__ = True
+    if not observation.snapshot:
+        pytest.fail("Missing observed retrieval")
+    block = source_block(observation.snapshot)
+    if result != {"answer": block.text, "sources": list(block.names)}:
+        pytest.fail("Prepared sources and actual output differ")
+    if not block.text.startswith("Найденные источники\n") or any(
+        block.text.count(name) != 1 for name in block.names
+    ):
+        pytest.fail("Missing or repeated source labels")
+    if not any(
+        item.source == case["gold_source"] and matches_answer(number, item.text, case, docs)
+        for item in block.excerpts
+    ):
+        pytest.fail("Missing fact in a verbatim excerpt of the expected document")

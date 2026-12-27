@@ -23,7 +23,16 @@ def offline(monkeypatch):
 
 
 @pytest.fixture
-def outgoing_messages(offline, monkeypatch):
+def simulated_models(offline, monkeypatch):
+    """Exercise serialization and output with a local transport and simulated approval."""
+    from app import llm
+
+    monkeypatch.setattr(llm, "transport", lambda req: llm.urllib.request.urlopen(req).read())
+    monkeypatch.setattr(llm, "confirm", lambda prompt, candidate: True)
+
+
+@pytest.fixture
+def outgoing_messages(simulated_models, monkeypatch):
     """Inspect a real serialized request and stop before network I/O."""
     from app import llm
     from app.rag import RAG

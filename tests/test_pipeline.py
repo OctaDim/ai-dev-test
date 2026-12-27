@@ -1,6 +1,5 @@
 """Regression checks for behavior that works before any RAG fixes."""
 
-import ast
 import io
 import json
 import runpy
@@ -90,9 +89,12 @@ def test_offline_answer_uses_best_match_and_lists_sources_in_rank_order(workspac
     result = RAG().ask("Архив документов")
     assert result["sources"] == ["schedule.md", "archive.md"]
     assert "по средам" in result["answer"]
-    assert "вторникам" not in result["answer"]
+    top, other = result["answer"].split("2. archive.md")
+    assert "1. schedule.md" in top and "по средам" in top and "вторникам" not in top
+    assert "по вторникам" in other and "средам" not in other
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_model_reply_reaches_caller_with_source(workspace, monkeypatch):
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(llm, "MODEL", "test-model")
@@ -106,7 +108,9 @@ def test_model_reply_reaches_caller_with_source(workspace, monkeypatch):
 
     monkeypatch.setattr(llm.urllib.request, "urlopen", respond)
     result = RAG().ask("Когда доступен Архив?")
-    assert result["answer"] == "По вторникам."
+    assert result["answer"] == (
+        "По вторникам.\n\nНайденные источники\n\n1. archive.md\n\nАрхив доступен по вторникам."
+    )
     assert result["sources"] == ["archive.md"]
     (request,) = requests
     assert request.get_method() == "POST"
@@ -121,6 +125,7 @@ def test_model_reply_reaches_caller_with_source(workspace, monkeypatch):
     assert "Архив доступен по вторникам." in content
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_unreachable_model_does_not_fabricate_an_answer(monkeypatch):
     def unavailable(*args, **kwargs):
         raise URLError("offline")
@@ -144,12 +149,10 @@ def test_cli_uses_multiple_arguments_and_reports_only_matching_sources(
     )
     monkeypatch.setattr(sys, "argv", ["app.cli", "доступен", "Архив?"])
     runpy.run_module("app.cli", run_name="__main__")
-    answer, label, sources = capsys.readouterr().out.partition("Источники:")
-    assert "по вторникам" in answer
-    assert label and ast.literal_eval(sources.strip()) == [
-        "archive.md",
-        "announcements.md",
-    ]
+    assert capsys.readouterr() == (
+        "Найденные источники\n\n1. archive.md\n\nАрхив доступен по вторникам."
+        "\n\n2. announcements.md\n\nАрхив закрыт.\n", "",
+    )
 
 
 def test_eval_entrypoint_writes_each_question_with_its_answer(workspace, capsys, monkeypatch):
@@ -217,7 +220,10 @@ def test_offline_answer_preserves_original_case_after_search(tmp_path):
         "---\naccess: public\n---\nМаяк NorthStar открыт.", encoding="utf-8"
     )
     result = RAG(tmp_path).ask("мАяК northSTAR")
-    assert result == {"answer": "Маяк NorthStar открыт.", "sources": ["map.md"]}
+    assert result == {
+        "answer": "Найденные источники\n\n1. map.md\n\nМаяк NorthStar открыт.",
+        "sources": ["map.md"],
+    }
 
 
 def test_search_rewards_distinct_matches_over_term_repetition():
@@ -236,7 +242,10 @@ def test_length_normalization_uses_only_visible_fragments(tmp_path):
             f"---\naccess: {access}\n---\n{text}", encoding="utf-8"
         )
     result = RAG(tmp_path).ask("рубин")
-    assert result == {"answer": "Рубин", "sources": ["b.md", "a.md"]}
+    assert result == {
+        "answer": "Найденные источники\n\n1. b.md\n\nРубин\n\n2. a.md\n\nРубин рубин стекло дерево бронза",
+        "sources": ["b.md", "a.md"],
+    }
 
 
 def test_search_handles_an_index_without_words():
@@ -263,13 +272,16 @@ def test_refusal_skips_generation_and_discloses_no_hidden_matches(
     assert assistant.ask("Архив", user_role="unknown") == expected
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_generated_refusal_has_no_sources(workspace, monkeypatch):
     from app import rag
 
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(rag, "complete", lambda _: "Недостаточно данных")
     assert RAG().ask("Архив") == {"answer": "Недостаточно данных", "sources": []}
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_model_failure_remains_a_technical_error(workspace, monkeypatch):
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
 

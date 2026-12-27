@@ -5,10 +5,10 @@ from typing import Annotated
 
 from pydantic import Field, TypeAdapter, ValidationError
 
-from . import access
+from . import access, llm
 from .access import AccessContext, Contract, Document, Fragment
-from .safety import MASKED, blocks_query
-from .sources import Snapshot
+from .safety import MASKED, UnsafeGeneration, blocks_query, check_candidate
+from .sources import Snapshot, source_block
 from .ingest import iter_fragments, load_docs
 from .retriever import DEFAULT_TOP_K, Retriever, Search
 from .llm import Prompt, complete
@@ -91,20 +91,37 @@ class RAG:
         except ValueError:
             return self._reply(Observation(blocked=True, isolated=isolated))
         ranking = tuple(h.source for h in selected)
+        snapshot = Snapshot(documents=documents, selected=selected)
         outcome = Observation(
             ranking=ranking, isolated=isolated,
-            snapshot=Snapshot(documents=documents, selected=selected),
+            snapshot=snapshot,
         )
         if not selected:
             return self._reply(outcome)
-        prompt = Prompt(question=request.query, fragments=tuple(h.text for h in hits))
         try:
-            answer = complete(prompt.model_dump_json())
-            result = Result(answer=answer, sources=list(ranking))
+            block = source_block(snapshot)
+            if not block.text or not block.names:
+                raise ValueError("invalid source block")
+            answer = block.text
+            if llm.configured():
+                prompt = Prompt(question=request.query, fragments=(block.text,))
+                generated = Result(answer=complete(prompt.model_dump_json()), sources=[])
+                check_candidate(generated.answer, block.names, llm.RULES)
+                if llm.confirm is None or llm.confirm(prompt, generated.answer) is not True:
+                    raise ValueError("unconfirmed answer")
+                if generated.answer.strip() == INSUFFICIENT:
+                    answer = INSUFFICIENT
+                else:
+                    answer = generated.answer + "\n\n" + block.text
+            result = Result(answer=answer, sources=list(block.names))
+        except UnsafeGeneration:
+            if self._observe:
+                self._observe(Observation(ranking=ranking, blocked=True, isolated=isolated))
+            raise
         except (OSError, HTTPException, LookupError, ValueError, TypeError):
             result = None
         if result is None:
             if self._observe:
                 self._observe(outcome)
-            raise ValueError("generation failed")
+            raise ValueError("response preparation failed")
         return self._reply(outcome, result)

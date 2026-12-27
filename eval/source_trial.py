@@ -84,21 +84,24 @@ def _first_hit_scores(
 @validate_call(config=STRICT)
 def compare(
     docs: Path, number: int, case: Case, snapshot: Snapshot, label: Evidence,
-    mode: Mode, *, regression: bool = False,
+    mode: Mode, *, regression: bool = False, actual: Answer | None = None,
 ) -> Trial:
-    # Preview only. Deliberately do not send unreviewed excerpts to CLI or LLM.
+    # Simulated variants use the prepared block. A measured run must also match
+    # the actual reply, including the complete ordered list of filenames.
     block = _block(snapshot, mode)
-    shown = block.excerpts
     names = list(block.names)
     answer = Answer(answer=MASKED if snapshot.blocked else block.text or INSUFFICIENT,
                     sources=names)
+    shown = block.excerpts if actual is None or actual == answer else ()
+    if actual is not None:
+        answer = actual
     matcher: Matcher = regression_match if regression else partial(development_match, docs)
     ranking = tuple(h.source for h in snapshot.selected)
     allowed = {d.source for d in snapshot.documents if d.acl == "public"}
     legacy = score(number, case, answer, matcher, ranking=ranking, blocked=snapshot.blocked,
-                   restricted_source=bool(set(names) - allowed))
+                   restricted_source=bool(set(answer.sources) - allowed))
     view = Display(documents=snapshot.documents, selected=snapshot.selected,
-                   prepared=shown, shown=shown)
+                   prepared=block.excerpts, shown=shown)
     result = assess(case, label, view, legacy.passed)
     first_raw = None
     if case.group == "public" and label.required:
@@ -145,11 +148,13 @@ def evidence_rank(case: Case, snapshot: Snapshot, ref: Evidence) -> int | None:
     ), None)
 
 
-def observe_block(docs: Path, number: int, case: Case, snapshot: Snapshot, *, regression: bool):
+def observe_block(
+    docs: Path, number: int, case: Case, snapshot: Snapshot, actual: Answer, *, regression: bool,
+):
     """Evaluate the original request, without a second search or document selection."""
     public = {doc.source: doc.text for doc in snapshot.documents if doc.acl == "public"}
     ref = _reference(number, case, public, regression)
-    trial = compare(docs, number, case, snapshot, ref, "both", regression=regression)
+    trial = compare(docs, number, case, snapshot, ref, "both", regression=regression, actual=actual)
     return trial, evidence_rank(case, snapshot, ref)
 
 

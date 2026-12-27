@@ -25,6 +25,7 @@ def test_technical_error_boundary(stage, monkeypatch, capsys, tmp_path):
     if stage == "search":
         monkeypatch.setattr(rag.Retriever, "_search_selected", fail)
     if stage == "generator":
+        monkeypatch.setattr(rag.llm, "BASE_URL", "https://example.invalid/v1")
         monkeypatch.setattr(rag, "complete", fail)
     if stage == "invalid_result":
         monkeypatch.setattr(rag.RAG, "ask", lambda *_: {"answer": "TEST_PARTIAL"})

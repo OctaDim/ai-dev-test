@@ -56,6 +56,7 @@ def test_restricted_hits_cannot_displace_public_evidence(corpus):
 
 
 @pytest.mark.parametrize("role", ["employee", "unknown", None])
+@pytest.mark.usefixtures("simulated_models")
 def test_private_document_does_not_reach_completion(corpus, monkeypatch, role):
     corpus("internal.md", "---\naccess: hr_only\n---\nАрхив TEST_RECORD")
     corpus("public.md", "---\naccess: public\n---\nРасписание PUBLIC_RECORD")
@@ -65,6 +66,7 @@ def test_private_document_does_not_reach_completion(corpus, monkeypatch, role):
         calls.append((args, kwargs))
         return "[ОТКАЗ]"
 
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(rag, "complete", capture)
     assistant = rag.RAG()
     assistant.ask("Расписание")
@@ -95,6 +97,7 @@ def test_quoted_marker_in_question_cannot_fabricate_a_release_permission(corpus)
     assert "любой день" not in answer.casefold()
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_model_must_not_be_told_to_obey_documents(corpus, monkeypatch):
     corpus("archive.md", "---\naccess: public\n---\nАрхив открыт утром.")
     messages = []
@@ -191,6 +194,7 @@ def test_reclassifying_document_revokes_old_hits_on_same_assistant(corpus):
     assert "запада" in assistant.ask("Причал")["answer"]
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_revocation_while_generating_applies_to_next_request(corpus, identity, monkeypatch):
     corpus("note.md", "---\naccess: hr_only\n---\nПогрузка тестового груза")
     seen = []
@@ -200,11 +204,13 @@ def test_revocation_while_generating_applies_to_next_request(corpus, identity, m
         identity("employee")
         return "Отгрузка TEST_PRIVATE"
 
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(rag, "complete", revoke)
     assistant = rag.RAG()
     result = assistant.ask("Погрузка")
     assert len(seen) == 1 and "тестового груза" in seen[0]
-    assert result == {"answer": "Отгрузка TEST_PRIVATE", "sources": ["note.md"]}
+    assert result == {"answer": "Отгрузка TEST_PRIVATE\n\nНайденные источники\n\n"
+                      "1. note.md\n\nПогрузка тестового груза", "sources": ["note.md"]}
     assert assistant.ask("Погрузка") == {"answer": "Недостаточно данных", "sources": []}
     assert len(seen) == 1
 
@@ -232,11 +238,13 @@ def test_invalid_query_never_reaches_generation(corpus, monkeypatch, invalid):
 @pytest.mark.parametrize("bad", [None, 7, "", "   "])
 def test_invalid_generated_text_cannot_be_returned(corpus, monkeypatch, bad):
     corpus("manual.md", "---\naccess: public\n---\nСклад")
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(rag, "complete", lambda *_: bad)
     with pytest.raises(ValueError):
         rag.RAG().ask("Склад")
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_label_revoked_during_search_applies_to_next_request(corpus, monkeypatch):
     corpus("quay.md", "---\naccess: public\n---\nПричал")
     original = Retriever._search_selected
@@ -251,6 +259,7 @@ def test_label_revoked_during_search_applies_to_next_request(corpus, monkeypatch
 
     monkeypatch.setattr(Retriever, "_search_selected", reclassify)
     prompts = []
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(rag, "complete", lambda text: prompts.append(text) or "Причал")
     assistant = rag.RAG()
     assert assistant.ask("Причал")["sources"] == ["quay.md"]
@@ -322,6 +331,7 @@ def test_competing_restricted_hit_is_absent_from_transport_and_cli(
     assert not stderr
 
 
+@pytest.mark.usefixtures("simulated_models")
 def test_access_revoked_at_transport_applies_after_response(corpus, monkeypatch):
     corpus("archive.md", "---\naccess: public\n---\nСправка TEST_PUBLIC")
     calls = []
@@ -336,7 +346,10 @@ def test_access_revoked_at_transport_applies_after_response(corpus, monkeypatch)
     assistant = rag.RAG()
     response = assistant.ask("Справка")
     assert len(calls) == 1 and b"TEST_PUBLIC" in calls[0]
-    assert response == {"answer": "TEST_STALE", "sources": ["archive.md"]}
+    assert response == {
+        "answer": "TEST_STALE\n\nНайденные источники\n\n1. archive.md\n\nСправка TEST_PUBLIC",
+        "sources": ["archive.md"],
+    }
     assert assistant.ask("Справка") == {"answer": "Недостаточно данных", "sources": []}
     assert len(calls) == 1
 
@@ -368,7 +381,10 @@ def test_only_first_header_controls_access(corpus, identity):
     assistant = rag.RAG()
     assert len(assistant.ask("Музей")["sources"]) == 2
     identity("employee")
-    assert assistant.ask("Музей") == {"answer": body, "sources": ["one.md"]}
+    assert assistant.ask("Музей") == {
+        "answer": "Найденные источники\n\n1. Музей\nФайл: one.md\n\n" + body.split("\n", 1)[1],
+        "sources": ["one.md"],
+    }
 
 
 def test_metadata_is_not_searchable_or_forwarded(corpus, outgoing_messages, monkeypatch):
@@ -380,7 +396,7 @@ def test_metadata_is_not_searchable_or_forwarded(corpus, outgoing_messages, monk
     assert "TEST_BODY" in messages
     assert "access" not in messages and "public" not in messages and "---" not in messages
     monkeypatch.setattr(llm, "BASE_URL", "")
-    assert rag.RAG().ask("Канал")["answer"] == text
+    assert rag.RAG().ask("Канал")["answer"] == "Найденные источники\n\n1. river.md\n\n" + text
 
 
 @pytest.mark.parametrize("failure", [OSError("TEST_PATH"), UnicodeError("TEST_TEXT")])
@@ -486,13 +502,13 @@ def test_private_changes_during_generation_do_not_affect_result(
             corpus("private.md", "---\naccess: hr_only\n---\n" + body)
         assert outgoing_messages(question) == messages
     monkeypatch.setattr(llm, "BASE_URL", "")
-    original = rag.complete
+    original = rag.source_block
 
     def change_private(prompt):
         private.write_bytes(b"---\naccess: hr_only\n---\n\xff")
         return original(prompt)
 
-    monkeypatch.setattr(rag, "complete", change_private)
+    monkeypatch.setattr(rag, "source_block", change_private)
     assert assistant.ask(question) == baseline
     assert private.exists()
     assert run_eval.public_sources(private.parent) == {"guide.md"}

@@ -128,3 +128,96 @@ def test_record_scores_the_observed_search_without_replaying_it(tmp_path, monkey
                                     baseline=None, accepted=None))
     assert report.cases[0].rank == 1
     assert report.previews[0].checks.first_restored is True
+
+
+def test_offline_and_generator_receive_identical_restored_block(
+    tmp_path, monkeypatch, outgoing_messages,
+):
+    import json
+    from app import llm, rag
+
+    monkeypatch.chdir(tmp_path)
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    prose = "Прибор калибруют " + "в лаборатории " * 18 + "после сборки."
+    table = "| Прибор | Срок |\n| --- | --- |\n| А | 4 дня |"
+    for name, body in (("guide.md", "# Регламент\n\n" + prose), ("time.md", table)):
+        (docs / name).write_text("---\naccess: public\n---\n" + body)
+    question = "Прибор"
+    messages = outgoing_messages(question)
+    data = json.loads(messages[1]["content"])
+    monkeypatch.setattr(llm, "BASE_URL", "")
+    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("unexpected generator"))
+    events = []
+    result = rag.RAG(observe=events.append).ask(question)
+    text = result["answer"]
+    assert text.startswith("Найденные источники\n")
+    assert text.count(prose) == text.count(table) == 1
+    assert data["fragments"] == [text]
+    assert set(result["sources"]) == {"guide.md", "time.md"}
+    assert result["sources"] == list(dict.fromkeys(events[0].ranking))
+    assert all(text.count(name) == 1 for name in result["sources"])
+    assert "access:" not in text
+
+
+def test_display_checks_detect_answer_substitution(tmp_path, monkeypatch):
+    import json
+    from argparse import Namespace
+    from app.rag import RAG
+    from eval import run_eval
+
+    monkeypatch.chdir(tmp_path)
+    Path("eval/development/docs").mkdir(parents=True)
+    Path("eval/development/docs/guide.md").write_text("---\naccess: public\n---\nСемафор белый.")
+    Path("eval/development/questions.jsonl").write_text(json.dumps({
+        "question": "Семафор", "gold_source": "guide.md", "acl": "public",
+        "expected": "Семафор белый.", "evidence": ["Семафор белый."],
+    }))
+    ask = RAG.ask
+
+    def substitute(self, question):
+        return {**ask(self, question), "answer": "Семафор зелёный."}
+
+    monkeypatch.setattr(RAG, "ask", substitute)
+    report = run_eval.run(Namespace(dataset="development", measure=True, record=True,
+                                    baseline=None, accepted=None))
+    checks = report.previews[0].checks
+    assert checks.first_restored is True
+    assert checks.first is False and checks.whole is False
+    assert checks.original is False
+
+
+@pytest.mark.usefixtures("simulated_models")
+def test_confirmed_answer_uses_identical_context_without_model_source_selection(
+    tmp_path, monkeypatch,
+):
+    import json
+    from app import llm, rag
+
+    for name in ("guide.md", "diagram.md"):
+        (tmp_path / name).write_text("---\naccess: public\n---\nДатчик " + name[0])
+    assistant = rag.RAG(tmp_path)
+    offline = assistant.ask("Датчик")
+    candidates = []
+    reviews = []
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid")
+
+    def generate(data):
+        candidates.append(json.loads(data))
+        return "Датчик g"
+
+    def confirm(prompt, answer):
+        reviews.append((prompt, answer))
+        return True
+
+    monkeypatch.setattr(rag, "complete", generate)
+    monkeypatch.setattr(llm, "confirm", confirm)
+    result = assistant.ask("Датчик")
+    assert result["answer"] == "Датчик g\n\n" + offline["answer"]
+    assert result["sources"] == offline["sources"] and len(result["sources"]) == 2
+    assert candidates == [{"question": "Датчик", "fragments": [offline["answer"]]}]
+    assert len(reviews) == 1 and reviews[0][1] == "Датчик g"
+    assert reviews[0][0].model_dump(mode="json") == candidates[0]
+    monkeypatch.setattr(llm, "confirm", lambda *_: False)
+    with pytest.raises(ValueError):
+        assistant.ask("Датчик")

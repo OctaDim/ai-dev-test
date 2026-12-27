@@ -1,4 +1,4 @@
-"""Offline metrics via --summary-only (no writes) or --record (local measurements).
+"""Offline metrics via --summary-only, --source-checks (no writes) or --record.
 
 The original no-argument entry point copies raw rows to eval/results.json.
 Use it only with isolated, non-sensitive fixtures until safe export is available.
@@ -134,6 +134,12 @@ def development_match(docs: Path, number: int, answer: str, case: Case) -> bool:
     return answer in source and all(part in answer for part in case.evidence)
 
 
+def dataset_paths(dataset: history.Dataset) -> tuple[Path, Path]:
+    if dataset == "regression":
+        return Path("eval/questions.jsonl"), Path("data/docs")
+    return Path("eval/development/questions.jsonl"), Path("eval/development/docs")
+
+
 def run(args: argparse.Namespace) -> history.Run:
     from app import ingest, llm
     from app.rag import RAG
@@ -141,14 +147,10 @@ def run(args: argparse.Namespace) -> history.Run:
     if llm.BASE_URL:
         raise ValueError("already configured client")
     matcher: Matcher
+    questions, docs = dataset_paths(args.dataset)
     if args.dataset == "regression":
-        questions, docs = Path("eval/questions.jsonl"), Path("data/docs")
         matcher = regression_match
     else:
-        questions, docs = (
-            Path("eval/development/questions.jsonl"),
-            Path("eval/development/docs"),
-        )
         matcher = partial(development_match, docs)
     if not docs.is_dir() or docs.is_symlink() or questions.is_symlink():
         raise MissingDocument
@@ -197,6 +199,14 @@ def offline(args: argparse.Namespace) -> int:
     # Set these before importing the app: the original client reads them at import.
     os.environ.update(LLM_BASE_URL="", LLM_API_KEY="")
     try:
+        if getattr(args, "source_checks", False):
+            from eval.source_trial import MODES, experiment, summarize_trials
+
+            questions, docs = dataset_paths(args.dataset)
+            rows = experiment(docs, questions)
+            counts = {mode: summarize_trials(rows, mode) for mode in MODES}
+            print(json.dumps({mode: value.model_dump() for mode, value in counts.items()}))
+            return 0
         report = run(args)
         payload = report.model_dump_json()
         if args.record:
@@ -244,13 +254,16 @@ class Parser(argparse.ArgumentParser):
 if __name__ == "__main__":
     # Keep run_path compatibility with callers that supply their own argument list.
     if len(sys.argv) == 1 or (
-        __package__ == "" and not {"--summary-only", "--record"}.intersection(sys.argv)
+        __package__ == ""
+        and not {"--summary-only", "--source-checks", "--record"}.intersection(sys.argv)
     ):
         main()
     else:
         parser = Parser(description="Evaluate local answers", allow_abbrev=False)
         mode = parser.add_mutually_exclusive_group(required=True)
         mode.add_argument("--summary-only", action="store_true")
+        mode.add_argument("--source-checks", action="store_true",
+                          help="Compare source previews in memory and print counts only")
         mode.add_argument("--record", action="store_true")
         parser.add_argument("--measure", action="store_true")
         parser.add_argument(
@@ -259,6 +272,10 @@ if __name__ == "__main__":
         parser.add_argument("--baseline")
         parser.add_argument("--accepted")
         args = parser.parse_args()
+        if args.source_checks and (
+            args.measure or args.baseline is not None or args.accepted is not None
+        ):
+            parser.error("source checks only support dataset selection")
         if (args.baseline is None) != (args.accepted is None):
             parser.error("provide both references")
         sys.exit(offline(args))

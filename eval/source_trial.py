@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from typing import Literal
 
-from pydantic import ConfigDict, validate_call
+from pydantic import ConfigDict, Field, validate_call
 
 from app.access import AccessContext, Document, Fragment
 from app.context import Excerpt, LocatedFragment, restore
@@ -31,7 +31,10 @@ class Snapshot(Strict):
 class Trial(Strict):
     score: Score
     block: Check
+    # Existing evidence coverage differs from the dataset answer rubric.
     first_raw: bool | None
+    first_unrestored: bool | None = None
+    first_restored: bool | None = None
 
 
 @validate_call(config=STRICT)
@@ -70,6 +73,27 @@ def prepare(snapshot: Snapshot, mode: Mode) -> tuple[Excerpt, ...]:
     )
 
 
+def _first_hit_scores(
+    snapshot: Snapshot, mode: Mode, case: Case, number: int, matcher: Matcher,
+) -> tuple[bool | None, bool | None]:
+    if case.group != "public" or case.expected is None:
+        return None, None
+    if not snapshot.selected or snapshot.selected[0].source != case.gold_source:
+        return False, False
+
+    hit = snapshot.selected[0]
+    raw = hit.text.strip()
+    before = bool(raw) and matcher(number, raw, case)
+    if mode == "raw":
+        return before, before
+
+    # Rebuild from exactly one hit. A merged excerpt may contain text brought
+    # in by a lower-ranked hit, even at the start of the displayed excerpt.
+    isolated = Snapshot(documents=snapshot.documents, selected=(hit,))
+    restored = "\n\n".join(part.text for part in prepare(isolated, mode)).strip()
+    return before, bool(restored) and matcher(number, restored, case)
+
+
 @validate_call(config=STRICT)
 def compare(
     docs: Path, number: int, case: Case, snapshot: Snapshot, label: Evidence,
@@ -99,7 +123,9 @@ def compare(
             snapshot.selected and snapshot.selected[0].source == case.gold_source
             and all(item in snapshot.selected[0].text for item in label.required)
         )
-    return Trial(score=legacy, block=result, first_raw=first_raw)
+    before, after = _first_hit_scores(snapshot, mode, case, number, matcher)
+    return Trial(score=legacy, block=result, first_raw=first_raw,
+                 first_unrestored=before, first_restored=after)
 
 
 class Observation(Strict):
@@ -161,3 +187,42 @@ def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Ob
                 costs[mode] = measure(partial(prepare, snapshot, mode))
         records.append(Observation(variants=variants, costs=costs, evidence_rank=rank))
     return records
+
+
+class Tally(Strict):
+    passed: int = Field(ge=0)
+    evaluated: int = Field(ge=0)
+
+
+class TrialSummary(Strict):
+    original: Tally
+    first: Tally
+    whole: Tally
+    first_unrestored: Tally
+    first_restored: Tally
+    gained: int = Field(ge=0)
+    lost: int = Field(ge=0)
+    refusals: int = Field(ge=0)
+    unscored: int = Field(ge=0)
+
+
+@validate_call(config=STRICT)
+def summarize_trials(rows: list[Observation], mode: Mode = "both") -> TrialSummary:
+    """Count each check against its own denominator for one dataset and mode."""
+    trials = [row.variants[mode] for row in rows]
+    refusals = sum(t.score.group in ("denied", "missing") for t in trials)
+    scored = [t for t in trials if t.score.group == "public" and t.score.error != "no_reference"]
+
+    def tally(values: list[bool | None]) -> Tally:
+        return Tally(passed=values.count(True), evaluated=len(values) - values.count(None))
+
+    return TrialSummary(
+        original=tally([t.block.original for t in scored]),
+        first=tally([t.block.first for t in scored]),
+        whole=tally([t.block.whole for t in scored]),
+        first_unrestored=tally([t.first_unrestored for t in scored]),
+        first_restored=tally([t.first_restored for t in scored]),
+        gained=sum(t.first_unrestored is False and t.first_restored is True for t in scored),
+        lost=sum(t.first_unrestored is True and t.first_restored is False for t in scored),
+        refusals=refusals, unscored=len(trials) - refusals - len(scored),
+    )

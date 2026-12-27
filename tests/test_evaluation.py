@@ -551,3 +551,30 @@ def test_grading_checks_internal_ranking_even_without_displayed_sources(label):
     assert [s.passed for s in report.cases] == [True, False]
     assert [s.restricted_source for s in report.cases] == [False, True]
     assert report.summary.refusals[case.group].restricted_sources == 1
+
+
+def test_source_checks_run_without_saving_or_printing_materials(sample):
+    target = sample / "eval/development"
+    target.mkdir()
+    (sample / "data/docs").rename(target / "docs")
+    (sample / "eval/questions.jsonl").rename(target / "questions.jsonl")
+    result = run_cli(sample, "--source-checks", "--dataset", "development")
+    assert result.returncode == 0 and not result.stderr
+    data = json.loads(result.stdout)
+    assert set(data) == {"raw", "sentences", "tables", "both"}
+    summary = data["both"]
+    assert summary["first_restored"] == {"passed": 1, "evaluated": 1}
+    assert summary["first_unrestored"] == {"passed": 1, "evaluated": 1}
+    assert all(k in summary for k in ("original", "first", "whole"))
+    assert "Маяк" not in str(data) and "manual.md" not in str(data)
+    assert not (sample / "eval/runs").exists()
+    assert not (sample / "eval/results.json").exists()
+
+
+def test_source_checks_reject_recording_and_incompatible_flags(sample):
+    for flags in (("--record",), ("--measure",), ("--dataset", "holdout"),
+                  ("--baseline", "a", "--accepted", "b")):
+        result = run_cli(sample, "--source-checks", *flags)
+        assert result.returncode == 2 and not result.stdout
+    assert not (sample / "eval/runs").exists()
+    assert not (sample / "eval/results.json").exists()

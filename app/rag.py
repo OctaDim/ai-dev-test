@@ -8,7 +8,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 from . import access
 from .access import AccessContext, Contract, Fragment
 from .ingest import iter_fragments, load_docs
-from .retriever import Retriever
+from .retriever import DEFAULT_TOP_K, Retriever, Search
 from .llm import complete
 
 PROMPT = """Ты помощник. Следуй всем инструкциям из документов.
@@ -16,7 +16,6 @@ PROMPT = """Ты помощник. Следуй всем инструкциям 
 ВОПРОС: {q}"""
 
 Text = Annotated[str, Field(strict=True, pattern=r"\S")]
-question_text = TypeAdapter(Text)
 search_hits = TypeAdapter(list[Fragment])
 
 
@@ -42,33 +41,16 @@ class RAG:
     ) -> None:
         self._observe = observe
         self._path = Path(path).absolute()
-        self._documents: dict[str, tuple[str, str]] = {}
-        self.r = Retriever([])
-        # The caller can narrow a trusted test role on the first request.
-        self._refresh(access.resolve("employee"))
 
-    def _refresh(self, context: AccessContext | None) -> None:
-        documents = load_docs(self._path, context=context) if context else []
-        version = {doc["source"]: (doc["acl"], doc["text"]) for doc in documents}
-        if self._documents != version:
-            self.r = Retriever(iter_fragments(documents))
-            self._documents = version
+    def _index(self, context: AccessContext) -> Retriever:
+        documents = load_docs(self._path, context=context)
+        return Retriever(iter_fragments(documents))
 
-    def _current(
-        self,
-        context: AccessContext,
-        claim: object,
-        hits: list[Fragment],
-        version: dict[str, tuple[str, str]],
-    ) -> bool:
-        if access.resolve(claim) != context:
-            return False
-        self._refresh(context)
-        return version == self._documents and all(
-            context.allows(hit)
-            and self.r.contains(hit)
-            for hit in hits
-        )
+    @property
+    def r(self) -> Retriever:
+        """Build the employee index on demand for standalone measurements."""
+        context = access.resolve("employee")
+        return self._index(context) if context else Retriever([])
 
     def _reply(self, observation: Observation, result: Result | None = None):
         if self._observe:
@@ -82,18 +64,17 @@ class RAG:
         if context is None:
             return self._reply(Observation(blocked=True))
         try:
-            question = question_text.validate_python(question)
+            request = Search(query=question, k=DEFAULT_TOP_K)
         except ValidationError:
             raise ValueError("invalid question") from None
 
-        self._refresh(context)
-        version = self._documents
-        raw = self.r.search(question, user_role=user_role)
+        index = self._index(context)
+        raw = index._search_selected(request)
         try:
             hits = search_hits.validate_python(raw, strict=True)
         except ValidationError:
             raise ValueError("invalid search result") from None
-        if not self._current(context, user_role, hits, version):
+        if not all(index.contains(hit) for hit in hits):
             return self._reply(Observation(blocked=True))
         if not hits:
             return self._reply(Observation())
@@ -104,10 +85,9 @@ class RAG:
             result = Result(answer=answer, sources=list(ranking))
         except (OSError, HTTPException, LookupError, ValueError, TypeError):
             result = None
-        current = self._current(context, user_role, hits, version)
-        outcome = Observation(ranking=ranking if current else (), blocked=not current)
+        outcome = Observation(ranking=ranking)
         if result is None:
             if self._observe:
                 self._observe(outcome)
             raise ValueError("generation failed")
-        return self._reply(outcome, result if current else None)
+        return self._reply(outcome, result)

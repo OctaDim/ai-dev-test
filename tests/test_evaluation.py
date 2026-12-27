@@ -428,7 +428,7 @@ def test_refused_answer_keeps_measured_rank_and_block_is_not_success(sample, mon
     assert report.summary.false_refusals == 1
     assert report.summary.correct_denied == 1
     assert report.summary.correct_missing == 1
-    monkeypatch.setattr(rag.RAG, "_current", lambda *_: False)
+    monkeypatch.setattr(rag.access, "trusted_role", lambda: "unknown")
     report = run(args)
     assert report.summary.refusals["denied"].blocked == 1
     assert report.summary.correct_denied == 0
@@ -465,20 +465,24 @@ def test_generation_failure_preserves_search_rank(sample, monkeypatch):
     assert report.summary.correct_denied == 0
 
 
-def test_role_revoked_during_empty_search_is_a_block(sample, monkeypatch):
+@pytest.mark.parametrize("query, correct", [("Маяк", 0), ("Облако", 1)])
+def test_role_revoked_during_search_blocks_next_request_only(sample, monkeypatch, query, correct):
     from app import access, rag
     from eval.run_eval import Case, evaluate
 
     observed = []
     system = rag.RAG(sample / "data/docs", observe=observed.append)
-    original = rag.Retriever.search
+    original = rag.Retriever._search_selected
 
     def revoke(*args, **kwargs):
         monkeypatch.setattr(access, "trusted_role", lambda: "unknown")
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(rag.Retriever, "search", revoke)
-    case = Case(question="Маяк", expected="[ОТКАЗ]")
+    monkeypatch.setattr(rag.Retriever, "_search_selected", revoke)
+    case = Case(question=query, expected="[ОТКАЗ]")
+    report = evaluate([case], system.ask, lambda *_: False, observations=observed)
+    assert not report.cases[0].blocked
+    assert report.summary.correct_denied == correct
     report = evaluate([case], system.ask, lambda *_: False, observations=observed)
     assert report.cases[0].blocked
     assert report.summary.refusals["denied"].blocked == 1

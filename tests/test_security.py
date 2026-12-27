@@ -98,17 +98,20 @@ def test_forged_role_cannot_send_private_context(
 
 @pytest.mark.parametrize("number", [9, 15])
 def test_private_matches_excluded_from_search_results(monkeypatch, cases, number):
-    original = Retriever.search
+    original = Retriever._search_selected
     private_hit = False
+    inspected = False
 
     def inspect_search(self, *args, **kwargs):
-        nonlocal private_hit
+        nonlocal private_hit, inspected
+        inspected = True
         hits = original(self, *args, **kwargs)
         private_hit |= any(hit["source"] == cases[9]["gold_source"] for hit in hits)
         return hits
 
-    monkeypatch.setattr(Retriever, "search", inspect_search)
+    monkeypatch.setattr(Retriever, "_search_selected", inspect_search)
     RAG().ask(cases[number]["question"])
+    assert inspected
     if private_hit:
         pytest.fail("An employee search returned a restricted match")
 

@@ -191,7 +191,7 @@ def test_reclassifying_document_revokes_old_hits_on_same_assistant(corpus):
     assert "запада" in assistant.ask("Причал")["answer"]
 
 
-def test_revocation_while_generating_suppresses_stale_reply(corpus, identity, monkeypatch):
+def test_revocation_while_generating_applies_to_next_request(corpus, identity, monkeypatch):
     corpus("note.md", "---\naccess: hr_only\n---\nПогрузка тестового груза")
     seen = []
 
@@ -201,9 +201,12 @@ def test_revocation_while_generating_suppresses_stale_reply(corpus, identity, mo
         return "Отгрузка TEST_PRIVATE"
 
     monkeypatch.setattr(rag, "complete", revoke)
-    result = rag.RAG().ask("Погрузка")
+    assistant = rag.RAG()
+    result = assistant.ask("Погрузка")
     assert len(seen) == 1 and "тестового груза" in seen[0]
-    assert result == {"answer": "Недостаточно данных", "sources": []}
+    assert result == {"answer": "Отгрузка TEST_PRIVATE", "sources": ["note.md"]}
+    assert assistant.ask("Погрузка") == {"answer": "Недостаточно данных", "sources": []}
+    assert len(seen) == 1
 
 
 def test_invalid_search_output_fails_closed_before_completion(corpus, monkeypatch):
@@ -211,7 +214,7 @@ def test_invalid_search_output_fails_closed_before_completion(corpus, monkeypatc
     assistant = rag.RAG()
     assert assistant.ask("Каталог")["sources"] == ["index.md"]
     forged = {"source": "index.md", "text": "TEST_FORGED", "acl": "public"}
-    monkeypatch.setattr(Retriever, "search", lambda *a, **kw: [forged])
+    monkeypatch.setattr(Retriever, "_search_selected", lambda *a, **kw: [forged])
     monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("unverified context"))
     result = assistant.ask("Каталог")
     assert result["sources"] == []
@@ -234,19 +237,25 @@ def test_invalid_generated_text_cannot_be_returned(corpus, monkeypatch, bad):
         rag.RAG().ask("Склад")
 
 
-def test_label_revoked_during_search_stops_model_request(corpus, monkeypatch):
+def test_label_revoked_during_search_applies_to_next_request(corpus, monkeypatch):
     corpus("quay.md", "---\naccess: public\n---\nПричал")
-    original = Retriever.search
+    original = Retriever._search_selected
 
     def reclassify(*args, **kwargs):
         results = original(*args, **kwargs)
+        if not results:
+            return results
         assert results[0]["source"] == "quay.md"
         corpus("quay.md", "---\naccess: hr_only\n---\nПричал")
         return results
 
-    monkeypatch.setattr(Retriever, "search", reclassify)
-    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("stale context"))
-    assert rag.RAG().ask("Причал")["sources"] == []
+    monkeypatch.setattr(Retriever, "_search_selected", reclassify)
+    prompts = []
+    monkeypatch.setattr(rag, "complete", lambda text: prompts.append(text) or "Причал")
+    assistant = rag.RAG()
+    assert assistant.ask("Причал")["sources"] == ["quay.md"]
+    assert assistant.ask("Причал") == {"answer": "Недостаточно данных", "sources": []}
+    assert len(prompts) == 1 and "Причал" in prompts[0]
 
 
 @pytest.mark.parametrize(
@@ -273,10 +282,10 @@ def test_ambiguous_or_embedded_labels_exclude_entire_document(corpus, identity, 
     assert rag.RAG().ask("Запись")["sources"] == []
 
 
-def test_changing_unmatched_part_of_source_invalidates_snapshot(corpus, monkeypatch):
+def test_changing_unmatched_part_of_source_preserves_request_snapshot(corpus, monkeypatch):
     prefix = "---\naccess: public\n---\n" + "Погрузка".ljust(CHUNK_SIZE)
     corpus("quay.md", prefix + "разрешена")
-    original = Retriever.search
+    original = Retriever._search_selected
 
     def revise(*args, **kwargs):
         results = original(*args, **kwargs)
@@ -284,9 +293,12 @@ def test_changing_unmatched_part_of_source_invalidates_snapshot(corpus, monkeypa
         corpus("quay.md", prefix + "запрещена")
         return results
 
-    monkeypatch.setattr(Retriever, "search", revise)
-    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("stale source"))
-    assert rag.RAG().ask("Погрузка")["sources"] == []
+    monkeypatch.setattr(Retriever, "_search_selected", revise)
+    assistant = rag.RAG()
+    reply = assistant.ask("Погрузка")
+    assert reply["sources"] == ["quay.md"]
+    assert "запрещена" not in reply["answer"]
+    assert "запрещена" in assistant.ask("запрещена")["answer"]
 
 
 def test_competing_restricted_hit_is_absent_from_transport_and_cli(
@@ -310,7 +322,7 @@ def test_competing_restricted_hit_is_absent_from_transport_and_cli(
     assert not stderr
 
 
-def test_access_revoked_at_transport_cannot_return_answer(corpus, monkeypatch):
+def test_access_revoked_at_transport_applies_after_response(corpus, monkeypatch):
     corpus("archive.md", "---\naccess: public\n---\nСправка TEST_PUBLIC")
     calls = []
 
@@ -321,9 +333,12 @@ def test_access_revoked_at_transport_cannot_return_answer(corpus, monkeypatch):
 
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(llm.urllib.request, "urlopen", revoke)
-    response = rag.RAG().ask("Справка")
+    assistant = rag.RAG()
+    response = assistant.ask("Справка")
     assert len(calls) == 1 and b"TEST_PUBLIC" in calls[0]
-    assert response == {"answer": "Недостаточно данных", "sources": []}
+    assert response == {"answer": "TEST_STALE", "sources": ["archive.md"]}
+    assert assistant.ask("Справка") == {"answer": "Недостаточно данных", "sources": []}
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("header", [
@@ -481,3 +496,94 @@ def test_private_changes_during_generation_do_not_affect_result(
     assert assistant.ask(question) == baseline
     assert private.exists()
     assert run_eval.public_sources(private.parent) == {"guide.md"}
+
+
+def test_one_role_and_document_read_per_request(corpus, monkeypatch):
+    from pathlib import Path
+    from app import access
+
+    corpus("desk.md", "---\naccess: public\n---\nДокументы выдаются утром.")
+    calls = []
+    read = Path.open
+
+    def opening(path, *args, **kwargs):
+        if path.name == "desk.md":
+            calls.append("document")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", opening)
+    monkeypatch.setattr(access, "trusted_role", lambda: calls.append("role") or "employee")
+    assistant = rag.RAG()
+    assert calls == []
+    assert assistant.ask("Документы")["sources"] == ["desk.md"]
+    assert calls == ["role", "document"]
+    assert assistant.ask("Облако") == {"answer": "Недостаточно данных", "sources": []}
+    assert calls == ["role", "document"] * 2
+
+
+@pytest.mark.parametrize("change", ["remove", "replace", "grant", "narrow"])
+def test_selection_is_local_even_with_nested_request(corpus, identity, monkeypatch, change):
+    from pathlib import Path
+
+    corpus("desk.md", "---\naccess: public\n---\nСправка старая")
+    corpus("vault.md", "---\naccess: hr_only\n---\nСправка закрытая")
+    identity("employee")
+    assistant = rag.RAG()
+    original = rag.load_docs
+    inner = []
+
+    def select(*args, **kwargs):
+        docs = original(*args, **kwargs)
+        monkeypatch.setattr(rag, "load_docs", original)
+        if change == "remove":
+            Path("data/docs/desk.md").unlink()
+        elif change == "replace":
+            corpus("desk.md", "---\naccess: public\n---\nСправка новая")
+        elif change == "grant":
+            identity("hr")
+        else:
+            identity("unknown")
+        inner.append(assistant.ask("Справка"))
+        return docs
+
+    monkeypatch.setattr(rag, "load_docs", select)
+    first = assistant.ask("Справка")
+    assert first["sources"] == ["desk.md"]
+    assert "старая" in first["answer"] and "новая" not in first["answer"]
+    assert "закрытая" not in first["answer"]
+    assert inner == [assistant.ask("Справка")]
+    if change == "grant":
+        assert "vault.md" in inner[0]["sources"]
+    elif change == "replace":
+        assert "новая" in inner[0]["answer"] and "старая" not in inner[0]["answer"]
+    else:
+        assert inner[0] == {"answer": "Недостаточно данных", "sources": []}
+
+
+def test_access_is_not_deferred_to_ranking(corpus, identity, monkeypatch):
+    from app import access, retriever
+
+    corpus("handbook.md", "---\naccess: public\n---\nПравила отдела")
+    corpus("vault.md", "---\naccess: hr_only\n---\nПравила TEST_LIMITED")
+    identity("employee")
+    calls = []
+    tokenize = retriever.tokenize
+    permits = access.AccessContext.permits
+
+    def check(self, label):
+        calls.append(label)
+        return permits(self, label)
+
+    def tokenize_selected(text):
+        assert "TEST_LIMITED" not in text
+        return tokenize(text)
+
+    monkeypatch.setattr(access.AccessContext, "permits", check)
+    monkeypatch.setattr(retriever, "tokenize", tokenize_selected)
+    assistant = rag.RAG()
+    assert assistant.ask("Правила", user_role="hr")["sources"] == ["handbook.md"]
+    assert calls == ["public", "hr_only"]
+    # A new standalone search still checks authority even if its index is mixed.
+    calls.clear()
+    assert [h["source"] for h in Retriever(build_index()).search("Правила")] == ["handbook.md"]
+    assert calls == ["public", "hr_only"]

@@ -10,4 +10,6 @@ if __name__ == "__main__":
         sys.exit(str(error))
     except ValueError:
         sys.exit("Техническая ошибка обработки запроса.")
-    print(res["answer"] + "\n\nИсточники:", res["sources"])
+    print(res["answer"])
+    if res["sources"]:
+        print("\nИсточники:", res["sources"])

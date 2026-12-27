@@ -9,6 +9,9 @@ from . import access
 from .access import Contract, Fragment
 
 
+DEFAULT_TOP_K = 10
+
+
 class Search(Contract):
     query: str = Field(pattern=r"\S")
     k: int = Field(ge=0)
@@ -36,11 +39,15 @@ class Retriever:
             valid.append(item)
         self._chunks = tuple(item for item in valid if item.source not in invalid)
 
+    def _search_selected(self, request: Search) -> list[dict[str, str]]:
+        """Internal path for a request-local index of already permitted documents."""
+        return self._rank(request, self._chunks)
+
     def contains(self, hit: Fragment) -> bool:
         return hit in self._chunks
 
     def search(
-        self, query: str, k: int = 10, *, user_role: object = None
+        self, query: str, k: int = DEFAULT_TOP_K, *, user_role: object = None
     ) -> list[dict[str, str]]:
         context = access.resolve(user_role)
         if context is None:
@@ -49,7 +56,12 @@ class Retriever:
             request = Search(query=query, k=k)
         except ValidationError:
             return []
-        allowed = [item for item in self._chunks if context.allows(item)]
+        allowed = tuple(item for item in self._chunks if context.allows(item))
+        return self._rank(request, allowed)
+
+    @staticmethod
+    def _rank(request: Search, allowed: tuple[Fragment, ...]) -> list[dict[str, str]]:
+        """Score only the supplied fragments, never consult ambient authority."""
         tokens = [Counter(tokenize(item.text)) for item in allowed]
         df: Counter[str] = Counter()
         for counts in tokens:

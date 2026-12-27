@@ -96,7 +96,8 @@ def profile(build: Callable, cases: list[Case | None]) -> Profile:
         raise RuntimeError("profiler already active")
     system = build()
     size = index_bytes(system.r)
-    construction = measure(build)
+    # Include index materialization for both eager and request-local implementations.
+    construction = measure(lambda: build().r)
     requests: list[Phase | None] = []
     for case in cases:
         if case is None:

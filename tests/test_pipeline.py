@@ -274,7 +274,7 @@ def test_model_failure_remains_a_technical_error(workspace, monkeypatch):
 def test_malformed_search_output_is_not_insufficient_data(workspace, monkeypatch):
     from app import rag
 
-    monkeypatch.setattr(Retriever, "search", lambda *a, **kw: [{"text": 1}])
+    monkeypatch.setattr(Retriever, "_search_selected", lambda *a, **kw: [{"text": 1}])
     monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("unchecked input"))
     with pytest.raises(ValueError):
         RAG().ask("Архив")
@@ -283,6 +283,4 @@ def test_malformed_search_output_is_not_insufficient_data(workspace, monkeypatch
 def test_cli_refusal_is_exact(workspace, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["app.cli", "Ледокол"])
     runpy.run_module("app.cli", run_name="__main__")
-    assert capsys.readouterr().out.splitlines() == [
-        "Недостаточно данных", "", "Источники: []"
-    ]
+    assert capsys.readouterr() == ("Недостаточно данных\n", "")

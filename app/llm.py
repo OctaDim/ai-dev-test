@@ -1,4 +1,7 @@
-import json, os, re, urllib.request
+import json
+import os
+import re
+import urllib.request
 
 BASE_URL = os.getenv("LLM_BASE_URL", "")  # напр. http://localhost:11434/v1
 MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")

@@ -5,6 +5,8 @@ description: Use when preparing or verifying an annotated-tag release to staging
 
 # Выпустить проверенный SHA main по тегу
 
+Перед подготовкой или проверкой выпуска приложения по тегу прочитай файл `harness/common/skills/comm-ensure-application-security/SKILL.md` и примени его.
+
 Входы — согласованный remote, целевой SHA удалённой `main`, проектные проверки, среда и маршрут выпуска.
 
 1. Уточни точный SHA. Предложи только staging либо staging с выпуском в production. Перед подготовкой тега, сверкой CI или ручного выпуска прочитай файл `harness/common/skills/comm-release-main-by-tag/references/release.md`.

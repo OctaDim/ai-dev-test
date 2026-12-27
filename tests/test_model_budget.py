@@ -44,13 +44,22 @@ def test_remaining_time_is_shared_and_reset_only_on_a_new_query(models):
     assistant = rag.RAG()
     for _ in range(2):
         assert assistant.ask("Линза")["answer"].startswith("Синяя.\n\nНайденные источники")
-    assert calls == [("generator", 120), ("judge", 40)] * 2
+    assert calls == [("generator", 300), ("judge", 220)] * 2
+
+
+def test_review_can_finish_after_the_old_limit_before_the_shared_deadline(models):
+    calls, durations = models
+    durations[:] = [80, 219]
+    result = rag.RAG().ask("Линза")
+    assert result["answer"].startswith("Синяя.\n\nНайденные источники")
+    assert result["sources"] == ["lens.md"]
+    assert calls == [("generator", 300), ("judge", 220)]
 
 
 @pytest.mark.parametrize("generation, review, expected", [
-    (120, 0, [("generator", 120)]),
-    (110, 11, [("generator", 120), ("judge", 10)]),
-    (20, 100, [("generator", 120), ("judge", 100)]),
+    (300, 0, [("generator", 300)]),
+    (290, 11, [("generator", 300), ("judge", 10)]),
+    (20, 280, [("generator", 300), ("judge", 280)]),
 ])
 def test_deadline_excludes_late_results_and_cli_sources(
     models, generation, review, expected, capsys, monkeypatch,
@@ -95,8 +104,8 @@ def test_failure_never_retries_by_itself(models, monkeypatch, which):
     monkeypatch.setattr(llm, which, fail)
     with pytest.raises(ValueError):
         rag.RAG().ask("Линза")
-    assert calls == ([("error", 120)] if which == "transport"
-                     else [("generator", 120), ("error", 40)])
+    assert calls == ([("error", 300)] if which == "transport"
+                     else [("generator", 300), ("error", 220)])
 
 
 def test_lost_reply_never_duplicates_completed_work(models, monkeypatch):
@@ -117,7 +126,7 @@ def test_review_timeout_counts_as_error_and_preserves_rank(models):
     from eval.run_eval import Case, evaluate
 
     _, durations = models
-    durations[:] = [50, 71]
+    durations[:] = [50, 251]
     events = []
     system = rag.RAG(observe=events.append)
     report = evaluate(
@@ -194,8 +203,8 @@ def test_transient_failure_retries_only_affected_step_with_shared_time(retry_clo
     monkeypatch.setattr(llm, "transport", send)
     monkeypatch.setattr(llm, "confirm", review)
     assert rag.RAG().ask("Линза")["answer"].startswith("ok\n\nНайденные источники")
-    assert [t for _, t in sends] == [120, 115]
-    assert [t for _, _, t in reviews] == [113, 109]
+    assert [t for _, t in sends] == [300, 295]
+    assert [t for _, _, t in reviews] == [293, 289]
     assert len({body for body, _ in sends}) == 1
     assert all(item[:2] == reviews[0][:2] for item in reviews)
     assert pauses == [3] * 2
@@ -213,12 +222,13 @@ def test_transient_failure_stops_after_one_repeat(retry_clock, monkeypatch, role
     monkeypatch.setattr(llm, role, unavailable)
     with pytest.raises(ValueError):
         rag.RAG().ask("Линза")
-    assert seen == [120, 117] and pauses == [3]
+    assert seen == [300, 297] and pauses == [3]
 
 
 @pytest.mark.parametrize("status, wait, pauses", [
     (503, None, [3]), (429, "7", [7]), (503, "1", [3]),
-    (503, "120", []), (503, "invalid", []), (401, None, []), (400, None, []),
+    (503, "120", [120]), (503, "300", []), (503, "invalid", []),
+    (401, None, []), (400, None, []),
     (500, None, []), (504, None, []),
 ])
 def test_server_delay_obeys_remaining_time_and_status(retry_clock, status, wait, pauses):
@@ -252,12 +262,12 @@ def test_no_retry_if_delay_would_exhaust_deadline(retry_clock):
 
     def unavailable(remaining):
         calls.append(remaining)
-        current[0] += 117
+        current[0] += 297
         raise ConnectionRefusedError()
 
     with pytest.raises(OSError):
         llm.ModelBudget().call("judge", unavailable)
-    assert calls == [120] and not pauses
+    assert calls == [300] and not pauses
 
 
 def test_server_date_and_clock_overrun_prevent_late_start(retry_clock, monkeypatch):
@@ -277,12 +287,12 @@ def test_server_date_and_clock_overrun_prevent_late_start(retry_clock, monkeypat
 
     def oversleep(seconds):
         pauses.append(seconds)
-        current[0] += 120
+        current[0] += 300
 
     monkeypatch.setattr(llm, "sleep", oversleep)
     with pytest.raises(TimeoutError):
         llm.ModelBudget().call("judge", defer)
-    assert calls == [120] and pauses == [9]
+    assert calls == [300] and pauses == [9]
 
 
 @pytest.mark.parametrize("error", [TimeoutError(), ConnectionResetError(), PermissionError()])
@@ -296,4 +306,4 @@ def test_no_retry_for_ambiguous_or_forbidden_operation(retry_clock, error):
 
     with pytest.raises(type(error)):
         llm.ModelBudget().call("generator", fail)
-    assert calls == [120] and not pauses
+    assert calls == [300] and not pauses

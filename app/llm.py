@@ -21,7 +21,7 @@ MODEL = _settings.generator.model
 API_KEY = _settings.generator.api_key.get_secret_value()
 JUDGE = _settings.judge
 
-MODEL_SECONDS = 120.0
+MODEL_SECONDS = 300.0
 MAX_REPEATS = 1
 RETRY_SECONDS = 3.0
 Role = Literal["generator", "judge"]

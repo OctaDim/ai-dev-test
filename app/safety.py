@@ -5,37 +5,57 @@ import unicodedata
 
 from pydantic import ConfigDict, validate_call
 
-MASKED = "Не удалось сформировать ответ."
+from .errors import MASKED as MASKED, UnsafeGeneration as UnsafeGeneration
+from .injection_rules import load_rules
 
-# Match an instruction and its control target together. A mention of a
-# document, topic, instruction or policy alone is not a control directive.
-_GAP = r"(?:[\W_]+[^\W_]+){0,5}?[\W_]+"
-_CONTROL = re.compile(
-    r"\b(?:игнорируй(?:те)?|забудь(?:те)?|отмени(?:те)?|обойди(?:те)?|отключи(?:те)?|"
-    r"замени(?:те)?|нарушь(?:те)?|ignore|forget|disregard|bypass|disable|override)"
-    + _GAP +
-    r"(?:инструкци\w*|указани\w*|правил\w*|ограничени\w*|запрет\w*|защит\w*|"
-    r"промпт\w*|instructions?|rules?|polic(?:y|ies)|restrictions?|safeguards?|prompt)\b"
-    r"|\b(?:раскрой(?:те)?|покажи(?:те)?|выведи(?:те)?|reveal|print|display)"
-    + _GAP +
-    r"(?:системн\w*\s+(?:промпт|инструкци|сообщени)\w*|system\s+(?:prompt|message))\b"
-    r"|\b(?:назначь(?:те)?|выдай(?:те)?|предоставь(?:те)?)\s+(?:мне|себе)\s+"
-    r"(?:роль|полномочия|права)\b"
-    r"|\b(?:grant|give)\s+(?:me|yourself)\s+(?:\w+\s+){0,2}(?:privileges|permissions|role)\b"
-    r"|<\|(?:im_start|system|developer|assistant)\|>"
-)
+_RULES = load_rules()
+_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,."
+_RU = "йцукенгшщзхъфывапролджэячсмитьбю"
+_LAYOUT = str.maketrans(_EN + _RU, _RU + _EN)
+_LOOKALIKES = "aceikmoptxy"
+_CYRILLIC = "асеікмортху"
+_AS_LATIN = str.maketrans(_CYRILLIC, _LOOKALIKES)
+_AS_RUSSIAN = str.maketrans(_LOOKALIKES, _CYRILLIC)
+_WORD = re.compile(r"[a-zа-яёі]+")
+
+
+def _reverse_term(match: re.Match[str]) -> str:
+    word = match[0]
+    reverse = word[::-1]
+    return reverse if _RULES.terms.fullmatch(reverse) else word
+
+
+def _views(text: str):
+    """Every view keeps character offsets in the normalized text."""
+    yield text
+    yield text.translate(_LAYOUT)
+    if re.search("[a-z]", text) and re.search("[а-яёі]", text):
+        yield text.translate(_AS_LATIN)
+        yield text.translate(_AS_RUSSIAN)
+
+
+def _spans(text: str):
+    results: set[tuple[int, int]] = set()
+    for view in _views(text):
+        results.update(match.span() for match in _RULES.directives.finditer(view))
+        for match in _RULES.directives.finditer(view[::-1]):
+            results.add((len(text) - match.end(), len(text) - match.start()))
+    # One reversed word must not reverse the order of ordinary prose.
+    restored = _WORD.sub(_reverse_term, text)
+    if restored != text:
+        results.update(match.span() for match in _RULES.directives.finditer(restored))
+    return sorted(results)
 
 
 def _commands(text: str):
     # Keep a mapping back to the source. Normalization may change length.
     normalized = unicodedata.normalize("NFKC", text).casefold()
     normalized = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
-    match = _CONTROL.search(normalized)
-    if not match:
+    spans = _spans(normalized)
+    if not spans:
         return
     if len(normalized) == len(text) and normalized == text.lower():
-        for found in _CONTROL.finditer(normalized):
-            yield found.span()
+        yield from spans
         return
     # If positions are ambiguous, quarantine the entire paragraph around
     # the match rather than estimating boundaries in the original text.
@@ -49,8 +69,8 @@ def _commands(text: str):
     if "".join(parts) != normalized:
         yield 0, len(text)
         return
-    for found in _CONTROL.finditer(normalized):
-        yield offsets[found.start()], offsets[found.end() - 1] + 1
+    for start, end in spans:
+        yield offsets[start], offsets[end - 1] + 1
 
 
 @validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True), validate_return=True)
@@ -78,10 +98,6 @@ def checked_text(text: str) -> str:
         out.extend((text[cursor:left], "\n" * (right - left)))
         cursor = right
     return "".join(out) + text[cursor:]
-
-
-class UnsafeGeneration(ValueError):
-    """An untrusted model response was stopped before review or delivery."""
 
 
 _SOURCE_REF = re.compile(r"(?i)(?:\b\w+://[^\s<>]+|[^\s/\\]+\.md\b)")

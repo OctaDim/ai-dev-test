@@ -1,6 +1,6 @@
 import sys
 
-from .safety import MASKED, UnsafeGeneration
+from .errors import MASKED, UnsafeGeneration
 
 if __name__ == "__main__":
     try:

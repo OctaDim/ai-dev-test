@@ -7,6 +7,8 @@ from pydantic import Field, ValidationError
 
 from . import access
 from .access import Contract, Fragment
+from .context import LocatedFragment
+from .sources import locate
 
 
 DEFAULT_TOP_K = 10
@@ -43,8 +45,8 @@ class Retriever:
         """Internal path for a request-local index of already permitted documents."""
         return self._rank(request, self._chunks)
 
-    def contains(self, hit: Fragment) -> bool:
-        return hit in self._chunks
+    def locate(self, hits: tuple[Fragment, ...]) -> tuple[LocatedFragment, ...]:
+        return locate(self._chunks, hits)
 
     def search(
         self, query: str, k: int = DEFAULT_TOP_K, *, user_role: object = None

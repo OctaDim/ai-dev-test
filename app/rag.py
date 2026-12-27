@@ -6,7 +6,8 @@ from typing import Annotated
 from pydantic import Field, TypeAdapter, ValidationError
 
 from . import access
-from .access import AccessContext, Contract, Fragment
+from .access import AccessContext, Contract, Document, Fragment
+from .sources import Snapshot
 from .ingest import iter_fragments, load_docs
 from .retriever import DEFAULT_TOP_K, Retriever, Search
 from .llm import Prompt, complete
@@ -29,6 +30,7 @@ class Observation(Contract):
     ranking: tuple[str, ...] = ()
     blocked: bool = False
     isolated: bool = False
+    snapshot: Snapshot | None = Field(default=None, repr=False, exclude=True)
 
 
 class RAG:
@@ -41,15 +43,16 @@ class RAG:
 
     def _index(
         self, context: AccessContext, on_isolation: Callable[[], None] | None = None,
-    ) -> Retriever:
+    ) -> tuple[Retriever, tuple[Document, ...]]:
         documents = load_docs(self._path, context=context, on_isolation=on_isolation)
-        return Retriever(iter_fragments(documents))
+        index = Retriever(iter_fragments(documents))
+        return index, tuple(Document.model_validate(raw) for raw in documents)
 
     @property
     def r(self) -> Retriever:
         """Build the employee index on demand for standalone measurements."""
         context = access.resolve("employee")
-        return self._index(context) if context else Retriever([])
+        return self._index(context)[0] if context else Retriever([])
 
     def _reply(self, observation: Observation, result: Result | None = None):
         if self._observe:
@@ -73,24 +76,29 @@ class RAG:
             nonlocal isolated
             isolated = True
 
-        index = self._index(context, mark_isolation)
+        index, documents = self._index(context, mark_isolation)
         raw = index._search_selected(request)
         try:
             hits = search_hits.validate_python(raw, strict=True)
         except ValidationError:
             raise ValueError("invalid search result") from None
-        if not all(index.contains(hit) for hit in hits):
+        try:
+            selected = index.locate(tuple(hits))
+        except ValueError:
             return self._reply(Observation(blocked=True, isolated=isolated))
-        if not hits:
-            return self._reply(Observation(isolated=isolated))
-        ranking = tuple(h.source for h in hits)
+        ranking = tuple(h.source for h in selected)
+        outcome = Observation(
+            ranking=ranking, isolated=isolated,
+            snapshot=Snapshot(documents=documents, selected=selected),
+        )
+        if not selected:
+            return self._reply(outcome)
         prompt = Prompt(question=request.query, fragments=tuple(h.text for h in hits))
         try:
             answer = complete(prompt.model_dump_json())
             result = Result(answer=answer, sources=list(ranking))
         except (OSError, HTTPException, LookupError, ValueError, TypeError):
             result = None
-        outcome = Observation(ranking=ranking, isolated=isolated)
         if result is None:
             if self._observe:
                 self._observe(outcome)

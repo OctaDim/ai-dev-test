@@ -15,6 +15,8 @@ class LocatedFragment(Fragment):
 
 
 class Excerpt(Contract):
+    start: int = Field(default=0, ge=0)
+    table: bool = False
     source: str = Field(pattern=r"^[^/\\\x00-\x1f\x7f]+\.md$")
     offsets: tuple[Annotated[int, Field(ge=0)], ...] = Field(min_length=1)
     text: str = Field(min_length=1)
@@ -57,7 +59,7 @@ def _tables(text: str) -> Iterator[tuple[list[tuple[int, int]], int]]:
 
 def _prose(
     text: str, start: int, end: int, hits: tuple[LocatedFragment, ...]
-) -> Iterator[tuple[list[int], str]]:
+) -> Iterator[tuple[list[int], str, int, bool]]:
     """Expand to sentence boundaries and merge only overlapping source spans."""
     boundaries = [start]
     for separator in _BREAK.finditer(text, start, end):
@@ -89,7 +91,9 @@ def _prose(
         else:
             merged.append((left, right, [rank]))
     for left, right, ranks in merged:
-        yield sorted(ranks), text[left:right].strip()
+        content = text[left:right]
+        offset = left + len(content) - len(content.lstrip())
+        yield sorted(ranks), content.strip(), offset, False
 
 
 @validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True))
@@ -105,14 +109,15 @@ def restore(
         ):
             raise ValueError("fragment outside selected document")
 
-    blocks: list[tuple[list[int], str]] = []
+    blocks: list[tuple[list[int], str, int, bool]] = []
 
     def raw(left: int, right: int) -> None:
         for rank, hit in enumerate(hits):
             lo = max(hit.start, left)
             hi = min(hit.start + len(hit.text), right)
             if lo < hi and text[lo:hi].strip():
-                blocks.append(([rank], text[lo:hi].strip()))
+                body = text[lo:hi]
+                blocks.append(([rank], body.strip(), lo + len(body) - len(body.lstrip()), False))
 
     def prose(left: int, right: int) -> None:
         if sentences:
@@ -140,13 +145,13 @@ def restore(
         if ranks:
             blocks.append((ranks, "\n".join(
                 text[a:b] for i, (a, b) in enumerate(rows) if i in selected
-            )))
+            ), rows[0][0], True))
     prose(start, len(text))
     return tuple(
         Excerpt(
             source=document.source,
             offsets=tuple(hits[i].start for i in ranks),
-            text=body,
+            text=body, start=offset, table=table,
         )
-        for ranks, body in sorted(blocks, key=lambda block: block[0][0])
+        for ranks, body, offset, table in sorted(blocks, key=lambda block: block[0][0])
     )

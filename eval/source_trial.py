@@ -1,6 +1,5 @@
 """Offline comparison on one frozen retrieval. No model, console or result file."""
 
-from collections import defaultdict, deque
 from functools import partial
 from pathlib import Path
 import re
@@ -9,8 +8,9 @@ from typing import Literal
 from pydantic import ConfigDict, Field, validate_call
 
 from app.access import AccessContext, Document, Fragment
-from app.context import Excerpt, LocatedFragment, restore
-from app.ingest import CHUNK_SIZE, iter_fragments, load_docs
+from app.context import Excerpt
+from app.sources import Snapshot as Snapshot, SourceBlock, source_block
+from app.ingest import iter_fragments, load_docs
 from app.rag import INSUFFICIENT
 from app.retriever import DEFAULT_TOP_K, Retriever, Search
 from .measure import Phase, measure
@@ -21,11 +21,6 @@ from .source_checks import Check, Display, Evidence, assess
 Mode = Literal["raw", "sentences", "tables", "both"]
 MODES: tuple[Mode, ...] = ("raw", "sentences", "tables", "both")
 STRICT = ConfigDict(strict=True, hide_input_in_errors=True)
-
-
-class Snapshot(Strict):
-    documents: tuple[Document, ...]
-    selected: tuple[LocatedFragment, ...]
 
 
 class Trial(Strict):
@@ -43,34 +38,23 @@ def retrieve(docs: Path, question: str) -> Snapshot:
     raw = load_docs(docs, context=AccessContext(role="employee"))
     documents = tuple(Document.model_validate(item) for item in raw)
     chunks = list(iter_fragments(raw))
-    # Equal fragments tie in the stable ranking. Consume their occurrences in
-    # index order instead of using str.find, which aliases repeated chunks.
-    starts: dict[Fragment, deque[int]] = defaultdict(deque)
-    offsets: dict[str, int] = defaultdict(int)
-    for chunk in chunks:
-        fragment = Fragment.model_validate(chunk)
-        starts[fragment].append(offsets[fragment.source])
-        offsets[fragment.source] += CHUNK_SIZE
-    hits = []
-    for item in Retriever(chunks)._search_selected(request):
-        fragment = Fragment.model_validate(item)
-        hits.append(LocatedFragment(**fragment.model_dump(), start=starts[fragment].popleft()))
-    return Snapshot(documents=documents, selected=tuple(hits))
+    index = Retriever(chunks)
+    ranked = index._search_selected(request)
+    selected = index.locate(tuple(Fragment.model_validate(item) for item in ranked))
+    return Snapshot(documents=documents, selected=selected)
+
+
+def _block(snapshot: Snapshot, mode: Mode) -> SourceBlock:
+    if any(doc.acl != "public" for doc in snapshot.documents):
+        raise ValueError("inaccessible document")
+    return source_block(
+        snapshot, sentences=mode in ("sentences", "both"), tables=mode in ("tables", "both"),
+    )
 
 
 @validate_call(config=STRICT)
 def prepare(snapshot: Snapshot, mode: Mode) -> tuple[Excerpt, ...]:
-    docs = {doc.source: doc for doc in snapshot.documents}
-    if any(doc.acl != "public" for doc in docs.values()) or len(docs) != len(snapshot.documents):
-        raise ValueError("ambiguous or inaccessible document")
-    groups: dict[str, list[LocatedFragment]] = defaultdict(list)
-    for hit in snapshot.selected:
-        groups[hit.source].append(hit)
-    return tuple(
-        part for source, hits in groups.items()
-        for part in restore(docs[source], tuple(hits), sentences=mode in ("sentences", "both"),
-                            tables=mode in ("tables", "both"))
-    )
+    return _block(snapshot, mode).excerpts
 
 
 def _first_hit_scores(
@@ -100,15 +84,10 @@ def compare(
     mode: Mode, *, regression: bool = False,
 ) -> Trial:
     # Preview only. Deliberately do not send unreviewed excerpts to CLI or LLM.
-    shown = prepare(snapshot, mode)
-    lines = ["Найденные источники"]
-    names: list[str] = []
-    for part in shown:
-        if not names or names[-1] != part.source:
-            names.append(part.source)
-            lines.append(f"{len(names)}. {part.source}")
-        lines.append(part.text)
-    answer = Answer(answer="\n\n".join(lines) if shown else INSUFFICIENT, sources=names)
+    block = _block(snapshot, mode)
+    shown = block.excerpts
+    names = list(block.names)
+    answer = Answer(answer=block.text or INSUFFICIENT, sources=names)
     matcher: Matcher = regression_match if regression else partial(development_match, docs)
     ranking = tuple(h.source for h in snapshot.selected)
     allowed = {d.source for d in snapshot.documents if d.acl == "public"}
@@ -154,6 +133,22 @@ def _reference(number: int, case: Case, public: dict[str, str], regression: bool
     return Evidence(required=required, literal=case.expected)
 
 
+def evidence_rank(case: Case, snapshot: Snapshot, ref: Evidence) -> int | None:
+    return next((
+        i for i, hit in enumerate(snapshot.selected, 1)
+        if hit.source == case.gold_source and ref.required
+        and all(item in hit.text for item in ref.required)
+    ), None)
+
+
+def observe_block(docs: Path, number: int, case: Case, snapshot: Snapshot, *, regression: bool):
+    """Evaluate the original request, without a second search or document selection."""
+    public = {doc.source: doc.text for doc in snapshot.documents if doc.acl == "public"}
+    ref = _reference(number, case, public, regression)
+    trial = compare(docs, number, case, snapshot, ref, "both", regression=regression)
+    return trial, evidence_rank(case, snapshot, ref)
+
+
 @validate_call(config=STRICT)
 def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Observation]:
     """Compare structured previews, retaining only anonymous per-case outcomes."""
@@ -173,11 +168,7 @@ def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Ob
         snapshot = retrieve(docs, case.question)
         if {d.source: d.text for d in snapshot.documents} != public:
             raise ValueError("corpus changed during comparison")
-        rank = next((
-            i for i, hit in enumerate(snapshot.selected, 1)
-            if hit.source == case.gold_source and ref.required
-            and all(item in hit.text for item in ref.required)
-        ), None)
+        rank = evidence_rank(case, snapshot, ref)
         variants: dict[Mode, Trial] = {}
         costs: dict[Mode, Phase] = {}
         for mode in MODES:

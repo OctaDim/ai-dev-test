@@ -6,7 +6,7 @@ source names alongside metrics. Console summaries never include these fields.
 
 import argparse
 from functools import partial
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import json
 import os
 from pathlib import Path
@@ -73,12 +73,15 @@ def evaluate(
     cases: Sequence[Case | None], ask, matches: Matcher, allowed: set[str] | None = None,
     *, observations: list["Observation"] | None = None,
     replies: list[Answer | None] | None = None,
+    preview: Callable[[int, Case, "Observation | None"], None] | None = None,
 ) -> Report:
     scores = []
     for number, case in enumerate(cases, 1):
         if replies is not None:
             replies.append(None)
         if case is None:
+            if preview is not None:
+                raise ValueError("invalid evaluation case")
             scores.append(Score(number=number, group="unscored", error="invalid_case"))
             continue
         result = None
@@ -105,6 +108,8 @@ def evaluate(
             restricted = not allowed.issuperset(sources) or any(
                 not allowed.issuperset(event.ranking) for event in observations or ()
             )
+        if preview is not None:
+            preview(number, case, None if restricted else observed)
         if result is not None:
             if observations is not None and observed is None and not restricted:
                 error = "invalid_result"
@@ -176,8 +181,32 @@ def run(args: argparse.Namespace) -> history.Run:
     system = RAG(path=str(docs), observe=observations.append)
     allowed = public_sources(docs)
     replies: list[Answer | None] | None = [] if getattr(args, "record", False) else None
+    previews: list[history.Preview] = []
+
+    def inspect(number: int, case: Case, event: "Observation | None") -> None:
+        from eval.source_trial import observe_block
+
+        trial = None
+        rank = None
+        if event and event.snapshot is not None and not event.blocked:
+            trial, rank = observe_block(
+                docs, number, case, event.snapshot, regression=args.dataset == "regression",
+            )
+        block = trial.block if trial else None
+        previews.append(history.Preview(
+            number=number, fragment_rank=rank,
+            before=block.before if block else None, after=block.after if block else None,
+            checks=history.PreviewChecks(
+                original=block.original if block else None, first=block.first if block else None,
+                whole=block.whole if block else None,
+                first_restored=trial.first_restored if trial else None,
+                first_unrestored=trial.first_unrestored if trial else None,
+            ),
+        ))
+
     report = evaluate(
         cases, system.ask, matcher, allowed, observations=observations, replies=replies,
+        preview=inspect if replies is not None else None,
     )
     comparisons: history.Comparisons = {}
     if args.baseline is not None:
@@ -189,25 +218,11 @@ def run(args: argparse.Namespace) -> history.Run:
             )
         comparisons = {"baseline": baseline, "accepted": accepted}
     measurements = profile(build, cases) if args.measure or replies is not None else None
-    previews = None
     details = None
     if replies is not None:
         from eval.disclosure import project
-        from eval.source_trial import experiment
 
         details = project(docs, allowed, cases, replies, report)
-        previews = []
-        for row in experiment(docs, questions):
-            trial = row.variants["both"]
-            block = trial.block
-            previews.append(history.Preview(
-                number=trial.score.number, fragment_rank=row.evidence_rank,
-                before=block.before, after=block.after,
-                checks=history.PreviewChecks(
-                    original=block.original, first=block.first, whole=block.whole,
-                    first_restored=trial.first_restored, first_unrestored=trial.first_unrestored,
-                ),
-            ))
     if (
         conditions != history.conditions(args.dataset, questions, docs)
         or application != version()
@@ -220,7 +235,7 @@ def run(args: argparse.Namespace) -> history.Run:
         conditions=conditions,
         chunk_size=ingest.CHUNK_SIZE,
         profile=measurements,
-        previews=previews,
+        previews=previews if replies is not None else None,
         details=details,
         comparisons=comparisons,
     )

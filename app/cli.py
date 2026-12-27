@@ -1,10 +1,11 @@
 import sys
 
-from .rag import RAG, Result
 from .safety import MASKED, UnsafeGeneration
 
 if __name__ == "__main__":
     try:
+        from .rag import RAG, Result
+
         result = Result.model_validate(RAG().ask(" ".join(sys.argv[1:])))
     except UnsafeGeneration:
         raise SystemExit(MASKED) from None

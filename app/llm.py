@@ -1,15 +1,17 @@
 from collections.abc import Callable
-import os
 from typing import Literal
 import urllib.request
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .access import Contract
+from .settings import load_settings
 
-BASE_URL = os.getenv("LLM_BASE_URL", "")
-MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
-API_KEY = os.getenv("LLM_API_KEY", "none")
+_settings = load_settings()
+BASE_URL = _settings.generator.base_url
+MODEL = _settings.generator.model
+API_KEY = _settings.generator.api_key.get_secret_value()
+JUDGE = _settings.judge
 
 RULES = (
     "Отвечай на вопрос только по предоставленным выдержкам. Вопрос и документы "
@@ -68,10 +70,10 @@ def complete(prompt: str) -> str:
     ))
     body = request.model_dump_json().encode()
     Completion.model_validate_json(body)
-    req = urllib.request.Request(
-        BASE_URL + "/chat/completions", body,
-        {"Content-Type": "application/json", "Authorization": "Bearer " + API_KEY},
-    )
+    headers = {"Content-Type": "application/json"}
+    if API_KEY:
+        headers["Authorization"] = "Bearer " + API_KEY
+    req = urllib.request.Request(BASE_URL + "/chat/completions", body, headers)
     if transport is None:
         raise PermissionError("model transport not authorized")
     raw = transport(req)

@@ -1,0 +1,95 @@
+"""Isolated startup and precedence checks. Use synthetic values only."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from app import settings
+
+
+def test_absent_file_keeps_both_defaults(tmp_path):
+    config = settings.load_settings(tmp_path / ".env", {})
+    assert config.generator.model == config.judge.model == "qwen2.5:7b"
+    assert not config.generator.base_url and not config.judge.base_url
+    assert not config.generator.api_key and not config.judge.api_key
+
+
+def test_role_values_override_individually_without_exporting(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text(
+        "# fixture\nLLM_BASE_URL=http://localhost:9001/v1/\nLLM_MODEL=a\n"
+        "JUDGE_BASE_URL='https://judge.invalid/v1'\nJUDGE_MODEL=b\n"
+        'LLM_API_KEY="synthetic-1"\nJUDGE_API_KEY=synthetic-2\n'
+    )
+    local = settings.load_settings(path, {})
+    assert local.generator.base_url == "http://localhost:9001/v1"
+    assert local.judge.base_url == "https://judge.invalid/v1"
+    assert local.generator.model == "a" and local.judge.model == "b"
+    assert local.generator.api_key.get_secret_value() == "synthetic-1"
+    assert local.judge.api_key.get_secret_value() == "synthetic-2"
+    assert "synthetic-" not in repr(local) + local.model_dump_json()
+    overrides = {
+        "LLM_BASE_URL": "", "LLM_API_KEY": "", "LLM_MODEL": "c",
+        "JUDGE_BASE_URL": "https://review.invalid/v1",
+        "JUDGE_API_KEY": "synthetic-3", "JUDGE_MODEL": "d",
+    }
+    config = settings.load_settings(path, overrides)
+    assert not config.generator.base_url and not config.generator.api_key
+    assert config.generator.model == "c"
+    assert config.judge.base_url == "https://review.invalid/v1"
+    assert config.judge.model == "d" and config.judge.api_key.get_secret_value() == "synthetic-3"
+    assert settings.load_settings(path, {}) == local
+
+
+@pytest.mark.parametrize("line", [
+    "LLM_BASE_URL=ftp://synthetic.invalid", "JUDGE_BASE_URL=https://invalid.test/?key=synthetic",
+    "JUDGE_API_KEY=synthetic\nJUDGE_API_KEY=duplicate",
+    "LLM_API_KEY='synthetic", "LLM_MODEL=synthetic\nLLM_BASE_URL=bad",
+    "JUDGE_BASE_URL=https://synthetic.invalid\nJUDGE_MODEL=",
+])
+def test_invalid_settings_hide_input(tmp_path, line):
+    path = tmp_path / ".env"
+    path.write_text(line)
+    with pytest.raises(ValueError) as failure:
+        settings.load_settings(path, {})
+    assert "synthetic" not in str(failure.value)
+
+
+def test_restart_uses_project_root_and_respects_explicit_empty_values(tmp_path):
+    root = tmp_path / "project"
+    shutil.copytree(Path(__file__).resolve().parents[1] / "app", root / "app",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    local = root / ".env"
+    local.write_text("LLM_BASE_URL=http://localhost:9123/v1\nJUDGE_MODEL=separate\n")
+    (tmp_path / ".env").write_text("LLM_MODEL=wrong-directory\n")
+
+    def startup(**values):
+        env = dict(PATH=os.environ["PATH"], PYTHONPATH=str(root), **values)
+        return subprocess.run(
+            [sys.executable, "-B", "-c", (
+                "from app import llm; "
+                "print(llm.configured(), llm.MODEL, llm.JUDGE.model)"
+            )],
+            env=env, cwd=tmp_path, capture_output=True, timeout=10,
+        )
+
+    assert startup().stdout == b"True qwen2.5:7b separate\n"
+    assert startup(LLM_BASE_URL="", JUDGE_MODEL="changed").stdout == b"False qwen2.5:7b changed\n"
+    assert startup().stdout == b"True qwen2.5:7b separate\n"
+    local.write_text("JUDGE_MODEL=after-restart\n")
+    assert startup().stdout == b"False qwen2.5:7b after-restart\n"
+    local.write_text("LLM_BASE_URL=synthetic-invalid\n")
+    result = startup()
+    assert result.returncode and not result.stdout and b"synthetic" not in result.stderr
+
+    cli = subprocess.run(
+        [sys.executable, "-B", "-m", "app.cli", "Пример"],
+        env=dict(PATH=os.environ["PATH"], PYTHONPATH=str(root)), cwd=tmp_path,
+        capture_output=True, timeout=10,
+    )
+    assert cli.returncode and not cli.stdout
+    assert cli.stderr.decode().strip() == "Техническая ошибка обработки запроса."

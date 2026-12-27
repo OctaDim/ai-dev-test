@@ -84,3 +84,6 @@ Desktop.ini
 # Local evaluation history and sealed control data
 /eval/runs/
 /eval/holdout/
+
+# Local judge instruction
+/prompts/judge.md

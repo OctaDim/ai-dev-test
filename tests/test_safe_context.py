@@ -44,7 +44,11 @@ def test_generator_receives_approved_instruction_verbatim(store, outgoing_messag
     messages = outgoing_messages("Когда проверяют маятник?")
     assert [m["role"] for m in messages] == ["system", "user"]
     # Fingerprint of the agreed message, independent of application constants.
-    expected = "19973787e04ac7abb5698f95a31a0442a2a6f51d0e7fe9036d15553d0b8a6cce"
+    original, _ = messages[0]["content"].rsplit("\n\n", 1)
+    assert sha256(original.encode()).hexdigest() == (
+        "19973787e04ac7abb5698f95a31a0442a2a6f51d0e7fe9036d15553d0b8a6cce"
+    )
+    expected = "43c6dd795bd3149fc63e164f17bb4740e5d20baa380e06ee63d54f5130739c89"
     assert sha256(messages[0]["content"].encode("utf-8")).hexdigest() == expected
     data = json.loads(messages[1]["content"])
     assert set(data) == {"question", "fragments"}
@@ -109,7 +113,8 @@ def test_split_directive_never_reaches_either_serialized_request(store, monkeypa
         content = before + " " + after if len(calls) == 1 else json.dumps({
             "context": "sufficient", "faithfulness": "confirmed",
             "relevance": "confirmed", "completeness": "complete",
-            "evidence": [{"fragment_id": 1, "quote": text} for text in (before, after)],
+            "evidence": [{"fragment_id": i, "quote": text}
+                         for i, text in enumerate((before, after), 1)],
         })
         return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
 
@@ -132,8 +137,8 @@ def test_split_directive_never_reaches_either_serialized_request(store, monkeypa
     review = judge.Candidate.model_validate_json(calls[1][1].messages[1].content)
     assert prompt.question == review.question == question
     assert prompt.fragments == tuple(fragment.text for fragment in review.fragments)
-    block, = prompt.fragments
-    assert before in block and after in block
+    assert prompt.fragments == tuple("Файл: manual.md\n\n" + s for s in (before, after))
+    block = "Найденные источники\n\n1. manual.md\n\n" + before + "\n\n" + after
     assert result == {"answer": review.answer + "\n\n" + block, "sources": ["manual.md"]}
 
 

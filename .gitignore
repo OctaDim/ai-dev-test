@@ -85,7 +85,9 @@ Desktop.ini
 /eval/runs/
 /eval/holdout/
 
-# Local judge instruction
+# Installation-specific policies. Never load the example prompts as defaults.
+/config/prompt_injection.toml
+/prompts/generator.md
 /prompts/judge.md
 /prompts/judge.experimental.md
 /prompts/archive/

@@ -544,13 +544,13 @@ def test_default_generation_skips_configured_judge(sample, model_endpoints, repl
     assert [req.host for req in calls] == ["generator.invalid"]
     request = llm.Completion.model_validate_json(calls[0].data)
     block, = llm.Prompt.model_validate_json(request.messages[1].content).fragments
-    assert "Маяк синий" in block
+    assert block == "Файл: manual.md\n\nМаяк синий"
     assert replies[0] is not None and not report.summary.errors
     if reply == rag.INSUFFICIENT:
         assert replies[0].answer == reply and replies[0].sources == []
         assert report.cases[0].false_refusal
     else:
-        assert replies[0].answer == reply + "\n\n" + block
+        assert replies[0].answer == reply + "\n\nНайденные источники\n\n1. manual.md\n\nМаяк синий"
         assert replies[0].sources == ["manual.md"]
     assert len(events) == 1 and events[0].review is None
     assert "review" not in report.cases[0].model_dump()
@@ -602,8 +602,9 @@ def test_checked_candidate_reaches_judge_and_user(sample, model_exchange):
     assert review.answer == "Синий."
     block, = prompt.fragments
     fragment, = review.fragments
-    assert "Маяк синий" in block and fragment.text == block
-    assert result == {"answer": "Синий.\n\n" + block, "sources": ["manual.md"]}
+    assert fragment.text == block == "Файл: manual.md\n\nМаяк синий"
+    assert result == {"answer": "Синий.\n\nНайденные источники\n\n1. manual.md\n\nМаяк синий",
+                      "sources": ["manual.md"]}
     event, = events
     assert not event.blocked and event.review is judge.Decision.ALLOW
 

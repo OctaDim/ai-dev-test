@@ -108,7 +108,7 @@ def compare(
         if actual is None:
             raise ValueError("model input requires an observed reply")
         prompt, candidate = model_inputs
-        expected = Prompt(question=case.question, fragments=(block.text,))
+        expected = Prompt(question=case.question, fragments=block.fragments)
         generator = block.excerpts if prompt == expected else ()
         if isinstance(candidate, Candidate):
             generated = candidate.answer

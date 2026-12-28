@@ -50,6 +50,7 @@ def test_judge_switch_selects_real_pipeline_at_startup(tmp_path):
     (root / "config").mkdir()
     shutil.copy(settings.ROOT_ENV.parent / "config/prompt_injection.toml", root / "config")
     (root / "prompts").mkdir()
+    (root / "prompts/generator.md").write_text("Synthetic writer")
     (root / "prompts/judge.md").write_text("Synthetic review")
     docs = tmp_path / "data/docs"
     docs.mkdir(parents=True)
@@ -89,6 +90,51 @@ print(*calls, bool(result["sources"]), events[0].review is not None)
     local.write_text(addresses + "JUDGE_ENABLED=false\n")
     assert start() == b"generator True False\n"
     assert start(JUDGE_ENABLED="1") == b"generator judge False True\n"
+
+
+@pytest.mark.parametrize("mode", ["offline", "writer", "missing", "empty", "invalid", "review"])
+def test_local_instructions_are_required_only_for_active_models(tmp_path, mode):
+    root = tmp_path / "project"
+    shutil.copytree(settings.ROOT_ENV.parent / "app", root / "app",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (root / "config").mkdir()
+    shutil.copy(settings.ROOT_ENV.parent / "config/prompt_injection.toml", root / "config")
+    prompts = root / "prompts"
+    prompts.mkdir()
+    for role in ("generator", "judge"):
+        (prompts / f"{role}.example.md").write_text("Example only")
+    if mode in ("writer", "review"):
+        (prompts / "generator.md").write_bytes(b"Local writer\n")
+    elif mode in ("invalid", "empty"):
+        (prompts / "generator.md").write_bytes(b"\xff" if mode == "invalid" else b"  ")
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    (docs / "lab.md").write_text("---\naccess: public\n---\nЛинза синяя.")
+    process = subprocess.run(
+        [sys.executable, "-B", "-c", """
+import runpy, sys
+from app import llm
+def respond(role, messages, remaining):
+    if (role, messages[0].content) != ("generator", "Local writer\\n"):
+        raise SystemExit("Unexpected instruction")
+    print("generator")
+    return "Синяя."
+llm.request_model = respond
+sys.argv = ["app.cli", "Линза"]
+runpy.run_module("app.cli", run_name="__main__")
+"""],
+        env=dict(PATH=os.environ["PATH"], PYTHONPATH=str(root),
+                 LLM_BASE_URL="" if mode == "offline" else "https://writer.invalid",
+                 JUDGE_ENABLED=str(mode == "review").lower()),
+        cwd=tmp_path, capture_output=True, timeout=10, text=True,
+    )
+    if mode in ("writer", "offline"):
+        assert process.returncode == 0 and not process.stderr
+        prefix = "generator\nСиняя.\n\n" if mode == "writer" else ""
+        assert process.stdout == prefix + "Найденные источники\n\n1. lab.md\n\nЛинза синяя.\n"
+    else:
+        assert process.returncode == 1 and not process.stdout
+        assert process.stderr == "Техническая ошибка обработки запроса.\n"
 
 
 def test_role_values_override_individually_without_exporting(tmp_path):

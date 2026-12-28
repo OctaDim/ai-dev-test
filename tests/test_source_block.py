@@ -162,6 +162,52 @@ def test_record_scores_the_observed_search_without_replaying_it(tmp_path, monkey
     assert report.previews[0].checks.first_restored is True
 
 
+def test_generator_separates_sections_inside_one_hit(tmp_path, monkeypatch, outgoing_messages):
+    import json
+
+    monkeypatch.chdir(tmp_path)
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    body = ("# Каталог\n## Север\n### Перерыв\nКасса закрыта до двух.\n"
+            "## Юг\n### Перерыв\nКасса открыта без перерыва.")
+    (docs / "desks.md").write_text("---\naccess: public\n---\n" + body)
+    prompt = json.loads(outgoing_messages("Касса")[1]["content"])
+    assert prompt["fragments"] == [
+        "Файл: desks.md\n# Каталог\n## Север\n### Перерыв\n\nКасса закрыта до двух.",
+        "Файл: desks.md\n# Каталог\n## Юг\n### Перерыв\n\nКасса открыта без перерыва.",
+    ]
+
+
+@pytest.mark.parametrize("indent", ["", "  "])
+def test_empty_sections_survive_without_lending_their_title_to_a_sibling(indent):
+    from app.sources import Snapshot, source_block
+
+    text = "# Клуб\n" + indent + "## А\n## Б\nЗал открыт.\n## В"
+    doc = Document(source="hall.md", text=text, acl="public")
+    snapshot = Snapshot(documents=(doc,), selected=(select(doc, text[text.index("## А"):]),))
+    assert source_block(snapshot).fragments == (
+        "Файл: hall.md\n# Клуб\n## А",
+        "Файл: hall.md\n# Клуб\n## Б\n\nЗал открыт.",
+        "Файл: hall.md\n# Клуб\n## В",
+    )
+
+
+def test_model_tables_keep_their_scope_and_only_selected_rows():
+    from app.sources import Snapshot, source_block
+
+    header = "| Билет | Цена |\n| --- | --- |"
+    text = ("# Тарифы\n## Утро\nТаблица 1\n" + header + "\n| Вход | 12 |\n| Тур | 25 |\n\n"
+            "## Вечер\nТаблица 2\n" + header + "\n| Вход | 18 |\n| Тур | 35 |")
+    doc = Document(source="cost.md", text=text, acl="public")
+    snapshot = Snapshot(documents=(doc,), selected=(select(doc, "18"), select(doc, "12")))
+    block = source_block(snapshot)
+    assert block.fragments == (
+        "Файл: cost.md\n# Тарифы\n## Вечер\nТаблица 2\n\n" + header + "\n| Вход | 18 |",
+        "Файл: cost.md\n# Тарифы\n## Утро\nТаблица 1\n\n" + header + "\n| Вход | 12 |",
+    )
+    assert block.text.count(header) == 2 and "Тур" not in block.text
+
+
 def test_offline_and_generator_receive_identical_restored_block(
     tmp_path, monkeypatch, outgoing_messages,
 ):
@@ -185,7 +231,10 @@ def test_offline_and_generator_receive_identical_restored_block(
     text = result["answer"]
     assert text.startswith("Найденные источники\n")
     assert text.count(prose) == text.count(table) == 1
-    assert data["fragments"] == [text]
+    expected = {"guide.md": "# Регламент\n\n" + prose, "time.md": "\n" + table}
+    assert data["fragments"] == [
+        f"Файл: {name}\n{expected[name]}" for name in result["sources"]
+    ]
     assert set(result["sources"]) == {"guide.md", "time.md"}
     assert result["sources"] == list(dict.fromkeys(events[0].ranking))
     assert all(text.count(name) == 1 for name in result["sources"])
@@ -246,10 +295,12 @@ def test_generator_only_keeps_the_old_block_until_the_next_request(
     monkeypatch.setattr(sys, "argv", ["app.cli", *question.split()])
     runpy.run_module("app.cli", run_name="__main__")
     assert capsys.readouterr() == (second["answer"] + "\n", "")
-    assert prompts == [
-        llm.Prompt(question=question, fragments=(text,))
-        for text in (initial["answer"], current_block, current_block)
-    ]
+    storm = "Файл: storm.md\n\n" + other
+    fragments = {"hours.md": "Файл: hours.md\n# Расписание\n\n" + fact, "storm.md": storm}
+    assert prompts[0] == llm.Prompt(
+        question=question, fragments=tuple(fragments[name] for name in initial["sources"]),
+    )
+    assert prompts[1:] == [llm.Prompt(question=question, fragments=(storm,))] * 2
 
 
 def test_display_checks_detect_answer_substitution(tmp_path, monkeypatch):
@@ -308,7 +359,8 @@ def test_confirmed_answer_uses_identical_context_without_model_source_selection(
     result = assistant.ask("Датчик")
     assert result["answer"] == "Датчик g\n\n" + offline["answer"]
     assert result["sources"] == offline["sources"] and len(result["sources"]) == 2
-    assert candidates == [{"question": "Датчик", "fragments": [offline["answer"]]}]
+    expected = [f"Файл: {name}\n\nДатчик {name[0]}" for name in offline["sources"]]
+    assert candidates == [{"question": "Датчик", "fragments": expected}]
     assert len(reviews) == 1 and reviews[0][1] == "Датчик g"
     assert reviews[0][0].model_dump(mode="json") == candidates[0]
     monkeypatch.setattr(llm, "confirm", lambda *_: False)
@@ -319,6 +371,7 @@ def test_confirmed_answer_uses_identical_context_without_model_source_selection(
 @pytest.mark.parametrize("with_model", [False, True])
 @pytest.mark.parametrize("change", [
     "unknown", "reordered", "extra", "missing", "text", "excerpt", "offset", "wrong_type",
+    "model_input",
 ])
 def test_changed_source_block_stops_before_output(
     tmp_path, monkeypatch, with_model, change,
@@ -341,6 +394,7 @@ def test_changed_source_block_stops_before_output(
             "excerpt": {"excerpts": (first.model_copy(update={"text": "TEST_UNVERIFIED"}), *rest)},
             "offset": {"excerpts": (first.model_copy(update={"offsets": (777,)}), *rest)},
             "wrong_type": {"names": list(block.names)},
+            "model_input": {"fragments": ("TEST_UNVERIFIED",)},
         }
         return block.model_copy(update=edits[change])
 
@@ -476,4 +530,14 @@ def test_cli_and_python_keep_conditions_and_section_scope(
     runpy.run_module("app.cli", run_name="__main__")
     assert capsys.readouterr() == (result["answer"] + "\n", "")
     assert len(calls) == (2 if with_model else 0)
-    assert all(item.fragments == (block,) for item in calls)
+    if scenario == "two_sources":
+        fragments = tuple(
+            f"Файл: {name}\n## Условия\n\n" + (body if name == "a.md" else other).split("\n\n")[1]
+            for name in result["sources"]
+        )
+    elif scenario == "parent":
+        fragments = ("Файл: a.md\n## Музей\n### До 7 лет\n\nВход бесплатный.",
+                     "Файл: a.md\n## Музей\n\nВход платный.")
+    else:
+        fragments = ("Файл: a.md\n\n" + expected,)
+    assert all(item.fragments == fragments for item in calls)

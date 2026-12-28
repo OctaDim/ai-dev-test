@@ -1,6 +1,7 @@
 """Build one ordered block from the authorized, checked request snapshot."""
 
 from collections import defaultdict, deque
+from collections.abc import Iterator
 from itertools import groupby
 import re
 
@@ -24,6 +25,7 @@ class SourceBlock(Contract):
     names: tuple[str, ...]
     text: str
     excerpts: tuple[Excerpt, ...]
+    fragments: tuple[str, ...]
 
 
 @validate_call(config=_STRICT, validate_return=True)
@@ -42,14 +44,60 @@ def locate(chunks: tuple[Fragment, ...], ranked: tuple[Fragment, ...]) -> tuple[
     return tuple(hits)
 
 
+def _enter_section(path: list[str], heading: re.Match[str]) -> None:
+    while path and path[-1].startswith(heading[1]):
+        path.pop()
+    path.append(heading[0].strip())
+
+
 def _heading_path(text: str, start: int) -> list[str]:
-    path: list[tuple[int, str]] = []
-    for match in _HEADING.finditer(text, 0, start):
-        depth = len(match[1])
-        while path and path[-1][0] >= depth:
-            path.pop()
-        path.append((depth, match[0].strip()))
-    return [line for _, line in path]
+    path: list[str] = []
+    for match in _HEADING.finditer(text):
+        if match.end(2) > start:
+            break
+        _enter_section(path, match)
+    return path
+
+
+def _table_caption(doc: Document, part: Excerpt) -> str:
+    caption = doc.text[:part.start].rstrip().rsplit("\n", 1)[-1].strip()
+    return caption if _CAPTION.match(caption) else ""
+
+
+def _model_fragments(doc: Document, part: Excerpt) -> Iterator[str]:
+    """Retain the scope of each passage, even when one hit spans several sections."""
+    label = f"Файл: {doc.source}"
+    path = _heading_path(doc.text, part.start)
+    if part.table:
+        caption = _table_caption(doc, part)
+        if caption:
+            path.append(caption)
+        yield "\n".join([label, *path, "", part.text])
+        return
+
+    start = part.start
+    end = start + len(part.text)
+    # Excerpts trim indentation. Match against the full source line so a
+    # mid-line '#' cannot create a section and an indented heading still can.
+    line_start = doc.text.rfind("\n", 0, start) + 1
+    for heading in _HEADING.finditer(doc.text, line_start):
+        if heading.start(1) < start:
+            continue
+        if heading.end(2) > end:
+            break
+        body = doc.text[start:heading.start(1)].strip()
+        if body:
+            yield "\n".join([label, *path, "", body])
+        elif start > part.start and path[-1].startswith(heading[1]):
+            # The next sibling would otherwise erase a selected heading with no body.
+            yield "\n".join([label, *path])
+        _enter_section(path, heading)
+        start = heading.end(2)
+    body = doc.text[start:end].strip()
+    if body:
+        yield "\n".join([label, *path, "", body])
+    elif path:
+        yield "\n".join([label, *path])
 
 
 def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
@@ -77,9 +125,8 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
         if heading and part.start == first and body.startswith(heading):
             body = body.removeprefix(heading).lstrip()
         if part.table:
-            prefix = doc.text[:part.start].rstrip()
-            caption = prefix.rsplit("\n", 1)[-1].strip()
-            if _CAPTION.match(caption) and lines[-1].splitlines()[-1].strip() != caption:
+            caption = _table_caption(doc, part)
+            if caption and lines[-1].splitlines()[-1].strip() != caption:
                 lines.append(caption)
         if body:
             lines.append(body)
@@ -125,7 +172,11 @@ def _render(docs: dict[str, Document], excerpts: tuple[Excerpt, ...]) -> SourceB
         lines.append(_render_document(len(names), docs[name], list(group)))
     if lines:
         lines.insert(0, "Найденные источники")
-    return SourceBlock(names=tuple(names), text="\n\n".join(lines), excerpts=excerpts)
+    fragments = tuple(
+        fragment for part in excerpts for fragment in _model_fragments(docs[part.source], part)
+    )
+    return SourceBlock(names=tuple(names), text="\n\n".join(lines), excerpts=excerpts,
+                       fragments=fragments)
 
 
 def checked_block(snapshot: Snapshot, block: SourceBlock) -> SourceBlock:

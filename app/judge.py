@@ -2,7 +2,6 @@
 import json
 import math
 from enum import Enum
-from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, ValidationError
@@ -11,26 +10,10 @@ from . import llm
 from .llm import Candidate as Candidate, Fragment as Fragment
 from .access import Contract
 from .errors import INSUFFICIENT, UnsafeGeneration
+from .generator_prompt import PROMPTS as PROMPTS, load_instruction as load_instruction
 from .safety import blocks_query
 
 Text = Annotated[str, Field(pattern=r"\S")]
-PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
-
-
-def load_instruction(path: Path) -> str | None:
-    try:
-        if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
-            return None
-        with path.open("rb") as stream:
-            data = stream.read(llm.MAX_BODY_BYTES + 1)
-        if len(data) > llm.MAX_BODY_BYTES:
-            return None
-        text = data.decode("utf-8")
-        return text if text.strip() and "\x00" not in text else None
-    except (OSError, UnicodeError):
-        return None
-
-
 INSTRUCTION = load_instruction(PROMPTS / "judge.md")
 
 

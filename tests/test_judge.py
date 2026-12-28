@@ -114,7 +114,8 @@ def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, expected, 
         result = engine.ask(PROMPT.question)
         if expected == "В мае":
             assert result["sources"] == ["plant.md"]
-            assert result["answer"] == answer + "\n\n" + json.loads(calls[0][1]["content"])["fragments"][0]
+            assert result["answer"] == answer + "\n\nНайденные источники\n\n1. plant.md\n\n" + TEXT
+            assert json.loads(calls[0][1]["content"])["fragments"] == ["Файл: plant.md\n\n" + TEXT]
         else:
             assert result == {"answer": expected, "sources": []}
     assert len(calls) == 2

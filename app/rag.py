@@ -109,7 +109,9 @@ class RAG:
             block = checked_block(snapshot, source_block(snapshot))
             answer = block.text
             if llm.configured():
-                prompt = Prompt(question=request.query, fragments=(block.text,))
+                if not llm.RULES or (llm.JUDGE_ENABLED and not judge.INSTRUCTION):
+                    raise ValueError("missing model instruction")
+                prompt = Prompt(question=request.query, fragments=block.fragments)
                 budget = llm.ModelBudget()
                 generated = Result(answer=complete(prompt.model_dump_json(), budget), sources=[])
                 check_candidate(generated.answer, block.names, llm.RULES)

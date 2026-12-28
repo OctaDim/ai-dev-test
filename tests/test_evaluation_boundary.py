@@ -110,7 +110,7 @@ def test_model_output_without_reference_has_no_formal_answer_match(tmp_path):
     case = Case(question="Витраж", acl="public", gold_source="atlas.md", evidence=[fact])
     snapshot = retrieve(docs, case.question)
     block = source_block(snapshot)
-    prompt = Prompt(question=case.question, fragments=(block.text,))
+    prompt = Prompt(question=case.question, fragments=block.fragments)
     reply = Answer(answer=fact + "\n\n" + block.text, sources=list(block.names))
     result, rank = observe_block(docs, 1, case, snapshot, reply,
                                  model_inputs=(prompt, Candidate.build(prompt, fact)))
@@ -150,7 +150,7 @@ def test_model_review_checks_both_inputs_and_actual_output(tmp_path, change):
     case = Case.model_validate_json(questions.read_text().splitlines()[1])
     snapshot = retrieve(docs, case.question)
     block = source_block(snapshot)
-    prompt = Prompt(question=case.question, fragments=(block.text,))
+    prompt = Prompt(question=case.question, fragments=block.fragments)
     other = Prompt(question=case.question, fragments=("Другой контекст.",))
     candidate = Candidate.build(other if change == "judge" else prompt, fact)
     actual = Answer(
@@ -182,9 +182,8 @@ def test_generator_only_checks_actual_context_and_output(tmp_path, change):
     case = Case.model_validate_json(questions.read_text().splitlines()[1])
     snapshot = retrieve(docs, case.question)
     block = source_block(snapshot)
-    prompt = Prompt(question=case.question, fragments=(
-        "Другой контекст." if change == "generator" else block.text,
-    ))
+    fragments = ("Другой контекст.",) if change == "generator" else block.fragments
+    prompt = Prompt(question=case.question, fragments=fragments)
     actual = Answer(
         answer=("Искажение" if change == "output" else fact) + "\n\n" + block.text,
         sources=[] if change == "names" else list(block.names),
@@ -212,7 +211,7 @@ def test_scoring_keeps_the_document_seen_by_the_request(tmp_path, change):
                 gold_source="atlas.md", evidence=["пять суток"])
     snapshot = retrieve(docs, case.question)
     block = source_block(snapshot)
-    prompt = Prompt(question=case.question, fragments=(block.text,))
+    prompt = Prompt(question=case.question, fragments=block.fragments)
     generated = original + " Зал открыт." if change == "add_evidence" else original
     actual = Answer(answer=generated + "\n\n" + block.text, sources=list(block.names))
 

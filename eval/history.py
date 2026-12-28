@@ -7,7 +7,7 @@ import platform
 import os
 import re
 import tempfile
-from typing import Annotated, Literal
+from typing import IO, Annotated, Literal
 from uuid import uuid4
 
 from pydantic import Field, model_validator
@@ -259,6 +259,16 @@ def reference(run_id: str, expected: Conditions) -> Run:
     return run
 
 
+def write_verified(stream: IO[bytes], payload: bytes) -> None:
+    """Check the actual temporary file against the validated export before publication."""
+    stream.write(payload)
+    stream.flush()
+    os.fsync(stream.fileno())
+    stream.seek(0)
+    if stream.read(len(payload) + 1) != payload:
+        raise OSError("incomplete or altered report")
+
+
 def save(payload: str) -> None:
     run = Run.model_validate_json(payload)
     if RUNS.is_symlink() or RUNS.parent.is_symlink():
@@ -266,6 +276,5 @@ def save(payload: str) -> None:
     RUNS.mkdir(exist_ok=True, mode=0o700)
     # Publish the complete validated file without replacing any existing run.
     with tempfile.NamedTemporaryFile(dir=RUNS) as tmp:
-        tmp.write(run.model_dump_json().encode())
-        tmp.flush()
+        write_verified(tmp, run.model_dump_json().encode())
         os.link(tmp.name, RUNS / (run.run_id + ".json"))

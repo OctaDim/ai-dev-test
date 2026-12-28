@@ -6,7 +6,7 @@ import tempfile
 
 from pydantic import Field, TypeAdapter
 
-from .history import Details, Digest, Preview, Run
+from .history import Details, Digest, Preview, Run, write_verified
 from .measure import Phase
 from .metrics import Score
 
@@ -62,9 +62,7 @@ def _replace(payload: bytes) -> None:
     stream = tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tmp", delete=False)
     try:
         with stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
+            write_verified(stream, payload)
         os.replace(stream.name, target)
     except BaseException:
         Path(stream.name).unlink(missing_ok=True)

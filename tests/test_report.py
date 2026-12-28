@@ -147,6 +147,52 @@ def test_replacement_failure_cleans_private_temporary_copy(isolated, monkeypatch
     assert dest.read_bytes() == b"previous"
 
 
+@pytest.mark.parametrize("record", [False, True])
+@pytest.mark.parametrize("damage", ["truncate", "change"])
+def test_damaged_temporary_report_is_never_published(
+    isolated, monkeypatch, capsys, record, damage,
+):
+    import tempfile
+    from argparse import Namespace
+
+    from eval import run_eval
+
+    monkeypatch.chdir(isolated)
+    folder = isolated / "eval"
+    prior = folder / "results.json"
+    prior.write_bytes(b"previous")
+    create = tempfile.NamedTemporaryFile
+    attempted = []
+
+    def damaged_file(*args, **kwargs):
+        stream = create(*args, **kwargs)
+        write = stream.write
+
+        def damaged_write(payload):
+            attempted.append(Path(stream.name))
+            if damage == "truncate":
+                return write(payload[:-1])
+            assert b"QUERY_MARK" in payload
+            return write(payload.replace(b"QUERY_MARK", b"ALTER_MARK"))
+
+        stream.write = damaged_write
+        return stream
+
+    monkeypatch.setattr(tempfile, "NamedTemporaryFile", damaged_file)
+    if record:
+        args = Namespace(dataset="regression", measure=True, record=True, baseline=None,
+                         accepted=None, historical=False, source_checks=False)
+        assert run_eval.offline(args) == 2
+    else:
+        with pytest.raises(SystemExit, match="^evaluation_failed$"):
+            run_eval.main()
+    assert attempted and all(not path.exists() for path in attempted)
+    assert prior.read_bytes() == b"previous"
+    assert not list((folder / "runs").glob("*.json"))
+    captured = capsys.readouterr()
+    assert_anonymous((captured.out + captured.err).encode())
+
+
 def test_invalid_or_misaligned_measurements_fail_before_file_creation(isolated, monkeypatch):
     from argparse import Namespace
 

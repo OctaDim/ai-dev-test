@@ -331,6 +331,70 @@ def test_competing_restricted_hit_is_absent_from_transport_and_cli(
     assert not stderr
 
 
+@pytest.mark.parametrize("generate", [False, True], ids=["offline", "generator"])
+@pytest.mark.parametrize("has_hit", [False, True], ids=["no-match", "public-match"])
+def test_private_changes_leave_request_and_cli_unchanged(
+    corpus, permit_models, monkeypatch, capsys, caplog, tmp_path, generate, has_hit,
+):
+    import hashlib
+    import runpy
+    import sys
+
+    question = "Оранжерея" if has_hit else "Картотека"
+    corpus("garden.md", "---\naccess: public\n---\n# Сад\n## Оранжерея\nОткрыта утром.")
+    private = tmp_path / "data/docs/archive.md"
+    monkeypatch.setattr(sys, "argv", ["app.cli", question])
+    requests = []
+
+    def respond(request, remaining):
+        # Compare the entire serialized request without exposing the instructions.
+        requests.append(hashlib.sha256(request.data).digest())
+        return io.BytesIO(b'{"choices":[{"message":{"content":"TEST_REPLY"}}]}')
+
+    if generate:
+        endpoint = "https://example.invalid/v1"
+        permit_models(endpoint)
+        monkeypatch.setattr(llm, "BASE_URL", endpoint)
+        monkeypatch.setattr(llm, "transport", respond)
+
+    events = []
+    assistant = rag.RAG(observe=events.append)
+
+    def observe():
+        caplog.clear()
+        events.clear()
+        requests.clear()
+        reply = assistant.ask(question)
+        assert len(events) == 1 and events[0].review is None
+        assert capsys.readouterr() == ("", "")
+        runpy.run_module("app.cli", run_name="__main__")
+        assert capsys.readouterr() == (reply["answer"] + "\n", "")
+        assert not caplog.records
+        if generate and reply["sources"]:
+            assert len(requests) == 2 and requests[0] == requests[1]
+            assert reply["answer"].startswith("TEST_REPLY\n")
+        else:
+            assert not requests
+        return reply, events[0], tuple(requests)
+
+    baseline = observe()
+    assert baseline[0]["sources"] == (["garden.md"] if has_hit else [])
+    if not has_hit:
+        assert baseline[0]["answer"] == "Недостаточно данных"
+    body = "# Архив\n## Режим\nОранжерея Картотека TEST_PRIVATE"
+    corpus(private.name, "---\naccess: hr_only\n---\n" + body)
+    assert observe() == baseline
+    corpus(private.name, "---\naccess: hr_only\n---\n" + body * 80)
+    assert observe() == baseline
+    # Positive control: the same document must affect the result when permitted.
+    corpus(private.name, "---\naccess: public\n---\n" + body)
+    assert private.name in observe()[0]["sources"]
+    corpus(private.name, "---\naccess: hr_only\n---\n" + body)
+    assert observe() == baseline
+    private.unlink()
+    assert observe() == baseline
+
+
 @pytest.mark.usefixtures("simulated_models")
 def test_access_revoked_at_transport_applies_after_response(corpus, monkeypatch):
     corpus("archive.md", "---\naccess: public\n---\nСправка TEST_PUBLIC")

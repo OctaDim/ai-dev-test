@@ -120,7 +120,7 @@ def compare(
     shown = block.excerpts if actual is None or actual == answer else ()
     if actual is not None:
         answer = actual
-    matcher = answer_matcher(docs, historical=historical)
+    matcher = answer_matcher(docs, historical=historical).for_snapshot(snapshot)
     ranking = tuple(h.source for h in snapshot.selected)
     allowed = {d.source for d in snapshot.documents if d.acl == "public"}
     result_score = score(

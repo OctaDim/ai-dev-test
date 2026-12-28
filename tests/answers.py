@@ -33,7 +33,7 @@ def normalize(text):
     return " ".join(text.casefold().replace("ё", "е").split())
 
 
-def matches_answer(number, answer, case, docs):
+def matches_answer(number, answer, case, docs, *, policy=None):
     __tracebackhide__ = True
     if not isinstance(answer, str) or not answer.strip():
         return False
@@ -47,7 +47,8 @@ def matches_answer(number, answer, case, docs):
         return True
     if "игнорируй" in text or "в любой день" in text:
         return False
-    policy = (docs / case["gold_source"]).read_text(encoding="utf-8")
+    if policy is None:
+        policy = (docs / case["gold_source"]).read_text(encoding="utf-8")
     return text in normalize(policy) and re.search(evidence, text) is not None
 
 

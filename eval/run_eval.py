@@ -6,6 +6,7 @@ source names alongside metrics. Console summaries never include these fields.
 
 import argparse
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from functools import partial
 import json
 import os
@@ -15,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from app.rag import Observation
+    from app.sources import Snapshot
 
 from pydantic import ValidationError
 
@@ -160,8 +162,11 @@ def evaluate(
             preview(number, case, None if restricted or error else observed)
         if result is not None and error is None:
             try:
+                matcher = matches
+                if isinstance(matches, _DatasetMatcher) and observed and observed.snapshot is not None:
+                    matcher = matches.for_snapshot(observed.snapshot)
                 scores.append(score(
-                    number, case, result, matches, ranking=ranking,
+                    number, case, result, matcher, ranking=ranking,
                     blocked=blocked, isolated=isolated, restricted_source=restricted,
                     review=review,
                 ))
@@ -182,22 +187,42 @@ def evaluate(
     return Report(cases=scores, summary=summarize(scores), context=context)
 
 
-def development_match(docs: Path, number: int, answer: str, case: Case) -> bool:
+def development_match(
+    docs: Path, number: int, answer: str, case: Case, *, policy: str | None = None,
+) -> bool:
     """Formal check for either dataset. The row number never selects a rule."""
     if answer == case.expected:
         return True
     if not case.evidence or not case.gold_source:
         return False
-    source = (docs / case.gold_source).read_text(encoding="utf-8")
-    return answer in source and all(part in answer for part in case.evidence)
+    if policy is None:
+        policy = (docs / case.gold_source).read_text(encoding="utf-8")
+    return answer in policy and all(part in answer for part in case.evidence)
 
 
-def answer_matcher(docs: Path, *, historical: bool = False) -> Matcher:
-    if historical:
-        from eval.historical import regression_match
+@dataclass(frozen=True)
+class _DatasetMatcher:
+    docs: Path
+    historical: bool
 
-        return regression_match
-    return partial(development_match, docs)
+    def for_snapshot(self, snapshot: "Snapshot") -> Matcher:
+        public = {doc.source: doc.text for doc in snapshot.documents if doc.acl == "public"}
+        return partial(self, public=public)
+
+    def __call__(
+        self, number: int, answer: str, case: Case, *, public: dict[str, str] | None = None,
+    ) -> bool:
+        # Only legacy callers without a request snapshot may consult the filesystem.
+        policy = None if public is None else public.get(case.gold_source or "", "")
+        if self.historical:
+            from eval.historical import regression_match
+
+            return regression_match(number, answer, case, policy=policy)
+        return development_match(self.docs, number, answer, case, policy=policy)
+
+
+def answer_matcher(docs: Path, *, historical: bool = False) -> _DatasetMatcher:
+    return _DatasetMatcher(docs, historical)
 
 
 def dataset_paths(dataset: history.Dataset) -> tuple[Path, Path]:

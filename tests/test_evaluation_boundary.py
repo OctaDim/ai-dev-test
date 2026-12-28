@@ -198,6 +198,83 @@ def test_generator_only_checks_actual_context_and_output(tmp_path, change):
     assert "бронзовый" not in trial.model_dump_json()
 
 
+@pytest.mark.parametrize("change", ["replace", "remove", "add_evidence"])
+def test_scoring_keeps_the_document_seen_by_the_request(tmp_path, change):
+    from app.llm import Prompt
+    from app.sources import source_block
+    from eval.metrics import Answer
+    from eval.source_trial import observe_block, retrieve
+
+    original = "Витраж хранится пять суток."
+    other = "Витраж хранится трое суток."
+    docs, _ = corpus(tmp_path, original)
+    case = Case(question="Витраж", expected="Пять суток.", acl="public",
+                gold_source="atlas.md", evidence=["пять суток"])
+    snapshot = retrieve(docs, case.question)
+    block = source_block(snapshot)
+    prompt = Prompt(question=case.question, fragments=(block.text,))
+    generated = original + " Зал открыт." if change == "add_evidence" else original
+    actual = Answer(answer=generated + "\n\n" + block.text, sources=list(block.names))
+
+    def measure():
+        return observe_block(docs, 1, case, snapshot, actual, model_inputs=(prompt, generated))
+
+    baseline, rank = measure()
+    assert rank == 1 and baseline.first_unrestored and baseline.first_restored
+    assert baseline.generated_match is (change != "add_evidence")
+    if change == "remove":
+        (docs / "atlas.md").unlink()
+    else:
+        corpus(tmp_path, generated if change == "add_evidence" else other)
+    assert measure() == (baseline, rank)
+    current = retrieve(docs, case.question)
+    assert current != snapshot
+    assert bool(current.selected) == (change != "remove")
+
+
+@pytest.mark.parametrize("historical", [False, True])
+def test_evaluate_uses_observed_evidence_even_if_disk_changes(tmp_path, monkeypatch, historical):
+    from app.rag import RAG
+    from eval.run_eval import answer_matcher, evaluate
+
+    fact = "Базы данных. Срок хранения согласован."
+    excerpt = "Базы данных — хранение 14 дней."
+    docs, _ = corpus(tmp_path, excerpt)
+    case = Case(question="Базы данных", expected="14 дней", acl="public",
+                gold_source="atlas.md", evidence=["хранение 14 дней"])
+    events = []
+    engine = RAG(docs, observe=events.append)
+    monkeypatch.chdir(tmp_path)
+
+    def ask(question):
+        result = engine.ask(question)
+        assert excerpt in result["answer"]
+        corpus(tmp_path, fact)
+        return {"answer": excerpt, "sources": result["sources"]}
+
+    report = evaluate([case], ask, answer_matcher(docs, historical=historical),
+                      {"atlas.md"}, observations=events)
+    assert report.cases[0].error is None and report.cases[0].passed
+
+
+@pytest.mark.parametrize("historical", [False, True])
+def test_missing_snapshot_source_cannot_supply_evidence(tmp_path, monkeypatch, historical):
+    from app.sources import Snapshot
+    from eval.run_eval import answer_matcher
+
+    excerpt = "Базы данных — хранение 14 дней."
+    docs, _ = corpus(tmp_path, excerpt)
+    case = Case(question="Базы данных", expected="14 дней", acl="public",
+                gold_source="atlas.md", evidence=["хранение 14 дней"])
+    monkeypatch.chdir(tmp_path)
+    matcher = answer_matcher(docs, historical=historical)
+    assert matcher(1, excerpt, case)
+    frozen = matcher.for_snapshot(Snapshot(documents=(), selected=()))
+    with monkeypatch.context() as locked:
+        locked.setattr(Path, "read_text", lambda *_a, **_kw: pytest.fail("Unexpected file read"))
+        assert not frozen(1, excerpt, case)
+
+
 def test_comparison_rejects_different_rubrics_even_for_the_same_data(tmp_path):
     from eval.history import Incomparable, compare
 

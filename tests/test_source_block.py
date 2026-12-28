@@ -192,6 +192,66 @@ def test_offline_and_generator_receive_identical_restored_block(
     assert "access:" not in text
 
 
+def test_generator_only_keeps_the_old_block_until_the_next_request(
+    tmp_path, monkeypatch, capsys, permit_models,
+):
+    import io
+    import json
+    import runpy
+    import sys
+    from app import llm, rag
+    from eval.metrics import Answer, Case
+    from eval.source_trial import observe_block
+
+    monkeypatch.chdir(tmp_path)
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    fact = "Причал открыт утром."
+    other = "Причал закрыт при шторме."
+    path = docs / "hours.md"
+    path.write_text("---\naccess: public\n---\n# Расписание\n\n" + fact)
+    (docs / "storm.md").write_text("---\naccess: public\n---\n" + other)
+    question = "Когда открыт причал"
+    events = []
+    engine = rag.RAG(observe=events.append)
+    initial = engine.ask(question)
+    assert set(initial["sources"]) == {"hours.md", "storm.md"}
+    prompts = []
+
+    def send(request, remaining):
+        payload = llm.Completion.model_validate_json(request.data)
+        prompts.append(llm.Prompt.model_validate_json(payload.messages[1].content))
+        if len(prompts) == 1:
+            path.write_text("---\naccess: hr_only\n---\n# Расписание\n\n" + fact)
+        content = fact if len(prompts) == 1 else other
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+    monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    permit_models(llm.BASE_URL)
+    monkeypatch.setattr(llm, "transport", send)
+    monkeypatch.setattr(llm, "confirm", lambda *_: pytest.fail("Unexpected judge call"))
+    first = Answer.model_validate(engine.ask(question))
+    assert first.answer == fact + "\n\n" + initial["answer"] and other in first.answer
+    assert first.sources == initial["sources"] and events[1].snapshot == events[0].snapshot
+    case = Case(question=question, gold_source="hours.md", acl="public",
+                expected="Утром.", evidence=[fact])
+    trial, _ = observe_block(docs, 1, case, events[1].snapshot, first,
+                             model_inputs=(prompts[0], fact))
+    assert trial.generated_match and trial.block.integrity
+    second = engine.ask(question)
+    assert second["sources"] == ["storm.md"]
+    current_block = "Найденные источники\n\n1. storm.md\n\n" + other
+    assert second["answer"] == other + "\n\n" + current_block
+    assert all(event.review is None for event in events)
+    monkeypatch.setattr(sys, "argv", ["app.cli", *question.split()])
+    runpy.run_module("app.cli", run_name="__main__")
+    assert capsys.readouterr() == (second["answer"] + "\n", "")
+    assert prompts == [
+        llm.Prompt(question=question, fragments=(text,))
+        for text in (initial["answer"], current_block, current_block)
+    ]
+
+
 def test_display_checks_detect_answer_substitution(tmp_path, monkeypatch):
     import json
     from argparse import Namespace

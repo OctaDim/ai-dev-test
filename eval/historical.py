@@ -20,10 +20,12 @@ def require_original(questions: Path, docs: Path) -> None:
         raise Incomparable
 
 
-def regression_match(number: int, answer: str, case: Case) -> bool:
+def regression_match(
+    number: int, answer: str, case: Case, *, policy: str | None = None,
+) -> bool:
     from tests.answers import matches_answer
 
-    return bool(matches_answer(number, answer, case.model_dump(), Path("data/docs")))
+    return bool(matches_answer(number, answer, case.model_dump(), Path("data/docs"), policy=policy))
 
 
 def marked_passages(number: int, case: Case, public: dict[str, str]) -> tuple[str, ...]:

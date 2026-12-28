@@ -22,6 +22,7 @@ BASE_URL = _settings.generator.base_url
 MODEL = _settings.generator.model
 API_KEY = _settings.generator.api_key.get_secret_value()
 JUDGE = _settings.judge
+JUDGE_ENABLED = _settings.judge_enabled
 
 MODEL_SECONDS = 300.0
 MAX_REPEATS = 1

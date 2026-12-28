@@ -35,9 +35,10 @@ class Display(Strict):
     selected: tuple[LocatedFragment, ...]
     prepared: tuple[Excerpt, ...]
     shown: tuple[Excerpt, ...]
-    # In LLM mode both actual model inputs must have used the entire block.
+    # Every participating model must receive the entire block. A missing
+    # observation (None) is not proof that a reviewed run skipped the judge.
     generator: tuple[Excerpt, ...] | None = None
-    judge: tuple[Excerpt, ...] | None = None
+    judge: tuple[Excerpt, ...] | Literal["disabled"] | None = None
     llm: bool = False
     access: AccessContext = AccessContext(role="employee")
 
@@ -114,7 +115,7 @@ def assess(case: Case, label: Evidence, view: Display, original: bool | None) ->
     integrity = (
         bool(expected) and view.shown == view.prepared == expected
         and all(_verbatim(e.text, originals[e.source]) for e in view.shown)
-        and (view.generator == view.judge == expected if view.llm
+        and (view.generator == expected and view.judge in ("disabled", expected) if view.llm
              else view.generator is view.judge is None)
     )
     if case.group != "public" or case.expected is None:

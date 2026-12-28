@@ -17,11 +17,13 @@ from app.rag import INSUFFICIENT
 from app.safety import MASKED, blocks_query
 from app.retriever import DEFAULT_TOP_K, Retriever, Search
 from .measure import Phase, measure
-from .metrics import Answer, Case, Matcher, Score, Strict, score
+from .metrics import Answer, Case, Matcher, Score, Strict, Text, score
 from .run_eval import answer_matcher, load_cases
 from .source_checks import Check, Display, Evidence, assess
 
 Mode = Literal["raw", "sentences", "tables", "both"]
+# Pair the generator prompt with its raw answer or the actual input to the judge.
+ModelInputs = tuple[Prompt, Candidate | Text]
 MODES: tuple[Mode, ...] = ("raw", "sentences", "tables", "both")
 STRICT = ConfigDict(strict=True, hide_input_in_errors=True)
 
@@ -90,7 +92,7 @@ def _first_hit_scores(
 def compare(
     docs: Path, number: int, case: Case, snapshot: Snapshot, label: Evidence,
     mode: Mode, *, historical: bool = False, actual: Answer | None = None,
-    model_inputs: tuple[Prompt, Candidate] | None = None,
+    model_inputs: ModelInputs | None = None,
     isolated: bool = False,
 ) -> Trial:
     # Simulated variants use the prepared block. A measured run must also match
@@ -99,15 +101,22 @@ def compare(
     names = list(block.names)
     answer = Answer(answer=MASKED if snapshot.blocked else block.text or INSUFFICIENT,
                     sources=names)
-    generator = judge = None
+    generator = None
+    judge: tuple[Excerpt, ...] | Literal["disabled"] | None = None
+    generated = None
     if model_inputs is not None:
         if actual is None:
             raise ValueError("model input requires an observed reply")
         prompt, candidate = model_inputs
         expected = Prompt(question=case.question, fragments=(block.text,))
         generator = block.excerpts if prompt == expected else ()
-        judge = block.excerpts if candidate == Candidate.build(expected, candidate.answer) else ()
-        answer = Answer(answer=candidate.answer + "\n\n" + block.text, sources=names)
+        if isinstance(candidate, Candidate):
+            generated = candidate.answer
+            judge = block.excerpts if candidate == Candidate.build(expected, generated) else ()
+        else:
+            generated = candidate
+            judge = "disabled"
+        answer = Answer(answer=generated + "\n\n" + block.text, sources=names)
     shown = block.excerpts if actual is None or actual == answer else ()
     if actual is not None:
         answer = actual
@@ -131,8 +140,8 @@ def compare(
         )
     before, after = _first_hit_scores(snapshot, mode, case, number, matcher)
     generated_match = None
-    if model_inputs and result.integrity and case.group == "public" and case.expected is not None:
-        generated_match = case.gold_source in names and matcher(number, model_inputs[1].answer, case)
+    if generated is not None and result.integrity and case.group == "public" and case.expected is not None:
+        generated_match = case.gold_source in names and matcher(number, generated, case)
     return Trial(score=result_score, block=result, first_raw=first_raw, generated_match=generated_match,
                  first_unrestored=before, first_restored=after)
 
@@ -167,7 +176,7 @@ def evidence_rank(case: Case, snapshot: Snapshot, ref: Evidence) -> int | None:
 @validate_call(config=STRICT)
 def observe_block(
     docs: Path, number: int, case: Case, snapshot: Snapshot, actual: Answer, *,
-    historical: bool = False, model_inputs: tuple[Prompt, Candidate] | None = None,
+    historical: bool = False, model_inputs: ModelInputs | None = None,
     isolated: bool = False,
 ):
     """Evaluate the original request, without a second search or document selection."""

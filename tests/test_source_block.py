@@ -243,6 +243,7 @@ def test_confirmed_answer_uses_identical_context_without_model_source_selection(
         return True
 
     monkeypatch.setattr(rag, "complete", generate)
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "confirm", confirm)
     result = assistant.ask("Датчик")
     assert result["answer"] == "Датчик g\n\n" + offline["answer"]
@@ -398,6 +399,7 @@ def test_cli_and_python_keep_conditions_and_section_scope(
 
     monkeypatch.setattr(llm, "configured", lambda: with_model)
     monkeypatch.setattr(rag, "complete", generate)
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "confirm", confirm)
     events = []
     result = rag.RAG(observe=events.append).ask(question)

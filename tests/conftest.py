@@ -19,6 +19,7 @@ def offline(monkeypatch):
     monkeypatch.chdir(ROOT)
     monkeypatch.setattr(llm, "BASE_URL", "")
     monkeypatch.setattr(llm, "API_KEY", "")
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", False)
     monkeypatch.setattr(llm.urllib.request, "urlopen", unexpected_request)
 
 
@@ -52,6 +53,7 @@ def simulated_models(offline, monkeypatch, permit_models):
         return llm.urllib.request.urlopen(req, timeout=remaining)
 
     monkeypatch.setattr(llm, "transport", send)
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "confirm", lambda prompt, candidate, remaining: True)
 
 

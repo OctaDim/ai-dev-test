@@ -122,6 +122,7 @@ def test_no_raw_fields_or_identifiers_in_serialized_diagnostics(capsys):
 def test_observation_cannot_affect_calls_or_disclose_changes(tmp_path, monkeypatch, data, expected):
     (tmp_path / "open.md").write_text("---\naccess: public\n---\n" + A + " " + B)
     monkeypatch.setattr(judge, "INSTRUCTION", "Fixture")
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "BASE_URL", "https://fixture.invalid")
     models = []
     raw = json.dumps(data, ensure_ascii=False)

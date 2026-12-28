@@ -36,6 +36,7 @@ def models(tmp_path, monkeypatch, permit_models):
         return True
 
     monkeypatch.setattr(llm, "transport", transport)
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "confirm", check)
     return calls, durations
 

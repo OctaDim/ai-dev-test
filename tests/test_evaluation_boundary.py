@@ -170,6 +170,34 @@ def test_model_review_checks_both_inputs_and_actual_output(tmp_path, change):
     assert "перламутровый" not in trial.model_dump_json()
 
 
+@pytest.mark.parametrize("change", ["none", "generator", "output", "names", "refused"])
+def test_generator_only_checks_actual_context_and_output(tmp_path, change):
+    from app.llm import Prompt
+    from app.sources import source_block
+    from eval.metrics import Answer
+    from eval.source_trial import observe_block, retrieve
+
+    fact = "Витраж бронзовый."
+    docs, questions = corpus(tmp_path, fact)
+    case = Case.model_validate_json(questions.read_text().splitlines()[1])
+    snapshot = retrieve(docs, case.question)
+    block = source_block(snapshot)
+    prompt = Prompt(question=case.question, fragments=(
+        "Другой контекст." if change == "generator" else block.text,
+    ))
+    actual = Answer(
+        answer=("Искажение" if change == "output" else fact) + "\n\n" + block.text,
+        sources=[] if change == "names" else list(block.names),
+    )
+    if change == "refused":
+        actual = Answer(answer="Недостаточно данных", sources=[])
+    trial, rank = observe_block(docs, 1, case, snapshot, actual, model_inputs=(prompt, fact))
+    assert rank == 1 and trial.block.integrity == (change == "none")
+    assert trial.generated_match is (True if change == "none" else None)
+    assert trial.score.false_refusal == (change == "refused")
+    assert "бронзовый" not in trial.model_dump_json()
+
+
 def test_comparison_rejects_different_rubrics_even_for_the_same_data(tmp_path):
     from eval.history import Incomparable, compare
 

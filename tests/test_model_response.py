@@ -47,6 +47,7 @@ def setup(tmp_path, monkeypatch, permit_models):
         )
         return llm.request_model("judge", messages, remaining) == "ok"
 
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "confirm", review)
 
 

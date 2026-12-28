@@ -18,6 +18,79 @@ def test_absent_file_keeps_both_defaults(tmp_path):
     assert not config.generator.api_key and not config.judge.api_key
 
 
+@pytest.mark.parametrize("value, expected", [
+    ("true", True), ("TRUE", True), ("1", True),
+    ("false", False), ("False", False), ("0", False), ("", False),
+])
+def test_judge_enabled_is_independent_of_model_addresses(tmp_path, value, expected):
+    path = tmp_path / ".env"
+    path.write_text("JUDGE_BASE_URL=https://judge.invalid/v1\n")
+    assert not settings.load_settings(path, {}).judge_enabled
+    path.write_text(f"JUDGE_ENABLED={value}\nCHUNK_SIZE=125\n")
+    config = settings.load_settings(path, {})
+    assert config.judge_enabled is expected and config.chunk_size == 125
+    assert settings.load_settings(path, {"JUDGE_ENABLED": "true"}).judge_enabled
+    assert not settings.load_settings(path, {"JUDGE_ENABLED": ""}).judge_enabled
+
+
+def test_invalid_judge_switch_stops_startup_without_disclosing_input(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text("JUDGE_ENABLED=synthetic-private-marker\n")
+    for env in ({}, {"JUDGE_ENABLED": "2"}):
+        with pytest.raises(ValueError, match="^invalid JUDGE_ENABLED") as error:
+            settings.load_settings(path, env)
+        assert "synthetic" not in str(error.value)
+    assert not settings.load_settings(path, {"JUDGE_ENABLED": "false"}).judge_enabled
+
+
+def test_judge_switch_selects_real_pipeline_at_startup(tmp_path):
+    root = tmp_path / "project"
+    shutil.copytree(settings.ROOT_ENV.parent / "app", root / "app",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (root / "config").mkdir()
+    shutil.copy(settings.ROOT_ENV.parent / "config/prompt_injection.toml", root / "config")
+    (root / "prompts").mkdir()
+    (root / "prompts/judge.md").write_text("Synthetic review")
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    (docs / "lab.md").write_text("---\naccess: public\n---\nЛинза синяя.")
+    local = root / ".env"
+    addresses = "LLM_BASE_URL=https://writer.invalid\nJUDGE_BASE_URL=https://judge.invalid\n"
+    (tmp_path / ".env").write_text("JUDGE_ENABLED=true\n")
+
+    def start(**overrides):
+        process = subprocess.run(
+            [sys.executable, "-B", "-c", """
+import json
+from app import llm, rag
+calls = []
+def respond(role, messages, remaining):
+    calls.append(role)
+    if role == "generator":
+        return "Синяя."
+    return json.dumps(dict(context="insufficient", reason="Нет сведений"))
+llm.request_model = respond
+events = []
+result = rag.RAG(observe=events.append).ask("Линза")
+print(*calls, bool(result["sources"]), events[0].review is not None)
+"""],
+            env=dict(PATH=os.environ["PATH"], PYTHONPATH=str(root), **overrides),
+            cwd=tmp_path, capture_output=True, timeout=10,
+        )
+        assert process.returncode == 0 and not process.stderr
+        return process.stdout
+
+    local.write_text(addresses)
+    assert start() == b"generator True False\n"
+    local.write_text(addresses + "JUDGE_ENABLED=true\n")
+    assert start() == b"generator judge False True\n"
+    assert start(JUDGE_ENABLED="false") == b"generator True False\n"
+    assert start(LLM_BASE_URL="") == b"True False\n"
+    local.write_text(addresses + "JUDGE_ENABLED=false\n")
+    assert start() == b"generator True False\n"
+    assert start(JUDGE_ENABLED="1") == b"generator judge False True\n"
+
+
 def test_role_values_override_individually_without_exporting(tmp_path):
     path = tmp_path / ".env"
     path.write_text(

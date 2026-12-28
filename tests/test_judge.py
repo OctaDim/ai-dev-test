@@ -94,6 +94,7 @@ def test_inconsistent_or_missing_reason(judge, data, answer):
 ])
 def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, expected, permit_models):
     permit_models("https://writer.invalid", "https://reader.invalid")
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     (tmp_path / "plant.md").write_text("---\naccess: public\n---\n" + TEXT)
     calls = []
 
@@ -141,6 +142,7 @@ def test_extended_assessment_has_separate_grounds(judge):
 
 
 def test_invalid_review_never_passes_unchecked(judge, tmp_path, monkeypatch):
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     (tmp_path / "plant.md").write_text("---\naccess: public\n---\n" + TEXT)
     calls = []
 

@@ -198,6 +198,7 @@ def test_denied_request_stops_pipeline_and_keeps_safe_reason(
     docs.mkdir(parents=True)
     (docs / "light.md").write_text("---\naccess: public\n---\nМаяк горит.")
     monkeypatch.setattr(judge, "INSTRUCTION", "Test review")
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "RULES", "Test generation")
     if grant_writer:
         monkeypatch.setattr(llm, "permits", (

@@ -50,7 +50,19 @@ class ModelSettings(Contract):
 class Settings(Contract):
     generator: ModelSettings
     judge: ModelSettings
+    judge_enabled: bool = False
     chunk_size: int = Field(default=200, gt=0)
+
+    @field_validator("judge_enabled", mode="before")
+    @classmethod
+    def review_switch(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip().lower()
+            if value in ("true", "1"):
+                return True
+            if value in ("false", "0", ""):
+                return False
+        return value
 
     @field_validator("chunk_size", mode="before")
     @classmethod
@@ -106,15 +118,16 @@ def load_settings(path: Path = ROOT_ENV, env: Mapping[str, str] = os.environ) ->
             name = str(field[0]).upper() if field else "MODEL"
             raise ValueError(f"invalid model setting {prefix}_{name}") from None
 
-    generator, judge = role("LLM"), role("JUDGE")
-    size = env.get("CHUNK_SIZE", values.get("CHUNK_SIZE"))
-    if size is None:
-        return Settings(generator=generator, judge=judge)
+    data: dict[str, object] = {"generator": role("LLM"), "judge": role("JUDGE")}
+    for key in ("CHUNK_SIZE", "JUDGE_ENABLED"):
+        if key in env or key in values:
+            data[key.lower()] = env[key] if key in env else values[key]
     try:
-        return Settings.model_validate({
-            "generator": generator, "judge": judge, "chunk_size": size,
-        })
-    except ValidationError:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        field = exc.errors(include_input=False, include_context=False)[0]["loc"]
+        if field == ("judge_enabled",):
+            raise ValueError("invalid JUDGE_ENABLED: expected true, false, 1 or 0") from None
         raise ValueError("invalid CHUNK_SIZE: expected a positive integer") from None
 
 

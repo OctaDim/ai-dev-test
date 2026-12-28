@@ -66,7 +66,8 @@ class RAG:
     def ask(self, question, user_role=None):
         """Show ranked excerpts from permitted documents when running offline.
 
-        With models configured, a confirmed answer precedes the same excerpts.
+        With generation enabled, the answer precedes the same excerpts after
+        programmatic checks and, when enabled, post-generation review.
         Refusals and blocked requests have no sources.
         """
         context = access.resolve(user_role)
@@ -112,18 +113,19 @@ class RAG:
                 budget = llm.ModelBudget()
                 generated = Result(answer=complete(prompt.model_dump_json(), budget), sources=[])
                 check_candidate(generated.answer, block.names, llm.RULES)
-                review = llm.confirm or judge.review
-                decision = budget.call(
-                    "judge", lambda seconds: review(prompt, generated.answer, seconds)
-                )
-                if isinstance(decision, judge.Decision):
-                    outcome = outcome.model_copy(update={"review": decision})
-                    if decision is judge.Decision.INSUFFICIENT:
-                        return self._reply(outcome)
-                    if decision is not judge.Decision.ALLOW:
-                        return self._reply(outcome, Result(answer=MASKED, sources=[]))
-                elif decision is not True:
-                    raise ValueError("unconfirmed answer")
+                if llm.JUDGE_ENABLED:
+                    review = llm.confirm or judge.review
+                    decision = budget.call(
+                        "judge", lambda seconds: review(prompt, generated.answer, seconds)
+                    )
+                    if isinstance(decision, judge.Decision):
+                        outcome = outcome.model_copy(update={"review": decision})
+                        if decision is judge.Decision.INSUFFICIENT:
+                            return self._reply(outcome)
+                        if decision is not judge.Decision.ALLOW:
+                            return self._reply(outcome, Result(answer=MASKED, sources=[]))
+                    elif decision is not True:
+                        raise ValueError("unconfirmed answer")
                 if generated.answer.strip() == INSUFFICIENT:
                     answer = INSUFFICIENT
                 else:

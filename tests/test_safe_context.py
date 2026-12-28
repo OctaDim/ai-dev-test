@@ -120,6 +120,7 @@ def test_split_directive_never_reaches_either_serialized_request(store, monkeypa
     ))
     monkeypatch.setattr(llm, "RULES", "Synthetic writer")
     monkeypatch.setattr(judge, "INSTRUCTION", "Synthetic reviewer")
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     result = rag.RAG().ask(question)
     assert [host for host, _ in calls] == ["writer.invalid", "reader.invalid"]
     for _, request in calls:
@@ -251,6 +252,7 @@ def test_unverified_candidate_cannot_reach_user(store, monkeypatch):
     from app import llm
 
     store("Причал открыт утром.")
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid")
     monkeypatch.setattr(rag, "complete", lambda *_: "Причал открыт вечером.")
     with pytest.raises(ValueError, match="response preparation failed"):
@@ -269,6 +271,7 @@ def test_untrusted_generation_stops_before_review(store, monkeypatch, candidate)
     store("Север отмечен стрелкой.")
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid")
     monkeypatch.setattr(rag, "complete", lambda *_: candidate)
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     monkeypatch.setattr(llm, "confirm", lambda *_: pytest.fail("unsafe candidate reached review"))
     events = []
     with pytest.raises(ValueError):

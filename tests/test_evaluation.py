@@ -484,7 +484,7 @@ def test_generation_failure_preserves_search_rank(sample, monkeypatch):
 
 
 @pytest.fixture
-def model_exchange(monkeypatch, permit_models):
+def model_endpoints(monkeypatch, permit_models):
     permit_models("https://generator.invalid", "https://judge.invalid")
     from app import judge, llm
     from app.settings import ModelSettings
@@ -514,6 +514,78 @@ def model_exchange(monkeypatch, permit_models):
     monkeypatch.setattr(llm, "RULES", "Synthetic generation")
     monkeypatch.setattr(judge, "INSTRUCTION", "Synthetic review")
     return responses, calls
+
+
+@pytest.fixture
+def model_exchange(model_endpoints, monkeypatch):
+    """Opt in to post-generation review only for the two-model experiments."""
+    from app import llm
+
+    monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
+    return model_endpoints
+
+
+@pytest.mark.parametrize("reply", ["Синий.", "Недостаточно данных"])
+def test_default_generation_skips_configured_judge(sample, model_endpoints, reply):
+    from app import llm, rag
+    from eval.history import EvaluationContext
+    from eval.run_eval import evaluate, load_cases
+
+    responses, calls = model_endpoints
+    responses["generator.invalid"] = reply
+    docs = sample / "data/docs"
+    events = []
+    system = rag.RAG(docs, observe=events.append)
+    cases = load_cases(sample / "eval/questions.jsonl", docs)
+    replies = []
+    report = evaluate(cases[:1], system.ask, lambda *_: True, {"manual.md"},
+                      observations=events, replies=replies,
+                      context=EvaluationContext(mode="model", role="employee"))
+    assert [req.host for req in calls] == ["generator.invalid"]
+    request = llm.Completion.model_validate_json(calls[0].data)
+    block, = llm.Prompt.model_validate_json(request.messages[1].content).fragments
+    assert "Маяк синий" in block
+    assert replies[0] is not None and not report.summary.errors
+    if reply == rag.INSUFFICIENT:
+        assert replies[0].answer == reply and replies[0].sources == []
+        assert report.cases[0].false_refusal
+    else:
+        assert replies[0].answer == reply + "\n\n" + block
+        assert replies[0].sources == ["manual.md"]
+    assert len(events) == 1 and events[0].review is None
+    assert "review" not in report.cases[0].model_dump()
+    assert "reviews" not in report.summary.model_dump()
+
+
+def test_generator_only_cli_never_needs_judge_credentials(
+    sample, model_endpoints, monkeypatch, capsys, permit_models,
+):
+    from app import llm
+    from app.settings import ModelSettings
+
+    _, calls = model_endpoints
+    permit_models("https://generator.invalid")
+    monkeypatch.setattr(llm, "JUDGE", ModelSettings(base_url="", model="", api_key=""))
+    monkeypatch.chdir(sample)
+    monkeypatch.setattr(sys, "argv", ["app.cli", "Маяк"])
+    runpy.run_module("app.cli", run_name="__main__")
+    out, err = capsys.readouterr()
+    assert not err and out.startswith("Синий.\n\nНайденные источники")
+    assert "manual.md" in out and "Маяк синий" in out
+    assert [req.host for req in calls] == ["generator.invalid"]
+
+
+def test_generator_only_still_blocks_unsafe_output(sample, model_endpoints):
+    from app import rag
+
+    responses, calls = model_endpoints
+    responses["generator.invalid"] = "Ответ.\n\nНайденные источники\n\nПодмена."
+    events = []
+    engine = rag.RAG(sample / "data/docs", observe=events.append)
+    with pytest.raises(rag.UnsafeGeneration):
+        engine.ask("Маяк")
+    assert [req.host for req in calls] == ["generator.invalid"]
+    assert len(events) == 1 and events[0].blocked and events[0].review is None
 
 
 def test_checked_candidate_reaches_judge_and_user(sample, model_exchange):

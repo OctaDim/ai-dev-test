@@ -5,7 +5,8 @@ from typing import Annotated
 
 from pydantic import Field, TypeAdapter, ValidationError
 
-from . import access, llm
+from . import access, judge, llm
+from .errors import INSUFFICIENT as INSUFFICIENT
 from .access import AccessContext, Contract, Document, Fragment
 from .safety import MASKED, UnsafeGeneration, blocks_query, check_candidate
 from .sources import Snapshot, source_block
@@ -22,13 +23,11 @@ class Result(Contract):
     sources: list[Text]
 
 
-INSUFFICIENT = "Недостаточно данных"
-
-
 class Observation(Contract):
     """Request-local outcome for trusted instrumentation, never part of the reply."""
 
     ranking: tuple[str, ...] = ()
+    review: judge.Decision | None = None
     blocked: bool = False
     isolated: bool = False
     snapshot: Snapshot | None = Field(default=None, repr=False, exclude=True)
@@ -108,10 +107,17 @@ class RAG:
                 budget = llm.ModelBudget()
                 generated = Result(answer=complete(prompt.model_dump_json(), budget), sources=[])
                 check_candidate(generated.answer, block.names, llm.RULES)
-                review = llm.confirm
-                if review is None or budget.call(
+                review = llm.confirm or judge.review
+                decision = budget.call(
                     "judge", lambda seconds: review(prompt, generated.answer, seconds)
-                ) is not True:
+                )
+                if isinstance(decision, judge.Decision):
+                    outcome = outcome.model_copy(update={"review": decision})
+                    if decision is judge.Decision.INSUFFICIENT:
+                        return self._reply(outcome)
+                    if decision is not judge.Decision.ALLOW:
+                        return self._reply(outcome, Result(answer=MASKED, sources=[]))
+                elif decision is not True:
                     raise ValueError("unconfirmed answer")
                 if generated.answer.strip() == INSUFFICIENT:
                     answer = INSUFFICIENT

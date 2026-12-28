@@ -136,7 +136,7 @@ class Response(BaseModel):
 
 
 # A configured URL is not authorization to send a question or its sources.
-# Only isolated tests supply a transport and a post-generation check for now.
+# Only isolated tests supply a transport. They may substitute a simulated review.
 transport: Callable[[urllib.request.Request, float], BinaryIO] | None = None
 confirm: Callable[[Prompt, str, float], bool] | None = None
 

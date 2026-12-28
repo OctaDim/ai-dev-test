@@ -87,3 +87,5 @@ Desktop.ini
 
 # Local judge instruction
 /prompts/judge.md
+/prompts/judge.experimental.md
+/prompts/archive/

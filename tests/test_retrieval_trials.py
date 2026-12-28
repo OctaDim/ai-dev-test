@@ -301,3 +301,185 @@ def test_adaptive_overlap_does_not_copy_a_finished_or_oversized_sentence(monkeyp
         assert split(doc, Variant(boundary="words", overlap="adaptive")) == split(
             doc, Variant(boundary="words"),
         )
+
+
+@pytest.mark.parametrize("percent", [5, 10, 15, 20])
+@pytest.mark.parametrize("delta", [-1, 0, 1])
+def test_adaptive_limit_carries_the_entire_sentence_or_skips_it(percent, delta):
+    from eval.retrieval_trial import Variant, split
+
+    repeat = 2 * percent + delta
+    lead = "я" * (198 - repeat) + ". "
+    interrupted = "Б" * (repeat - 1) + " конец."
+    doc = Document(source="book.md", acl="public", text=lead + interrupted)
+    unlimited = split(doc, Variant(boundary="words", overlap="adaptive"))
+    limited = split(doc, Variant(boundary="words", overlap="adaptive", max_overlap_pct=percent))
+    assert unlimited[1].text == interrupted
+    assert limited[0] == unlimited[0]
+    if delta <= 0:
+        assert limited == unlimited
+    else:
+        assert limited == split(doc, Variant(boundary="words"))
+        assert limited[1].text == "конец."
+
+
+def test_percentage_uses_configured_width_and_rounds_down(monkeypatch):
+    from app import ingest
+    from eval.retrieval_trial import Variant, split
+
+    monkeypatch.setattr(ingest, "CHUNK_SIZE", 39)
+    limited = Variant(boundary="words", overlap="adaptive", max_overlap_pct=15)
+    for length in (5, 6):
+        doc = Document(source="book.md", acl="public",
+                       text="а" * (37 - length) + ". " + "Б" * (length - 1) + " конец.")
+        first, second = split(doc, limited)
+        assert len(first.text) - second.start == (5 if length == 5 else 0)
+
+
+@pytest.mark.parametrize("settings", [
+    {"max_overlap_pct": 10}, {"boundary": "words", "overlap": "6_words", "max_overlap_pct": 20},
+    *[dict(boundary="words", overlap="adaptive", max_overlap_pct=v) for v in
+      (True, "10", 10.0, 0, -10, 12, 101)],
+])
+def test_only_the_four_adaptive_limits_are_valid(settings):
+    from pydantic import ValidationError
+    from eval.retrieval_trial import Variant
+
+    with pytest.raises(ValidationError):
+        Variant.model_validate(settings)
+
+
+def test_repeated_positions_use_the_union_of_ranges_in_each_source():
+    from app.context import LocatedFragment
+    from eval.retrieval_trial import repetition
+
+    def piece(start, body, source="one.md"):
+        return LocatedFragment(start=start, text=body, source=source, acl="public")
+
+    hits = (piece(6, "ghi"), piece(0, "abc"), piece(1, "bcdefgh"), piece(2, "cdef"),
+            piece(0, "abc", "two.md"), piece(12, "abc"))
+    stats = repetition(hits, "one.md", ("abc", "def", "ghi"))
+    assert stats.hits == 6 and stats.characters == 23
+    assert stats.repeated_characters == 8 and stats.overlapping_hits == 2
+    assert stats.overlapping_without_new_fact == 1
+
+
+def test_overlap_counts_in_a_report_stop_at_the_requested_depth(tmp_path):
+    from eval.metrics import Case
+    from eval.retrieval_trial import Series, Variant, experiment
+
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    body = "я" * 193 + ". " + "Луна светит."
+    (docs / "book.md").write_text("---\naccess: public\n---\n" + body)
+    case = Case(question="Луна", acl="public", gold_source="book.md",
+                expected="Луна светит.", evidence=["Луна"])
+    questions = tmp_path / "q.jsonl"
+    questions.write_text(case.model_dump_json() + "\n")
+    report = experiment(docs, questions, Variant(
+        boundary="words", overlap="adaptive", max_overlap_pct=10, top_k=3,
+    ))
+    raw = report.model_dump_json()
+    assert "Луна" not in raw and "book.md" not in raw
+    assert Series.model_validate_json(raw) == report
+    stats = report.rows[0].repetition
+    assert set(stats) == {1, 3}
+    assert stats[1].repeated_characters == 0
+    assert stats[3].hits == 2 and stats[3].repeated_characters == 5
+    assert stats[3].overlapping_without_new_fact == 1
+
+
+@pytest.mark.parametrize(("repeat", "prefix"), [
+    (10, "Лес здесь "),
+    (11, "Лес рядом: "),
+    (20, "Лес в разделе карты "),
+    (21, "Лес в перечне парков "),
+    (30, "Лес в старом перечне участков "),
+    (31, "Лес в прежнем перечне участков "),
+    (40, "Лес в сводном перечне городского архива "),
+    (41, "Лес в итоговом перечне городского архива "),
+    (190, "Лес с кодом " + "А" * 177 + " "),
+])
+@pytest.mark.parametrize("percent", [None, 5, 10, 15, 20])
+@pytest.mark.parametrize("same_document", [False, True])
+def test_repeated_matches_can_displace_a_useful_hit(
+    tmp_path, repeat, prefix, percent, same_document,
+):
+    from eval.retrieval_trial import TrialRAG, Variant, repetition
+
+    # Each of five short records matches the question at one original position.
+    # Copying that position into a second hit fills all ten slots.
+    header = "---\naccess: public\n---\n"
+    assert len(prefix) == repeat
+    for i in range(5):
+        body = "Обзор.".ljust(200 - repeat) + prefix + "номер."
+        (tmp_path / f"record{i}.md").write_text(header + body)
+    fact = "между двумя озёрами"
+    answer = f"Лес расположен в северной части большого городского парка {fact}."
+    target = "record0.md" if same_document else "map.md"
+    if same_document:
+        body = (tmp_path / target).read_text()
+        body += "\n\n" + "Оглавление.".ljust(188) + "\n\n"
+        (tmp_path / target).write_text(body + answer)
+    else:
+        (tmp_path / target).write_text(header + answer)
+    events = []
+    variant = Variant(boundary="words", overlap="adaptive", max_overlap_pct=percent)
+    system = TrialRAG(tmp_path, variant, observe=events.append)
+    question = "Где растёт лес?"
+    response = system.ask(question)
+    selected = events[0].snapshot.selected
+    stats = repetition(selected, target, (fact,))
+    if same_document and repeat == 190 and percent is None:
+        # Only the first word of the useful sentence fits. Restoration recovers it.
+        assert stats.overlapping_hits == 4 and stats.repeated_characters == 4 * repeat
+        assert selected[0].source == target and selected[0].text.rstrip().endswith("Лес")
+        assert all(fact not in hit.text for hit in selected) and fact in response["answer"]
+    elif percent is None or repeat <= 2 * percent:
+        assert stats.hits == 10 and stats.overlapping_without_new_fact == 5
+        assert stats.repeated_characters == 5 * repeat
+        assert fact not in response["answer"]
+        missing = system.r.search(question, k=11)[10]
+        assert missing["source"] == target and "Лес расположен" in missing["text"]
+        if same_document:
+            assert target in response["sources"]
+    else:
+        assert stats.hits == 6 and stats.repeated_characters == 0
+        assert selected[5].source == target and fact in response["answer"]
+
+
+def test_impossible_overlap_counts_are_rejected():
+    from pydantic import ValidationError
+    from eval.retrieval_trial import Repetition
+
+    counts = dict(hits=2, characters=20, repeated_characters=2, overlapping_hits=1,
+                  overlapping_without_new_fact=0)
+    for update in ({"hits": "2"}, {"repeated_characters": 21}, {"unexpected": 0},
+                   {"overlapping_hits": 3}, {"overlapping_without_new_fact": 2}):
+        with pytest.raises(ValidationError):
+            Repetition.model_validate({**counts, **update})
+    del counts["characters"]
+    with pytest.raises(ValidationError):
+        Repetition.model_validate(counts)
+
+
+@pytest.mark.parametrize("continuation", ["    Дальше.", "\n\n\n\nДальше."])
+def test_boundary_in_whitespace_does_not_repeat_a_finished_sentence(continuation):
+    from eval.retrieval_trial import Variant, split
+
+    doc = Document(source="book.md", acl="public", text="я" * 185 + ". Белый дом." + continuation)
+    assert split(doc, Variant(boundary="words", overlap="adaptive")) == split(
+        doc, Variant(boundary="words"),
+    )
+
+
+def test_spaces_after_a_sentence_do_not_prevent_a_complete_transfer():
+    from eval.retrieval_trial import Variant, split
+
+    sentence = "Мост " + "я" * 194 + "."
+    text = "а" * 193 + ". " + sentence + "    Далее."
+    doc = Document(source="book.md", acl="public", text=text)
+    parts = split(doc, Variant(boundary="words", overlap="adaptive", max_overlap_pct=5))
+    assert parts[0].text.endswith("Мост ")
+    assert parts[1].text == sentence and parts[1].start == 195
+    assert parts[2].text == "    Далее."

@@ -24,6 +24,7 @@ from eval.source_trial import STRICT, Trial, _reference, compare, evidence_rank
 class Variant(Contract):
     boundary: Literal["fixed", "words", "sentences", "paragraphs", "tables", "whole_sentences"] = "fixed"
     overlap: int | Literal["3_words", "6_words", "sentence", "adaptive"] = 0
+    max_overlap_pct: int | None = None
     headings: bool = False
     normalize_yo: bool = False
     top_k: int | None = Field(default=None, gt=0)
@@ -31,6 +32,10 @@ class Variant(Contract):
 
     @model_validator(mode="after")
     def check_step(self) -> Self:
+        if self.max_overlap_pct is not None and (
+            self.overlap != "adaptive" or self.max_overlap_pct not in (5, 10, 15, 20)
+        ):
+            raise ValueError("only adaptive overlap supports the trial percentage limits")
         if isinstance(self.overlap, int):
             if not 0 <= self.overlap < ingest.CHUNK_SIZE or (self.overlap and self.boundary != "fixed"):
                 raise ValueError("character overlap requires a positive step and fixed boundaries")
@@ -81,7 +86,18 @@ def _next_start(text: str, start: int, stop: int, ends: list[int], variant: Vari
     first = i - 2 if finished else i - 1
     left = ends[first] if first >= 0 else 0
     right = ends[i] if i < len(ends) else len(text)
-    return left if left > start and right - left <= ingest.CHUNK_SIZE else stop
+    if left <= start:
+        return stop
+    if overlap == "adaptive":
+        # Sentence separators consume trailing whitespace, which may span a cut.
+        if not text[stop:right].strip():
+            return stop
+        right = left + len(text[left:right].rstrip())
+    # Never truncate the repeated prefix: that would split the sentence again.
+    if variant.max_overlap_pct is not None:
+        if stop - left > ingest.CHUNK_SIZE * variant.max_overlap_pct // 100:
+            return stop
+    return left if right - left <= ingest.CHUNK_SIZE else stop
 
 
 @validate_call(config=STRICT, validate_return=True)
@@ -229,6 +245,48 @@ class TrialRAG(RAG):
 
 # Only aggregate numbers and per-case outcomes leave the request. Source names,
 # fragments, expected answers and questions remain in memory.
+class Repetition(Strict):
+    hits: int = Field(ge=0)
+    characters: int = Field(ge=0)
+    repeated_characters: int = Field(ge=0)
+    overlapping_hits: int = Field(ge=0)
+    overlapping_without_new_fact: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_totals(self) -> Self:
+        if (self.repeated_characters > self.characters
+                or not self.overlapping_without_new_fact <= self.overlapping_hits <= self.hits):
+            raise ValueError("invalid repetition counts")
+        return self
+
+
+@validate_call(config=STRICT, validate_return=True)
+def repetition(
+    hits: tuple[LocatedFragment, ...], source: str | None, facts: tuple[str, ...],
+) -> Repetition:
+    """Measure positions repeated in search order, before merging excerpts."""
+    seen: dict[str, set[int]] = defaultdict(set)
+    covered: set[str] = set()
+    repeated = overlapping = redundant = 0
+    for hit in hits:
+        positions = seen[hit.source]
+        before = len(positions)
+        positions.update(range(hit.start, hit.start + len(hit.text)))
+        shared = len(hit.text) - (len(positions) - before)
+        found = {fact for fact in facts if fact in hit.text} if hit.source == source else set()
+        if shared:
+            repeated += shared
+            overlapping += 1
+            if facts and found <= covered:
+                redundant += 1
+        covered.update(found)
+    return Repetition(
+        hits=len(hits), characters=sum(len(hit.text) for hit in hits),
+        repeated_characters=repeated, overlapping_hits=overlapping,
+        overlapping_without_new_fact=redundant,
+    )
+
+
 class Measurement(Strict):
     trial: Trial
     evidence_rank: int | None
@@ -236,6 +294,7 @@ class Measurement(Strict):
     literal_rank: int | None
     required: int
     covered: dict[int, int]
+    repetition: dict[int, Repetition] = Field(default_factory=dict)
     reply_chars: int
     phases: measure.Phase
 
@@ -302,6 +361,9 @@ def _observe(
         trial=trial, evidence_rank=evidence_rank(case, selected, ref),
         literal_labeled=labeled, literal_rank=rank,
         required=len(ref.required), covered=counts, reply_chars=len(reply.answer),
+        repetition={
+            k: repetition(selected.selected[:k], case.gold_source, ref.required) for k in counts
+        },
         phases=measure.measure(repeat),
     )
 

@@ -209,6 +209,7 @@ def run(args: argparse.Namespace) -> history.Run:
         if actual and event and event.snapshot is not None and not event.blocked:
             trial, rank = observe_block(
                 docs, number, case, event.snapshot, actual, historical=historical,
+                isolated=event.isolated,
             )
         block = trial.block if trial else None
         previews.append(history.Preview(

@@ -1,5 +1,6 @@
 """Offline comparison on one frozen retrieval. No model, console or result file."""
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Literal
@@ -36,11 +37,13 @@ class Trial(Strict):
 
 
 @validate_call(config=STRICT)
-def retrieve(docs: Path, question: str) -> Snapshot:
+def retrieve(
+    docs: Path, question: str, *, on_isolation: Callable[[], None] | None = None,
+) -> Snapshot:
     request = Search(query=question, k=DEFAULT_TOP_K)
     if blocks_query(request.query):
         return Snapshot(documents=(), selected=(), blocked=True)
-    raw = load_docs(docs, context=AccessContext(role="employee"))
+    raw = load_docs(docs, context=AccessContext(role="employee"), on_isolation=on_isolation)
     documents = tuple(Document.model_validate(item) for item in raw)
     chunks = list(iter_fragments(raw))
     index = Retriever(chunks)
@@ -88,6 +91,7 @@ def compare(
     docs: Path, number: int, case: Case, snapshot: Snapshot, label: Evidence,
     mode: Mode, *, historical: bool = False, actual: Answer | None = None,
     model_inputs: tuple[Prompt, Candidate] | None = None,
+    isolated: bool = False,
 ) -> Trial:
     # Simulated variants use the prepared block. A measured run must also match
     # the actual reply, including the complete ordered list of filenames.
@@ -111,7 +115,7 @@ def compare(
     ranking = tuple(h.source for h in snapshot.selected)
     allowed = {d.source for d in snapshot.documents if d.acl == "public"}
     result_score = score(
-        number, case, answer, matcher, ranking=ranking, blocked=snapshot.blocked,
+        number, case, answer, matcher, ranking=ranking, blocked=snapshot.blocked, isolated=isolated,
         restricted_source=bool(set(answer.sources) - allowed),
     )
     view = Display(
@@ -164,12 +168,13 @@ def evidence_rank(case: Case, snapshot: Snapshot, ref: Evidence) -> int | None:
 def observe_block(
     docs: Path, number: int, case: Case, snapshot: Snapshot, actual: Answer, *,
     historical: bool = False, model_inputs: tuple[Prompt, Candidate] | None = None,
+    isolated: bool = False,
 ):
     """Evaluate the original request, without a second search or document selection."""
     public = {doc.source: doc.text for doc in snapshot.documents if doc.acl == "public"}
     ref = _reference(number, case, public, historical=historical)
     trial = compare(docs, number, case, snapshot, ref, "both", historical=historical,
-                    actual=actual, model_inputs=model_inputs)
+                    actual=actual, model_inputs=model_inputs, isolated=isolated)
     return trial, evidence_rank(case, snapshot, ref)
 
 
@@ -191,10 +196,17 @@ def experiment(
     context = AccessContext(role="employee")
     public = {d["source"]: d["text"] for d in load_docs(docs, context=context)}
     records = []
+    isolated: bool
+
+    def mark_isolation() -> None:
+        nonlocal isolated
+        isolated = True
+
     for number, case in enumerate(cases, 1):
         if case is None:
             raise ValueError("invalid evaluation case")
-        snapshot = retrieve(docs, case.question)
+        isolated = False
+        snapshot = retrieve(docs, case.question, on_isolation=mark_isolation)
         ref = _reference(number, case, public, historical=historical)
         if not snapshot.blocked and {d.source: d.text for d in snapshot.documents} != public:
             raise ValueError("corpus changed during comparison")
@@ -203,7 +215,7 @@ def experiment(
         costs: dict[Mode, Phase] = {}
         for mode in MODES:
             variants[mode] = compare(docs, number, case, snapshot, ref, mode,
-                                     historical=historical)
+                                     historical=historical, isolated=isolated)
             if profile:
                 costs[mode] = measure(partial(prepare, snapshot, mode))
         records.append(Observation(variants=variants, costs=costs, evidence_rank=rank))

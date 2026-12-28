@@ -280,7 +280,8 @@ def _observe(
             [(i, hit.text) for i, hit in enumerate(selected.selected, 1)
              if hit.source == case.gold_source],
         )
-    trial = compare(docs, number, case, selected, ref, "both", historical=historical, actual=reply)
+    trial = compare(docs, number, case, selected, ref, "both", historical=historical,
+                    actual=reply, isolated=event.isolated)
     limit = system.variant.top_k or DEFAULT_TOP_K
     depths = {1, 3, DEFAULT_TOP_K, limit}
     counts = {

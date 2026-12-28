@@ -2,6 +2,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from email.utils import parsedate_to_datetime
 from errno import EHOSTUNREACH, ENETUNREACH
+import json
 from socket import EAI_AGAIN, gaierror
 from threading import Thread
 from time import monotonic, sleep, time
@@ -197,6 +198,13 @@ def _read_body(stream: BinaryIO, deadline: float) -> bytearray:
     raise ValueError("oversized model response")
 
 
+def unique_fields(items: list[tuple[str, object]]) -> dict[str, object]:
+    record = dict(items)
+    if len(record) != len(items):
+        raise ValueError("duplicate field")
+    return record
+
+
 def request_model(
     role: Role, messages: tuple[Message, Message], remaining: float,
 ) -> str:
@@ -216,6 +224,11 @@ def request_model(
     system, user = parsed.messages
     if parsed != request or system.role != "system" or user.role != "user":
         raise ValueError("invalid serialized request")
+    try:
+        # Reject duplicate keys even inside a fragment, before a decoder can overwrite them.
+        json.loads(user.content, object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError):
+        raise ValueError("invalid request fields") from None
     payload = (Prompt if role == "generator" else StudyInput).model_validate_json(user.content)
     endpoint = address + "/chat/completions"
     authorize(permits, role, endpoint, {"instructions", *payload.model_fields_set},

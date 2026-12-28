@@ -221,3 +221,57 @@ def test_confirmed_answer_uses_identical_context_without_model_source_selection(
     monkeypatch.setattr(llm, "confirm", lambda *_: False)
     with pytest.raises(ValueError):
         assistant.ask("Датчик")
+
+
+@pytest.mark.parametrize("with_model", [False, True])
+@pytest.mark.parametrize("change", [
+    "unknown", "reordered", "extra", "missing", "text", "excerpt", "offset", "wrong_type",
+])
+def test_changed_source_block_stops_before_output(
+    tmp_path, monkeypatch, with_model, change,
+):
+    from app import llm, rag
+
+    for name, body in (("one.md", "Склад открыт."), ("two.md", "Склад пуст.")):
+        (tmp_path / name).write_text("---\naccess: public\n---\n" + body)
+    original = rag.source_block
+
+    def alter(snapshot):
+        block = original(snapshot)
+        first, *rest = block.excerpts
+        edits = {
+            "unknown": {"names": ("other.md",)},
+            "reordered": {"names": block.names[::-1]},
+            "extra": {"names": block.names + ("other.md",)},
+            "missing": {"names": block.names[:1]},
+            "text": {"text": block.text + " TEST_UNVERIFIED"},
+            "excerpt": {"excerpts": (first.model_copy(update={"text": "TEST_UNVERIFIED"}), *rest)},
+            "offset": {"excerpts": (first.model_copy(update={"offsets": (777,)}), *rest)},
+            "wrong_type": {"names": list(block.names)},
+        }
+        return block.model_copy(update=edits[change])
+
+    monkeypatch.setattr(rag, "source_block", alter)
+    monkeypatch.setattr(llm, "BASE_URL", "https://model.invalid" if with_model else "")
+    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("unverified context sent"))
+    with pytest.raises(ValueError, match="^response preparation failed$"):
+        rag.RAG(tmp_path).ask("Склад")
+
+
+@pytest.mark.parametrize("is_table", [True, False])
+def test_excerpt_cannot_be_replaced_by_an_unselected_part_of_the_same_document(is_table):
+    from app import sources
+    from app.context import Excerpt
+
+    text = ("| Тип | см |\n| --- | --- |\n| А | 37 |\n| Б | 45 |"
+            if is_table else "Утром 37. Вечером 45.")
+    doc = Document(source="one.md", text=text, acl="public")
+    selection = sources.Snapshot(documents=(doc,), selected=(select(doc, "37"),))
+    actual = sources.source_block(selection)
+    sources.checked_block(selection, actual)
+    excerpt = Excerpt(source=doc.source, offsets=(text.index("37"),), table=is_table,
+                      start=0 if is_table else text.index("Вечером"),
+                      text=text.replace("| А | 37 |\n", "") if is_table else "Вечером 45.")
+    changed = sources._render({doc.source: doc}, (excerpt,))
+    with pytest.raises(ValueError):
+        sources.checked_block(selection, changed)

@@ -75,8 +75,8 @@ def outgoing_messages(simulated_models, monkeypatch, permit_models):
             return blocked.args[0]
         return []  # A local refusal can avoid the model entirely.
 
-    permit_models("http://localhost:11434/v1")
-    monkeypatch.setattr(llm, "BASE_URL", "http://localhost:11434/v1")
+    permit_models("http://127.0.0.1:11434/v1")
+    monkeypatch.setattr(llm, "BASE_URL", "http://127.0.0.1:11434/v1")
     monkeypatch.setattr(llm.urllib.request, "urlopen", capture)
     return inspect
 

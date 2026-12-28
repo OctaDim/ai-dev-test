@@ -7,7 +7,7 @@ import re
 from pydantic import ConfigDict, validate_call
 
 from .access import Contract, Document, Fragment
-from .context import Excerpt, LocatedFragment, restore
+from .context import Excerpt, LocatedFragment, check_excerpt, restore
 
 _STRICT = ConfigDict(strict=True, hide_input_in_errors=True)
 _HEADING = re.compile(r"(?m)^[ \t]{0,3}(#{1,6})[ \t]+(.+?)\s*$")
@@ -87,10 +87,9 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
     return "\n\n".join(lines)
 
 
-@validate_call(config=_STRICT, validate_return=True)
-def source_block(
-    snapshot: Snapshot, *, sentences: bool = True, tables: bool = True,
-) -> SourceBlock:
+def _selection(
+    snapshot: Snapshot,
+) -> tuple[dict[str, Document], dict[str, list[LocatedFragment]]]:
     docs = {doc.source: doc for doc in snapshot.documents}
     if len(docs) != len(snapshot.documents):
         raise ValueError("ambiguous document")
@@ -99,10 +98,22 @@ def source_block(
         if hit.source not in docs:
             raise ValueError("unknown document")
         groups[hit.source].append(hit)
+    return docs, groups
+
+
+@validate_call(config=_STRICT, validate_return=True)
+def source_block(
+    snapshot: Snapshot, *, sentences: bool = True, tables: bool = True,
+) -> SourceBlock:
+    docs, groups = _selection(snapshot)
     excerpts = tuple(
         part for name, hits in groups.items()
         for part in restore(docs[name], tuple(hits), sentences=sentences, tables=tables)
     )
+    return _render(docs, excerpts)
+
+
+def _render(docs: dict[str, Document], excerpts: tuple[Excerpt, ...]) -> SourceBlock:
     names = []
     lines = []
     for name, group in groupby(excerpts, key=lambda item: item.source):
@@ -111,3 +122,18 @@ def source_block(
     if lines:
         lines.insert(0, "Найденные источники")
     return SourceBlock(names=tuple(names), text="\n\n".join(lines), excerpts=excerpts)
+
+
+def checked_block(snapshot: Snapshot, block: SourceBlock) -> SourceBlock:
+    """Bind the final display and model input to the same permitted, in-memory selection."""
+    block = SourceBlock.model_validate(block)
+    docs, groups = _selection(snapshot)
+    if snapshot.blocked or not block.text or block.names != tuple(groups):
+        raise ValueError("unbound source list")
+    for part in block.excerpts:
+        if part.source not in groups:
+            raise ValueError("unbound excerpt")
+        check_excerpt(docs[part.source].text, part, tuple(groups[part.source]))
+    if block != _render(docs, block.excerpts):
+        raise ValueError("altered source block")
+    return block

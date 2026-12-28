@@ -73,19 +73,12 @@ class Review(Contract):
             raise ValueError("missing conflicting evidence")
 
 
-def _unique(items: list[tuple[str, object]]) -> dict[str, object]:
-    record = dict(items)
-    if len(record) != len(items):
-        raise ValueError("duplicate field")
-    return record
-
-
 def parse_object(raw: str) -> dict[str, object]:
     """Check even ignored fields, including JSON escapes, before discarding them."""
     if not isinstance(raw, str) or len(raw.encode()) > llm.MAX_BODY_BYTES:
         raise ValueError("invalid review size")
     try:
-        obj = json.loads(raw, object_pairs_hook=_unique)
+        obj = json.loads(raw, object_pairs_hook=llm.unique_fields)
         if not isinstance(obj, dict):
             raise ValueError("expected object")
         pending = [(obj, 0)]

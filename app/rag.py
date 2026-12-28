@@ -10,7 +10,7 @@ from .delivery import DeliveryDenied
 from .errors import INSUFFICIENT as INSUFFICIENT
 from .access import AccessContext, Contract, Document, Fragment
 from .safety import MASKED, UnsafeGeneration, blocks_query, check_candidate
-from .sources import Snapshot, source_block
+from .sources import Snapshot, checked_block, source_block
 from .ingest import iter_fragments, load_docs
 from .retriever import DEFAULT_TOP_K, Retriever, Search
 from .llm import Prompt, complete
@@ -105,9 +105,7 @@ class RAG:
         if not selected:
             return self._reply(outcome)
         try:
-            block = source_block(snapshot)
-            if not block.text or not block.names:
-                raise ValueError("invalid source block")
+            block = checked_block(snapshot, source_block(snapshot))
             answer = block.text
             if llm.configured():
                 prompt = Prompt(question=request.query, fragments=(block.text,))

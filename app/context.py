@@ -96,6 +96,41 @@ def _prose(
         yield sorted(ranks), content.strip(), offset, False
 
 
+def _selected_rows(
+    text: str, rows: list[tuple[int, int]], headers: int, hits: tuple[LocatedFragment, ...],
+) -> tuple[list[int], str]:
+    selected = set(range(headers))
+    ranks = []
+    for rank, hit in enumerate(hits):
+        matching = [
+            i for i, (a, b) in enumerate(rows)
+            if a < hit.start + len(hit.text) and hit.start < b
+        ]
+        if matching:
+            selected.update(matching)
+            ranks.append(rank)
+    return ranks, "\n".join(text[a:b] for i, (a, b) in enumerate(rows) if i in selected)
+
+
+def check_excerpt(text: str, part: Excerpt, hits: tuple[LocatedFragment, ...]) -> None:
+    """Verify the selected occurrence, including noncontiguous rows of a single table."""
+    if part.table:
+        for rows, headers in _tables(text):
+            if rows[0][0] != part.start:
+                continue
+            ranks, body = _selected_rows(text, rows, headers, hits)
+            if part.text == body and part.offsets == tuple(hits[i].start for i in ranks):
+                return
+            break
+    elif text.startswith(part.text, part.start):
+        end = part.start + len(part.text)
+        overlaps = {hit.start for hit in hits
+                    if hit.start < end and part.start < hit.start + len(hit.text)}
+        if overlaps.issuperset(part.offsets):
+            return
+    raise ValueError("unbound excerpt")
+
+
 @validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True))
 def restore(
     document: Document, hits: tuple[LocatedFragment, ...], *,
@@ -132,20 +167,9 @@ def restore(
         if not tables:
             raw(rows[0][0], start)
             continue
-        selected = set(range(headers))
-        ranks = []
-        for rank, hit in enumerate(hits):
-            matching = [
-                i for i, (a, b) in enumerate(rows)
-                if a < hit.start + len(hit.text) and hit.start < b
-            ]
-            if matching:
-                selected.update(matching)
-                ranks.append(rank)
+        ranks, body = _selected_rows(text, rows, headers, hits)
         if ranks:
-            blocks.append((ranks, "\n".join(
-                text[a:b] for i, (a, b) in enumerate(rows) if i in selected
-            ), rows[0][0], True))
+            blocks.append((ranks, body, rows[0][0], True))
     prose(start, len(text))
     return tuple(
         Excerpt(

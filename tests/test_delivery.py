@@ -85,7 +85,7 @@ def test_changed_endpoint_needs_new_permission(recorded, monkeypatch, changed):
 
 
 @pytest.mark.parametrize("address", [
-    "http://write.invalid", WRITE + "/first-fixture", WRITE + "/%66irst-fixture",
+    "http://localhost", "http://write.invalid", WRITE + "/first-fixture", WRITE + "/%66irst-fixture",
     WRITE + "/%2566irst-fixture", WRITE + "/second-fixture",
 ])
 def test_unsafe_url_is_rejected_even_with_permission(recorded, monkeypatch, address):
@@ -213,6 +213,9 @@ def test_denied_request_stops_pipeline_and_keeps_safe_reason(
         {"light.md"}, observations=events,
     )
     assert report.cases[0].error == "delivery_denied"
+    group = report.summary.refusals["denied"]
+    assert group.technical_errors == 0
+    assert group.delivery_denied == report.summary.delivery_denied == 1
     assert report.cases[0].passed is None and not report.summary.correct_denied
     monkeypatch.setattr(sys, "argv", ["app.cli", "Маяк"])
     with pytest.raises(SystemExit, match="^Техническая ошибка обработки запроса[.]$"):
@@ -222,3 +225,31 @@ def test_denied_request_stops_pipeline_and_keeps_safe_reason(
     monkeypatch.setattr(llm, "BASE_URL", "")
     assert engine.ask("Маяк")["sources"] == ["light.md"]
     assert len(recorded) == 3 * int(grant_writer)
+
+
+@pytest.mark.parametrize("bad", [
+    {"question": ""}, {"question": 1}, {"question": None}, {"unexpected": "extra"},
+    {"fragments": ["   "]}, {"fragments": []}, {"fragments": [{"text": "missing id"}]},
+])
+def test_invalid_nested_request_stops_before_transport(recorded, permit_models, bad):
+    permit_models(WRITE, READ)
+    with pytest.raises(ValueError):
+        request("generator", **bad)
+    with pytest.raises(ValueError):
+        request("judge", **bad)
+    assert not recorded
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_invalid_role_order_or_ambiguous_content_is_not_sent(recorded, permit_models, duplicate):
+    permit_models(WRITE)
+    content = PROMPT.model_dump_json()
+    if duplicate:
+        content = '{"question":"extra",' + content[1:]
+    messages = (
+        llm.Message(role="system", content="Test instruction"),
+        llm.Message(role="user", content=content),
+    )
+    with pytest.raises(ValueError):
+        llm.request_model("generator", messages if duplicate else messages[::-1], 5.0)
+    assert not recorded

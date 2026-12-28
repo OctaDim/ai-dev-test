@@ -116,6 +116,7 @@ class Refusals(Strict):
     wrong: int
     restricted_sources: int
     technical_errors: int
+    delivery_denied: int = Field(default=0, ge=0, exclude_if=lambda n: n == 0)
     blocked: int
 
 
@@ -127,7 +128,8 @@ def refusals(rows: list[Score]) -> Refusals:
         rate=correct / len(rows) if rows else None,
         wrong=sum(row.passed is False and not row.blocked for row in rows),
         restricted_sources=sum(row.restricted_source is True for row in rows),
-        technical_errors=sum(row.error is not None for row in rows),
+        technical_errors=sum(row.error not in (None, "delivery_denied") for row in rows),
+        delivery_denied=sum(row.error == "delivery_denied" for row in rows),
         blocked=sum(row.blocked for row in rows),
     )
 
@@ -148,6 +150,7 @@ class Summary(Strict):
     missing: int
     correct_missing: int
     false_refusals: int = 0
+    delivery_denied: int = Field(default=0, ge=0, exclude_if=lambda n: n == 0)
     refusals: dict[RefusalGroup, Refusals] = Field(
         default_factory=dict, exclude_if=lambda groups: not groups
     )
@@ -168,6 +171,7 @@ def summarize(scores: list[Score]) -> Summary:
         passed=sum(s.passed is True for s in scores),
         errors=sum(s.error not in (None, "no_reference") for s in scores),
         unscored=sum(s.error == "no_reference" for s in scores),
+        delivery_denied=sum(s.error == "delivery_denied" for s in scores),
         public=len(public),
         answer_and_source=sum(s.passed is True for s in public),
         hit_at_1=positions.count(1),

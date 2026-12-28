@@ -24,8 +24,7 @@ class Permit(Contract):
 
 
 def _loopback(host: str | None) -> bool:
-    if host == "localhost":
-        return True
+    # A host name alone cannot establish where a cleartext connection will go.
     try:
         return ip_address(host or "").is_loopback
     except ValueError:

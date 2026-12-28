@@ -49,6 +49,38 @@ def test_table_title_and_headers_follow_the_correct_occurrence():
     assert result.text.endswith(table)
 
 
+@pytest.mark.parametrize("body", [
+    "Вход платный.",
+    "| Вид | Вход |\n| --- | --- |\n| Общий | Платный |",
+])
+def test_return_to_parent_section_after_higher_ranked_exception(body):
+    from app.sources import Snapshot, source_block
+
+    doc = Document(source="venue.md", acl="public", text=(
+        "# Павильон\n\n## Музей\n\n" + body + "\n\n### До 7 лет\n\nВход бесплатный."
+    ))
+    hits = (select(doc, "бесплатный"), select(doc, body))
+    result = source_block(Snapshot(documents=(doc,), selected=hits))
+    assert result.text.endswith(
+        "## Музей\n\n### До 7 лет\n\nВход бесплатный.\n\n## Музей\n\n" + body
+    )
+    assert result.text.count("Павильон") == result.text.count("venue.md") == 1
+    assert result.names == ("venue.md",)
+
+
+def test_repeated_table_titles_in_different_sections_stay_with_each_table():
+    from app.sources import Snapshot, source_block
+
+    caption = "Таблица 1. Время"
+    header = "| Пункт | Часы |\n| --- | --- |"
+    a = f"## Приём\n\n{caption}\n\n{header}\n| Старт | 14 |"
+    b = f"## Выдача\n\n{caption}\n\n{header}\n| Конец | 16 |"
+    doc = Document(source="time.md", acl="public", text=a + "\n\n" + b)
+    hits = (select(doc, "16"), select(doc, "14"))
+    result = source_block(Snapshot(documents=(doc,), selected=hits))
+    assert result.text.endswith(b + "\n\n" + a)
+
+
 def test_retrieval_snapshot_round_trip_with_no_second_read(tmp_path: Path):
     from app.sources import source_block
     from eval.source_trial import retrieve
@@ -275,3 +307,111 @@ def test_excerpt_cannot_be_replaced_by_an_unselected_part_of_the_same_document(i
     changed = sources._render({doc.source: doc}, (excerpt,))
     with pytest.raises(ValueError):
         sources.checked_block(selection, changed)
+
+
+@pytest.mark.parametrize("with_model", [False, True])
+@pytest.mark.parametrize("change", ["condition", "missing", "order", "duplicate", "split"])
+def test_consistently_formatted_but_incomplete_block_never_leaves_the_app(
+    tmp_path, monkeypatch, with_model, change,
+):
+    from app import llm, rag, sources
+    from app.ingest import CHUNK_SIZE
+
+    rule = "Пропуск действует только после проверки."
+    exception = "Пропуск не действует по воскресеньям."
+    text = rule.ljust(CHUNK_SIZE - 2) + "\n\n" + exception
+    (tmp_path / "entry.md").write_text("---\naccess: public\n---\n" + text)
+    engine = rag.RAG(tmp_path)
+    original = engine.ask("Пропуск")
+    assert original["answer"].count(rule) == original["answer"].count(exception) == 1
+    attempts = []
+
+    def altered(snapshot):
+        parts = sources.source_block(snapshot).excerpts
+        assert len(parts) == 2
+        primary = next(p for p in parts if p.text == rule)
+        short = primary.model_copy(update={"text": "Пропуск действует"})
+        edits = {
+            "condition": tuple(short if item == primary else item for item in parts),
+            "missing": parts[:1],
+            "order": parts[::-1],
+            "duplicate": (*parts, primary),
+            "split": (*parts, short),
+        }
+        attempts.append(change)
+        return sources._render({doc.source: doc for doc in snapshot.documents}, edits[change])
+
+    monkeypatch.setattr(rag, "source_block", altered)
+    monkeypatch.setattr(llm, "configured", lambda: with_model)
+    monkeypatch.setattr(rag, "complete", lambda *_: pytest.fail("damaged block sent to model"))
+    with pytest.raises(ValueError, match="^response preparation failed$"):
+        engine.ask("Пропуск")
+    assert attempts == [change]
+
+
+@pytest.mark.parametrize("with_model", [False, True])
+@pytest.mark.parametrize("scenario", ["abbreviation", "parent", "two_sources"])
+def test_cli_and_python_keep_conditions_and_section_scope(
+    tmp_path, monkeypatch, capsys, with_model, scenario,
+):
+    import runpy
+    import sys
+    from app import llm, rag
+    from app.ingest import CHUNK_SIZE
+
+    docs = tmp_path / "data/docs"
+    docs.mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    if scenario == "abbreviation":
+        prefix = "Движение запрещено на пер. "
+        pad = "А" * (CHUNK_SIZE - len(prefix) - 2) + ". "
+        question = "Тихий"
+        expected = prefix + "Тихий после полуночи."
+        body = pad + expected
+        starts = [CHUNK_SIZE]
+    elif scenario == "parent":
+        question = "Вход бесплатный"
+        body = ("## Музей\n\n".ljust(CHUNK_SIZE)
+                + "Вход платный.".ljust(CHUNK_SIZE - 2) + "\n\n"
+                + "### До 7 лет\n\nВход бесплатный.")
+        expected = "## Музей\n\n### До 7 лет\n\nВход бесплатный.\n\n## Музей\n\nВход платный."
+        starts = [2 * CHUNK_SIZE, CHUNK_SIZE]
+    else:
+        question = "Причал"
+        body = "## Условия\n\nПричал открыт только по будням."
+        other = "## Условия\n\nПричал закрыт при шторме."
+        (docs / "b.md").write_text("---\naccess: public\n---\n" + other)
+        expected = ""
+        starts = [0, 0]
+    path = docs / "a.md"
+    path.write_text("---\naccess: public\n---\n" + body)
+    (docs / "private.md").write_text("---\naccess: hr_only\n---\n" + question + " HIDDEN")
+    calls = []
+
+    def generate(data, budget):
+        calls.append(llm.Prompt.model_validate_json(data))
+        return "Ответ."
+
+    def confirm(prompt, answer, remaining):
+        assert calls[-1] == prompt and answer == "Ответ."
+        return rag.judge.Decision.ALLOW
+
+    monkeypatch.setattr(llm, "configured", lambda: with_model)
+    monkeypatch.setattr(rag, "complete", generate)
+    monkeypatch.setattr(llm, "confirm", confirm)
+    events = []
+    result = rag.RAG(observe=events.append).ask(question)
+    event, = events
+    assert [h.start for h in event.snapshot.selected] == starts
+    block = result["answer"].removeprefix("Ответ.\n\n")
+    assert "HIDDEN" not in block and "private.md" not in block
+    if scenario == "two_sources":
+        assert set(result["sources"]) == {"a.md", "b.md"}
+        assert block.count(body) == block.count(other) == 1
+    else:
+        assert result["sources"] == ["a.md"] and block.endswith(expected)
+    monkeypatch.setattr(sys, "argv", ["app.cli", *question.split()])
+    runpy.run_module("app.cli", run_name="__main__")
+    assert capsys.readouterr() == (result["answer"] + "\n", "")
+    assert len(calls) == (2 if with_model else 0)
+    assert all(item.fragments == (block,) for item in calls)

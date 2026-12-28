@@ -27,7 +27,10 @@ class Excerpt(Contract):
 _BREAK = re.compile(
     r'(?m:^[ \t]*#{1,6}[ \t]+[^\n]*\n)'
     r'|\n[ \t]*\n+|\n(?=[ \t]*(?:#{1,6}|[-*+]|\d+[.)])\s)'
-    r'|(?P<prefix>(?m:^[ \t]*\d+|\b[^\W\d_])\.[ \t]+)'
+    # A name can start with a capital after an abbreviated title or address.
+    # Never carry a prefix across a paragraph or a Markdown heading.
+    r'|(?P<prefix>(?m:^[ \t]*\d+|\b[^\W\d_]'
+    r'|\b(?i:им|акад|проф|доц|ул|пер|просп|пл|пос|дер))\.[ \t]+)'
     r'|(?P<stop>[.!?…])[»”"\')\]]*\s+'
 )
 _PIPE = re.compile(r"(?<!\\)\|")

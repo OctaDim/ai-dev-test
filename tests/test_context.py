@@ -111,6 +111,33 @@ def test_heading_does_not_pull_in_next_paragraph():
     assert restore(doc, (match(doc, "График"),))[0].text == "## График"
 
 
+@pytest.mark.parametrize("prefix,tail", [
+    ("Грузовикам запрещён въезд на ул. ", "Лесную после заката."),
+    ("Доставка недоступна в пос. ", "Светлый по выходным."),
+    ("Рукопись не принадлежит проф. ", "Орлову."),
+    ("Стипендия предоставляется только фондом им. ", "М. В. Белова."),
+])
+@pytest.mark.parametrize("side", [0, 1])
+def test_chunk_edge_at_abbreviated_prefix_keeps_the_entire_rule(prefix, tail, side):
+    pad = "А" * (CHUNK_SIZE - len(prefix) - 2) + ". "
+    doc = document(pad + prefix + tail)
+    pieces = chunk(doc.model_dump())
+    assert pieces[1]["text"] == tail
+    hit = LocatedFragment(**pieces[side], start=side * CHUNK_SIZE)
+    part, = restore(doc, (hit,))
+    assert part.text == (pad if side == 0 else "") + prefix + tail
+    assert part.offsets == (hit.start,)
+
+
+@pytest.mark.parametrize("break_text", [
+    "Закрыт зал. ", "Готов отчёт. ", "Помещение на ул.\n\n", "Сменилась фамилия. ",
+])
+def test_ordinary_sentence_or_paragraph_boundary_still_stops_restoration(break_text):
+    sentence = "Северный вход открыт."
+    doc = document(break_text + sentence)
+    assert restore(doc, (match(doc, "вход"),))[0].text == sentence
+
+
 def test_selected_rows_keep_escaped_pipes_and_no_other_rows():
     header = "| Идентификатор | Значение |\n|---|---|"
     row = r"| Ряд \| группа | 19,4 |"

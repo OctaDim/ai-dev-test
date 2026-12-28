@@ -65,6 +65,10 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
         path = _heading_path(doc.text, part.start)
         if heading and path[:1] == [heading]:
             path = path[1:]
+        # A higher-ranked exception may have put the reader in a subsection.
+        # Reopen the parent before showing its general rule.
+        if path and len(path) < len(last_path) and path == last_path[:len(path)]:
+            lines.append(path[-1])
         for i, line in enumerate(path):
             if last_path[:i + 1] != path[:i + 1]:
                 lines.append(line)
@@ -75,7 +79,7 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
         if part.table:
             prefix = doc.text[:part.start].rstrip()
             caption = prefix.rsplit("\n", 1)[-1].strip()
-            if _CAPTION.match(caption) and not any(s.endswith(caption) for s in lines):
+            if _CAPTION.match(caption) and lines[-1].splitlines()[-1].strip() != caption:
                 lines.append(caption)
         if body:
             lines.append(body)
@@ -134,6 +138,8 @@ def checked_block(snapshot: Snapshot, block: SourceBlock) -> SourceBlock:
         if part.source not in groups:
             raise ValueError("unbound excerpt")
         check_excerpt(docs[part.source].text, part, tuple(groups[part.source]))
-    if block != _render(docs, block.excerpts):
+    # Re-rendering the supplied excerpts would also accept a clipped condition
+    # or a reordered list. Bind the entire block to the original ranked hits.
+    if block != source_block(snapshot):
         raise ValueError("altered source block")
     return block

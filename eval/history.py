@@ -54,9 +54,17 @@ class Conditions(Strict):
     criterion: Literal["historical", "reference_or_excerpt"]
 
 
-def conditions(dataset: Dataset, questions: Path, docs: Path) -> Conditions:
-    rubric = list(Path(__file__).parent.glob("*.py"))
-    if dataset == "regression":
+def conditions(
+    dataset: Dataset, questions: Path, docs: Path, *, historical: bool = False,
+) -> Conditions:
+    rubric = [
+        path for path in Path(__file__).parent.glob("*.py")
+        if historical or path.name != "historical.py"
+    ]
+    if historical:
+        from .historical import require_original
+
+        require_original(questions, docs)
         from tests import answers
 
         rubric.append(Path(answers.__file__))
@@ -66,7 +74,7 @@ def conditions(dataset: Dataset, questions: Path, docs: Path) -> Conditions:
         documents=fingerprint(list(docs.glob("*.md"))),
         evaluator=fingerprint(rubric),
         python=platform.python_version(),
-        criterion="historical" if dataset == "regression" else "reference_or_excerpt",
+        criterion="historical" if historical else "reference_or_excerpt",
     )
 
 
@@ -118,6 +126,7 @@ class PreviewChecks(Strict):
     original: bool | None
     first: bool | None
     whole: bool | None
+    integrity: bool | None = None
     first_restored: bool | None
     first_unrestored: bool | None
 
@@ -182,6 +191,8 @@ class Run(Report):
 
 
 def compare(current: Report, previous: Run) -> Comparison:
+    if isinstance(current, Run) and current.conditions != previous.conditions:
+        raise Incomparable
     if len(current.cases) != len(previous.cases):
         raise Incomparable
     differences = []

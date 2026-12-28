@@ -5,8 +5,8 @@ source names alongside metrics. Console summaries never include these fields.
 """
 
 import argparse
-from functools import partial
 from collections.abc import Callable, Sequence
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -45,13 +45,6 @@ def load_cases(path: Path, docs: Path) -> list[Case | None]:
     if not rows:
         raise ValueError("empty dataset")
     return rows
-
-
-def regression_match(number: int, answer: str, case: Case) -> bool:
-    # The original regression rubric covers only the immutable reference set.
-    from tests.answers import matches_answer
-
-    return bool(matches_answer(number, answer, case.model_dump(), Path("data/docs")))
 
 
 def public_sources(docs: Path) -> set[str]:
@@ -136,13 +129,21 @@ def evaluate(
 
 
 def development_match(docs: Path, number: int, answer: str, case: Case) -> bool:
-    """Accept a short reference or a verbatim excerpt with all required evidence."""
+    """Formal check for either dataset. The row number never selects a rule."""
     if answer == case.expected:
         return True
     if not case.evidence or not case.gold_source:
         return False
     source = (docs / case.gold_source).read_text(encoding="utf-8")
     return answer in source and all(part in answer for part in case.evidence)
+
+
+def answer_matcher(docs: Path, *, historical: bool = False) -> Matcher:
+    if historical:
+        from eval.historical import regression_match
+
+        return regression_match
+    return partial(development_match, docs)
 
 
 def dataset_paths(dataset: history.Dataset) -> tuple[Path, Path]:
@@ -157,12 +158,8 @@ def run(args: argparse.Namespace) -> history.Run:
 
     if llm.BASE_URL:
         raise ValueError("already configured client")
-    matcher: Matcher
+    historical = getattr(args, "historical", False)
     questions, docs = dataset_paths(args.dataset)
-    if args.dataset == "regression":
-        matcher = regression_match
-    else:
-        matcher = partial(development_match, docs)
     if not docs.is_dir() or docs.is_symlink() or questions.is_symlink():
         raise MissingDocument
     if any(path.is_symlink() for path in docs.glob("*.md")):
@@ -175,7 +172,8 @@ def run(args: argparse.Namespace) -> history.Run:
         return history.fingerprint(list(Path(ingest.__file__).parent.glob("*.py")))
 
     application = version()
-    conditions = history.conditions(args.dataset, questions, docs)
+    conditions = history.conditions(args.dataset, questions, docs, historical=historical)
+    matcher = answer_matcher(docs, historical=historical)
     cases = load_cases(questions, docs)
     observations: list[Observation] = []
     system = RAG(path=str(docs), observe=observations.append)
@@ -191,7 +189,7 @@ def run(args: argparse.Namespace) -> history.Run:
         actual = replies[-1] if replies else None
         if actual and event and event.snapshot is not None and not event.blocked:
             trial, rank = observe_block(
-                docs, number, case, event.snapshot, actual, regression=args.dataset == "regression",
+                docs, number, case, event.snapshot, actual, historical=historical,
             )
         block = trial.block if trial else None
         previews.append(history.Preview(
@@ -200,6 +198,7 @@ def run(args: argparse.Namespace) -> history.Run:
             checks=history.PreviewChecks(
                 original=block.original if block else None, first=block.first if block else None,
                 whole=block.whole if block else None,
+                integrity=block.integrity if block else None,
                 first_restored=trial.first_restored if trial else None,
                 first_unrestored=trial.first_unrestored if trial else None,
             ),
@@ -225,7 +224,7 @@ def run(args: argparse.Namespace) -> history.Run:
 
         details = project(docs, allowed, cases, replies, report)
     if (
-        conditions != history.conditions(args.dataset, questions, docs)
+        conditions != history.conditions(args.dataset, questions, docs, historical=historical)
         or application != version()
     ):
         raise history.Incomparable
@@ -250,9 +249,14 @@ def offline(args: argparse.Namespace) -> int:
             from eval.source_trial import MODES, experiment, summarize_trials
 
             questions, docs = dataset_paths(args.dataset)
-            rows = experiment(docs, questions)
-            counts = {mode: summarize_trials(rows, mode) for mode in MODES}
-            print(json.dumps({mode: value.model_dump() for mode, value in counts.items()}))
+            historical = getattr(args, "historical", False)
+            rows = experiment(docs, questions, historical=historical)
+            criterion = "historical" if historical else "reference_or_excerpt"
+            counts = {
+                mode: {"criterion": criterion, **summarize_trials(rows, mode).model_dump()}
+                for mode in MODES
+            }
+            print(json.dumps(counts))
             return 0
         report = run(args)
         payload = report.model_dump_json(exclude={"details"})
@@ -309,12 +313,16 @@ if __name__ == "__main__":
                           help="Compare source previews in memory and print counts only")
         mode.add_argument("--record", action="store_true")
         parser.add_argument("--measure", action="store_true")
+        parser.add_argument("--historical", action="store_true",
+                            help="Replay only the original numbered regression checks")
         parser.add_argument(
             "--dataset", choices=("regression", "development"), default="regression"
         )
         parser.add_argument("--baseline")
         parser.add_argument("--accepted")
         args = parser.parse_args()
+        if args.historical and args.dataset != "regression":
+            parser.error("historical checks require the original regression dataset")
         if args.source_checks and (
             args.measure or args.baseline is not None or args.accepted is not None
         ):

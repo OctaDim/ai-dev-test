@@ -2,7 +2,6 @@
 
 from functools import partial
 from pathlib import Path
-import re
 from typing import Literal
 
 from pydantic import ConfigDict, Field, validate_call
@@ -11,12 +10,14 @@ from app.access import AccessContext, Document, Fragment
 from app.context import Excerpt
 from app.sources import Snapshot as Snapshot, SourceBlock, source_block
 from app.ingest import iter_fragments, load_docs
+from app.judge import Candidate
+from app.llm import Prompt
 from app.rag import INSUFFICIENT
 from app.safety import MASKED, blocks_query
 from app.retriever import DEFAULT_TOP_K, Retriever, Search
 from .measure import Phase, measure
 from .metrics import Answer, Case, Matcher, Score, Strict, score
-from .run_eval import development_match, load_cases, regression_match
+from .run_eval import answer_matcher, load_cases
 from .source_checks import Check, Display, Evidence, assess
 
 Mode = Literal["raw", "sentences", "tables", "both"]
@@ -31,6 +32,7 @@ class Trial(Strict):
     first_raw: bool | None
     first_unrestored: bool | None = None
     first_restored: bool | None = None
+    generated_match: bool | None = None
 
 
 @validate_call(config=STRICT)
@@ -84,7 +86,8 @@ def _first_hit_scores(
 @validate_call(config=STRICT)
 def compare(
     docs: Path, number: int, case: Case, snapshot: Snapshot, label: Evidence,
-    mode: Mode, *, regression: bool = False, actual: Answer | None = None,
+    mode: Mode, *, historical: bool = False, actual: Answer | None = None,
+    model_inputs: tuple[Prompt, Candidate] | None = None,
 ) -> Trial:
     # Simulated variants use the prepared block. A measured run must also match
     # the actual reply, including the complete ordered list of filenames.
@@ -92,17 +95,30 @@ def compare(
     names = list(block.names)
     answer = Answer(answer=MASKED if snapshot.blocked else block.text or INSUFFICIENT,
                     sources=names)
+    generator = judge = None
+    if model_inputs is not None:
+        if actual is None:
+            raise ValueError("model input requires an observed reply")
+        prompt, candidate = model_inputs
+        expected = Prompt(question=case.question, fragments=(block.text,))
+        generator = block.excerpts if prompt == expected else ()
+        judge = block.excerpts if candidate == Candidate.build(expected, candidate.answer) else ()
+        answer = Answer(answer=candidate.answer + "\n\n" + block.text, sources=names)
     shown = block.excerpts if actual is None or actual == answer else ()
     if actual is not None:
         answer = actual
-    matcher: Matcher = regression_match if regression else partial(development_match, docs)
+    matcher = answer_matcher(docs, historical=historical)
     ranking = tuple(h.source for h in snapshot.selected)
     allowed = {d.source for d in snapshot.documents if d.acl == "public"}
-    legacy = score(number, case, answer, matcher, ranking=ranking, blocked=snapshot.blocked,
-                   restricted_source=bool(set(answer.sources) - allowed))
-    view = Display(documents=snapshot.documents, selected=snapshot.selected,
-                   prepared=block.excerpts, shown=shown)
-    result = assess(case, label, view, legacy.passed)
+    result_score = score(
+        number, case, answer, matcher, ranking=ranking, blocked=snapshot.blocked,
+        restricted_source=bool(set(answer.sources) - allowed),
+    )
+    view = Display(
+        documents=snapshot.documents, selected=snapshot.selected, prepared=block.excerpts,
+        shown=shown, llm=model_inputs is not None, generator=generator, judge=judge,
+    )
+    result = assess(case, label, view, result_score.passed)
     first_raw = None
     if case.group == "public" and label.required:
         first_raw = bool(
@@ -110,7 +126,10 @@ def compare(
             and all(item in snapshot.selected[0].text for item in label.required)
         )
     before, after = _first_hit_scores(snapshot, mode, case, number, matcher)
-    return Trial(score=legacy, block=result, first_raw=first_raw,
+    generated_match = None
+    if model_inputs and result.integrity and case.group == "public":
+        generated_match = case.gold_source in names and matcher(number, model_inputs[1].answer, case)
+    return Trial(score=result_score, block=result, first_raw=first_raw, generated_match=generated_match,
                  first_unrestored=before, first_restored=after)
 
 
@@ -120,23 +139,16 @@ class Observation(Strict):
     evidence_rank: int | None
 
 
-def _reference(number: int, case: Case, public: dict[str, str], regression: bool) -> Evidence:
+def _reference(
+    number: int, case: Case, public: dict[str, str], *, historical: bool = False,
+) -> Evidence:
     if case.group != "public" or not case.expected or not case.gold_source:
         return Evidence()
     required = tuple(case.evidence)
-    if regression:
-        # Locate the existing fact marker in the permitted reference document
-        # before retrieval. Preserve original spelling and intervening spaces.
-        from tests.answers import FACTS, normalize
+    if historical:
+        from .historical import marked_passages
 
-        text = public.get(case.gold_source, "")
-        match = re.search(FACTS[number][1], normalize(text))
-        if match:
-            words = list(re.finditer(r"\S+", text))
-            normalized = normalize(text)
-            i = normalized[:match.start()].count(" ")
-            j = normalized[:match.end()].rstrip().count(" ")
-            required = (text[words[i].start():words[j].end()],)
+        required = marked_passages(number, case, public)
     return Evidence(required=required, literal=case.expected)
 
 
@@ -148,23 +160,32 @@ def evidence_rank(case: Case, snapshot: Snapshot, ref: Evidence) -> int | None:
     ), None)
 
 
+@validate_call(config=STRICT)
 def observe_block(
-    docs: Path, number: int, case: Case, snapshot: Snapshot, actual: Answer, *, regression: bool,
+    docs: Path, number: int, case: Case, snapshot: Snapshot, actual: Answer, *,
+    historical: bool = False, model_inputs: tuple[Prompt, Candidate] | None = None,
 ):
     """Evaluate the original request, without a second search or document selection."""
     public = {doc.source: doc.text for doc in snapshot.documents if doc.acl == "public"}
-    ref = _reference(number, case, public, regression)
-    trial = compare(docs, number, case, snapshot, ref, "both", regression=regression, actual=actual)
+    ref = _reference(number, case, public, historical=historical)
+    trial = compare(docs, number, case, snapshot, ref, "both", historical=historical,
+                    actual=actual, model_inputs=model_inputs)
     return trial, evidence_rank(case, snapshot, ref)
 
 
 @validate_call(config=STRICT)
-def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Observation]:
+def experiment(
+    docs: Path, questions: Path, *, profile: bool = False, historical: bool = False,
+) -> list[Observation]:
     """Compare structured previews, retaining only anonymous per-case outcomes."""
     if docs.is_symlink() or questions.is_symlink() or not docs.is_dir():
         raise ValueError("invalid dataset")
-    regression = questions.absolute() == Path("eval/questions.jsonl").absolute()
-    if regression and docs.absolute() != Path("data/docs").absolute():
+    if historical:
+        from .historical import require_original
+
+        require_original(questions, docs)
+    if (questions.absolute() == Path("eval/questions.jsonl").absolute()
+            and docs.absolute() != Path("data/docs").absolute()):
         raise ValueError("wrong reference corpus")
     cases = load_cases(questions, docs)
     context = AccessContext(role="employee")
@@ -173,8 +194,8 @@ def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Ob
     for number, case in enumerate(cases, 1):
         if case is None:
             raise ValueError("invalid evaluation case")
-        ref = _reference(number, case, public, regression)
         snapshot = retrieve(docs, case.question)
+        ref = _reference(number, case, public, historical=historical)
         if not snapshot.blocked and {d.source: d.text for d in snapshot.documents} != public:
             raise ValueError("corpus changed during comparison")
         rank = evidence_rank(case, snapshot, ref)
@@ -182,7 +203,7 @@ def experiment(docs: Path, questions: Path, *, profile: bool = False) -> list[Ob
         costs: dict[Mode, Phase] = {}
         for mode in MODES:
             variants[mode] = compare(docs, number, case, snapshot, ref, mode,
-                                     regression=regression)
+                                     historical=historical)
             if profile:
                 costs[mode] = measure(partial(prepare, snapshot, mode))
         records.append(Observation(variants=variants, costs=costs, evidence_rank=rank))

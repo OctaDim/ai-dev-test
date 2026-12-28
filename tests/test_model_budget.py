@@ -308,3 +308,37 @@ def test_no_retry_for_ambiguous_or_forbidden_operation(retry_clock, error):
     with pytest.raises(type(error)):
         llm.ModelBudget().call("generator", fail)
     assert calls == [300] and not pauses
+
+
+@pytest.mark.parametrize("elapsed, expected", [(2, [300]), (0.5, [300, 0.5])])
+def test_review_assembly_is_charged_before_sending(
+    retry_clock, monkeypatch, permit_models, elapsed, expected,
+):
+    from app import judge
+    from app.settings import ModelSettings
+
+    current, pauses = retry_clock
+    permit_models("https://unused.invalid/v1", "https://review.invalid/v1")
+    monkeypatch.setattr(llm, "JUDGE", ModelSettings(
+        base_url="https://review.invalid/v1", model="fixture", api_key="",
+    ))
+    monkeypatch.setattr(llm, "confirm", None)
+    monkeypatch.setattr(judge, "INSTRUCTION", "Review")
+    build = judge.Candidate.build
+    sends = []
+
+    def assemble(prompt, answer):
+        current[0] += elapsed
+        return build(prompt, answer)
+
+    def send(req, remaining):
+        sends.append(remaining)
+        if len(sends) == 1:
+            current[0] += 299
+        return io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    monkeypatch.setattr(judge.Candidate, "build", staticmethod(assemble))
+    monkeypatch.setattr(llm, "transport", send)
+    with pytest.raises(ValueError, match="^response preparation failed$"):
+        rag.RAG().ask("Линза")
+    assert sends == expected and not pauses

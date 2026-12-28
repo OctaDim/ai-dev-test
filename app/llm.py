@@ -175,7 +175,7 @@ def configured() -> bool:
 MAX_BODY_BYTES = 1_048_576
 
 
-def _read_body(stream: BinaryIO, deadline: float) -> bytearray:
+def _read_body(stream: BinaryIO | HTTPError, deadline: float) -> bytearray:
     headers = getattr(stream, "headers", None)
     length = headers.get("Content-Length") if headers else None
     expected = None
@@ -203,6 +203,16 @@ def unique_fields(items: list[tuple[str, object]]) -> dict[str, object]:
     if len(record) != len(items):
         raise ValueError("duplicate field")
     return record
+
+
+def _consume(stream: BinaryIO | HTTPError, deadline: float) -> bytearray:
+    # A response has already started. Even a transient socket error at this
+    # point cannot establish that the request was never executed.
+    try:
+        with stream:
+            return _read_body(stream, deadline)
+    except OSError:
+        raise ValueError("interrupted model response") from None
 
 
 def request_model(
@@ -243,9 +253,18 @@ def request_model(
     timeout = deadline - monotonic()
     if timeout <= 0:
         raise TimeoutError("model deadline exceeded")
-    with send(req, timeout) as stream:
-        raw = _read_body(stream, deadline)
-    return Response.model_validate_json(raw).choices[0].message.content
+    try:
+        stream = send(req, timeout)
+    except HTTPError as error:
+        # A retryable status is not permission to ignore an oversized response.
+        _consume(error, deadline)
+        raise
+    raw = _consume(stream, deadline)
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError):
+        raise ValueError("invalid model response") from None
+    return Response.model_validate(data).choices[0].message.content
 
 
 def complete(prompt: str, budget: ModelBudget | None = None) -> str:

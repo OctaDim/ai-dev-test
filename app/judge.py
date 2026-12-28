@@ -148,6 +148,7 @@ def decide(raw: str, prompt: llm.Prompt, answer: str) -> Decision:
 
 
 def review(prompt: llm.Prompt, answer: str, seconds: float) -> Decision:
+    deadline = llm.monotonic() + seconds
     if not INSTRUCTION:
         raise ValueError("review unavailable")
     candidate = Candidate.build(prompt, answer)
@@ -155,4 +156,7 @@ def review(prompt: llm.Prompt, answer: str, seconds: float) -> Decision:
         llm.Message(role="system", content=INSTRUCTION),
         llm.Message(role="user", content=candidate.model_dump_json()),
     )
-    return decide(llm.request_model("judge", messages, seconds), prompt, answer)
+    remaining = deadline - llm.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("review deadline exceeded")
+    return decide(llm.request_model("judge", messages, remaining), prompt, answer)

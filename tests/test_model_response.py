@@ -93,3 +93,70 @@ def test_response_body_size_at_transport_boundary(setup, monkeypatch, capsys, in
 def test_invalid_or_truncated_body_is_not_accepted(length):
     with pytest.raises(ValueError):
         llm._read_body(Stream(b"{}", length), llm.monotonic() + 10)
+
+
+@pytest.mark.parametrize("index", [0, 1], ids=["writer", "reviewer"])
+@pytest.mark.parametrize("fault", [
+    "partial", "error_limit", "error_without_length", "slow_read", "empty", "malformed",
+    "ambiguous", "blank", "transient",
+])
+def test_bad_response_never_reuses_a_candidate_or_retries_a_lost_result(
+    setup, monkeypatch, capsys, index, fault,
+):
+    from errno import EHOSTUNREACH
+    from urllib.error import HTTPError
+
+    now = [0.0]
+    pauses = []
+    streams = []
+    valid = b'{"choices":[{"message":{"content":"ok"}}]}'
+    monkeypatch.setattr(llm, "monotonic", lambda: now[0])
+    monkeypatch.setattr(llm, "sleep", pauses.append)
+
+    class FailedRead(Stream):
+        def read(self, size=-1):
+            if fault == "slow_read":
+                now[0] += 301
+            if fault == "partial" and self.consumed:
+                raise OSError(EHOSTUNREACH, "TEST_BODY")
+            return super().read(size)
+
+    def send(request, remaining):
+        if index != len(streams):
+            result = Stream(valid, None)
+            streams.append(result)
+            return result
+        if fault in ("error_limit", "error_without_length", "transient"):
+            length = LIMIT + 1 if fault == "error_limit" else None
+            body = b"busy" if fault == "transient" else b"x" * (LIMIT + 1)
+            result = Stream(body, length)
+            streams.append(result)
+            raise HTTPError(request.full_url, 503, "busy", result.headers, result)
+        body = {
+            "partial": b'{"choices":',
+            "empty": b"",
+            "malformed": b"TEST_BODY",
+            "blank": valid.replace(b'"ok"', b'"  "'),
+            "ambiguous": b'{"choices":[],' + valid[1:],
+        }.get(fault, valid)
+        result = FailedRead(body, None)
+        streams.append(result)
+        return result
+
+    monkeypatch.setattr(llm, "transport", send)
+    if fault == "transient":
+        runpy.run_module("app.cli", run_name="__main__")
+        out, err = capsys.readouterr()
+        assert out.startswith("ok\n\nНайденные источники") and not err
+        assert pauses == [3] and len(streams) == 3
+    else:
+        with pytest.raises(SystemExit) as error:
+            runpy.run_module("app.cli", run_name="__main__")
+        assert error.value.code == "Техническая ошибка обработки запроса."
+        assert capsys.readouterr() == ("", "")
+        assert not pauses and len(streams) == index + 1
+    assert all(stream.closed for stream in streams)
+    if fault == "error_limit":
+        assert streams[index].consumed == 0
+    if fault == "error_without_length":
+        assert streams[index].consumed == LIMIT + 1

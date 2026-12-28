@@ -1,6 +1,7 @@
 """Authorization of an assembled model request. No grants are configured by default."""
 from ipaddress import ip_address
 import ssl
+from time import monotonic
 from typing import BinaryIO, Literal
 from urllib.parse import unquote, urlsplit
 from urllib.request import (
@@ -66,7 +67,11 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def post(request: Request, timeout: float) -> BinaryIO:
     """One direct request. Neither proxies from the environment nor redirects are used."""
+    deadline = monotonic() + timeout
     opener = build_opener(
         ProxyHandler({}), _NoRedirect(), HTTPSHandler(context=ssl.create_default_context()),
     )
-    return opener.open(request, timeout=timeout)
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise TimeoutError("model deadline exceeded")
+    return opener.open(request, timeout=remaining)

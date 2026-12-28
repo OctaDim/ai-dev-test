@@ -15,9 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from .access import Contract
 from .delivery import DeliveryDenied, Permit, Role, authorize
 from .generator_prompt import RULES as RULES
-from .settings import load_settings
+from .settings import startup_settings
 
-_settings = load_settings()
+_settings = startup_settings()
 BASE_URL = _settings.generator.base_url
 MODEL = _settings.generator.model
 API_KEY = _settings.generator.api_key.get_secret_value()

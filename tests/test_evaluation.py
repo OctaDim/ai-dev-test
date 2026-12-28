@@ -741,3 +741,23 @@ def test_source_checks_reject_recording_and_incompatible_flags(sample):
         assert result.returncode == 2 and not result.stdout
     assert not (sample / "eval/runs").exists()
     assert not (sample / "eval/results.json").exists()
+
+
+def test_changed_chunk_size_cannot_be_mistaken_for_reproduction(sample, monkeypatch):
+    from argparse import Namespace
+
+    from app import ingest
+    from eval import history, run_eval
+
+    monkeypatch.chdir(sample)
+    args = Namespace(dataset="regression", record=True, measure=True, baseline=None, accepted=None)
+    old = run_eval.run(args)
+    history.save(old.model_dump_json())
+    monkeypatch.setattr(ingest, "CHUNK_SIZE", old.chunk_size + 1)
+    changed = run_eval.run(args)
+    assert changed.chunk_size == old.chunk_size + 1
+    with pytest.raises(history.Incomparable):
+        history.compare(changed, old)
+    args.baseline = args.accepted = old.run_id
+    with pytest.raises(history.Incomparable):
+        run_eval.run(args)

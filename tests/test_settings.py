@@ -93,3 +93,53 @@ def test_restart_uses_project_root_and_respects_explicit_empty_values(tmp_path):
     )
     assert cli.returncode and not cli.stdout
     assert cli.stderr.decode().strip() == "Техническая ошибка обработки запроса."
+
+
+@pytest.mark.parametrize("value", ["", "0", "-1", "2.5", "1e3", "bad-setting", "1_000"])
+def test_invalid_chunk_size_stops_startup_without_disclosing_input(tmp_path, value):
+    path = tmp_path / ".env"
+    path.write_text("CHUNK_SIZE=" + value)
+    with pytest.raises(ValueError, match="^invalid CHUNK_SIZE"):
+        settings.load_settings(path, {})
+    assert settings.load_settings(path, {"CHUNK_SIZE": "200"}).chunk_size == 200
+    with pytest.raises(ValueError, match="^invalid CHUNK_SIZE"):
+        settings.load_settings(path, {"CHUNK_SIZE": value})
+
+
+def test_chunk_size_at_startup_and_exact_document_reconstruction(tmp_path):
+    root = tmp_path / "project"
+    shutil.copytree(Path(__file__).resolve().parents[1] / "app", root / "app",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (root / "config").mkdir()
+    shutil.copy(Path(__file__).resolve().parents[1] / "config/prompt_injection.toml", root / "config")
+    local = root / ".env"
+    (tmp_path / ".env").write_text("CHUNK_SIZE=97\n")
+
+    def lengths(**overrides):
+        process = subprocess.run(
+            [sys.executable, "-B", "-c", (
+                "from app.ingest import chunk, CHUNK_SIZE\n"
+                "text = 'я' * 401\n"
+                "rows = chunk(dict(source='a.md', text=text, acl='public'))\n"
+                "assert ''.join(row['text'] for row in rows) == text\n"
+                "assert all(row['acl']=='public' and row['source']=='a.md' for row in rows)\n"
+                "print(CHUNK_SIZE, len(rows), len(rows[-1]['text']))"
+            )], env=dict(PATH=os.environ["PATH"], PYTHONPATH=str(root), **overrides),
+            cwd=tmp_path, capture_output=True, timeout=10,
+        )
+        assert process.returncode == 0 and not process.stderr
+        return process.stdout
+
+    assert lengths() == b"200 3 1\n"
+    local.write_text("CHUNK_SIZE=150\n")
+    assert lengths() == b"150 3 101\n"
+    assert lengths(CHUNK_SIZE="100") == b"100 5 1\n"
+    assert lengths() == b"150 3 101\n"
+    local.write_text("CHUNK_SIZE=0\n")
+    process = subprocess.run(
+        [sys.executable, "-B", "-m", "app.cli", "Пример"],
+        env=dict(PATH=os.environ["PATH"], PYTHONPATH=str(root)), cwd=tmp_path,
+        capture_output=True, timeout=10,
+    )
+    assert process.returncode and not process.stdout
+    assert process.stderr.decode().strip() == "Техническая ошибка обработки запроса."

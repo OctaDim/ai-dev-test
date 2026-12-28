@@ -1,6 +1,7 @@
 """Local model settings. Read once on startup, never search the working directory."""
 
 from collections.abc import Mapping
+from functools import cache
 import os
 from pathlib import Path
 import re
@@ -49,6 +50,14 @@ class ModelSettings(Contract):
 class Settings(Contract):
     generator: ModelSettings
     judge: ModelSettings
+    chunk_size: int = Field(default=200, gt=0)
+
+    @field_validator("chunk_size", mode="before")
+    @classmethod
+    def positive_size(cls, value: object) -> object:
+        if isinstance(value, str) and value.isascii() and value.isdecimal():
+            return int(value)
+        return value
 
 
 def _read_file(path: Path) -> dict[str, str]:
@@ -97,4 +106,19 @@ def load_settings(path: Path = ROOT_ENV, env: Mapping[str, str] = os.environ) ->
             name = str(field[0]).upper() if field else "MODEL"
             raise ValueError(f"invalid model setting {prefix}_{name}") from None
 
-    return Settings(generator=role("LLM"), judge=role("JUDGE"))
+    generator, judge = role("LLM"), role("JUDGE")
+    size = env.get("CHUNK_SIZE", values.get("CHUNK_SIZE"))
+    if size is None:
+        return Settings(generator=generator, judge=judge)
+    try:
+        return Settings.model_validate({
+            "generator": generator, "judge": judge, "chunk_size": size,
+        })
+    except ValidationError:
+        raise ValueError("invalid CHUNK_SIZE: expected a positive integer") from None
+
+
+@cache
+def startup_settings() -> Settings:
+    """Use one immutable set of effective values across ingestion and model calls."""
+    return load_settings()

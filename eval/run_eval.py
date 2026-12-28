@@ -229,11 +229,13 @@ def run(args: argparse.Namespace) -> history.Run:
     )
     comparisons: history.Comparisons = {}
     if args.baseline is not None:
-        baseline = history.compare(report, history.reference(args.baseline, conditions))
+        baseline = history.compare(
+            report, history.reference(args.baseline, conditions, ingest.CHUNK_SIZE)
+        )
         accepted = baseline
         if args.accepted != args.baseline:
             accepted = history.compare(
-                report, history.reference(args.accepted, conditions)
+                report, history.reference(args.accepted, conditions, ingest.CHUNK_SIZE)
             )
         comparisons = {"baseline": baseline, "accepted": accepted}
     measurements = profile(build, cases) if args.measure or replies is not None else None

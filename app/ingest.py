@@ -5,8 +5,9 @@ from pydantic import ValidationError
 
 from .access import AccessContext, Document, Fragment, read_metadata
 from .safety import checked_text
+from .settings import startup_settings
 
-CHUNK_SIZE = 200  # символов
+CHUNK_SIZE = startup_settings().chunk_size
 
 
 class DocumentReadError(RuntimeError):

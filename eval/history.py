@@ -191,7 +191,9 @@ class Run(Report):
 
 
 def compare(current: Report, previous: Run) -> Comparison:
-    if isinstance(current, Run) and current.conditions != previous.conditions:
+    if isinstance(current, Run) and (
+        current.conditions != previous.conditions or current.chunk_size != previous.chunk_size
+    ):
         raise Incomparable
     if len(current.cases) != len(previous.cases):
         raise Incomparable
@@ -247,14 +249,15 @@ def compare(current: Report, previous: Run) -> Comparison:
     )
 
 
-def reference(run_id: str, expected: Conditions) -> Run:
+def reference(run_id: str, expected: Conditions, chunk_size: int) -> Run:
     if not re.fullmatch(RUN_ID_PATTERN, run_id) or RUNS.is_symlink():
         raise Incomparable
     path = RUNS / (run_id + ".json")
     if path.is_symlink():
         raise Incomparable
     run = Run.model_validate_json(path.read_bytes())
-    if run.run_id != run_id or run.conditions != expected or run.incomplete:
+    if (run.run_id != run_id or run.conditions != expected
+            or run.chunk_size != chunk_size or run.incomplete):
         raise Incomparable
     return run
 

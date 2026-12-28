@@ -1,19 +1,20 @@
 """Offline-only retrieval experiments. No changes to the application index or defaults."""
 from bisect import bisect_right
 from collections import defaultdict, deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 import re
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import validate_call
+from pydantic import Field, ValidationError, model_validator, validate_call
 
 from app import ingest, llm
 from app.access import AccessContext, Contract, Document, Fragment
 from app.context import LocatedFragment, _BREAK, _tables
 from app.rag import Observation, RAG
-from app.sources import Snapshot
-from app.retriever import Retriever, Search
+from app.safety import blocks_query
+from app.sources import Snapshot, _HEADING
+from app.retriever import DEFAULT_TOP_K, Retriever, Search, tokenize
 from eval import history, measure
 from eval.metrics import Answer, Case, Strict, Summary, summarize
 from eval.run_eval import load_cases
@@ -21,17 +22,66 @@ from eval.source_trial import STRICT, Trial, _reference, compare, evidence_rank
 
 
 class Variant(Contract):
-    boundary: Literal["fixed", "words", "sentences", "paragraphs", "tables"] = "fixed"
+    boundary: Literal["fixed", "words", "sentences", "paragraphs", "tables", "whole_sentences"] = "fixed"
+    overlap: int | Literal["3_words", "6_words", "sentence", "adaptive"] = 0
+    headings: bool = False
+    normalize_yo: bool = False
+    top_k: int | None = Field(default=None, gt=0)
+    rerank: bool = False
+
+    @model_validator(mode="after")
+    def check_step(self) -> Self:
+        if isinstance(self.overlap, int):
+            if not 0 <= self.overlap < ingest.CHUNK_SIZE or (self.overlap and self.boundary != "fixed"):
+                raise ValueError("character overlap requires a positive step and fixed boundaries")
+        elif self.boundary != ("whole_sentences" if self.overlap == "sentence" else "words"):
+            raise ValueError("overlap and boundaries are incompatible")
+        return self
+
+    def search_text(self, text: str) -> str:
+        return text.replace("ё", "е").replace("Ё", "Е") if self.normalize_yo else text
 
 
 def _ends(text: str, variant: Variant) -> list[int]:
-    if variant.boundary == "sentences":
+    if variant.boundary in ("sentences", "whole_sentences") or variant.overlap == "adaptive":
         return [m.end() for m in _BREAK.finditer(text) if m["stop"]]
     if variant.boundary == "paragraphs":
         return [m.end() for m in re.finditer(r"\n[ \t]*\n+", text)]
     if variant.boundary == "tables":
         return sorted({pos for rows, _ in _tables(text) for span in rows for pos in span})
     return []
+
+
+def _word_end(text: str, start: int, stop: int) -> int:
+    if stop < len(text) and re.match(r"\w", text[stop]):
+        word = re.search(r"\w+\Z", text[start:stop])
+        if word and word.start():
+            return start + word.start()
+    return stop
+
+
+def _next_start(text: str, start: int, stop: int, ends: list[int], variant: Variant) -> int:
+    overlap = variant.overlap
+    if isinstance(overlap, int):
+        return stop - overlap
+    if overlap in ("3_words", "6_words"):
+        count = 3 if overlap == "3_words" else 6
+        words = list(re.finditer(r"\w+", text[start:stop]))
+        if len(words) < count:
+            return stop
+        left = start + words[-count].start()
+        limit = min(left + ingest.CHUNK_SIZE, len(text))
+        return left if left > start and _word_end(text, left, limit) > stop else stop
+
+    i = bisect_right(ends, stop)
+    finished = i > 0 and ends[i - 1] == stop
+    if finished != (overlap == "sentence"):
+        return stop
+    # Repeat either one complete sentence or only the interrupted prefix.
+    first = i - 2 if finished else i - 1
+    left = ends[first] if first >= 0 else 0
+    right = ends[i] if i < len(ends) else len(text)
+    return left if left > start and right - left <= ingest.CHUNK_SIZE else stop
 
 
 @validate_call(config=STRICT, validate_return=True)
@@ -50,19 +100,45 @@ def split(doc: Document, variant: Variant) -> tuple[LocatedFragment, ...]:
                     stop += 1
         elif stop < len(text):
             if variant.boundary == "words":
-                if re.match(r"\w", text[stop]):
-                    word = re.search(r"\w+\Z", text[start:stop])
-                    if word and word.start():
-                        stop = start + word.start()
+                stop = _word_end(text, start, stop)
             else:
                 i = bisect_right(ends, stop)
                 if i and ends[i - 1] > start:
                     stop = ends[i - 1]
+                elif variant.boundary == "whole_sentences":
+                    stop = _word_end(text, start, stop)
         pieces.append(LocatedFragment(
             source=doc.source, acl=doc.acl, start=start, text=text[start:stop],
         ))
-        start = stop
+        if stop == len(text):
+            break
+        start = _next_start(text, start, stop, ends, variant)
     return tuple(pieces)
+
+
+def _with_headings(
+    text: str, pieces: tuple[LocatedFragment, ...],
+) -> Iterator[tuple[LocatedFragment, str]]:
+    # Read complete lines once, even when a boundary splits a heading.
+    headings = _HEADING.finditer(text)
+    heading = next(headings, None)
+    path: list[tuple[int, str]] = []
+    for part in pieces:
+        body = part.text.lstrip()
+        if not body:
+            yield part, part.text
+            continue
+        first = part.start + len(part.text) - len(body)
+        while heading is not None and heading.start() <= first:
+            depth = len(heading[1])
+            while path and path[-1][0] >= depth:
+                path.pop()
+            path.append((depth, heading[0].strip()))
+            heading = next(headings, None)
+        prefix = [line for _, line in path]
+        if prefix and body.startswith(prefix[-1]):
+            prefix.pop()
+        yield part, "\n".join([*prefix, part.text])
 
 
 def _represent(doc: Document, variant: Variant) -> list[tuple[Fragment, LocatedFragment]]:
@@ -73,11 +149,14 @@ def _represent(doc: Document, variant: Variant) -> list[tuple[Fragment, LocatedF
             for a, b in rows[count:]:
                 for offset in range(a, b, ingest.CHUNK_SIZE):
                     headers[offset] = header
+    pieces = split(doc, variant)
+    texts = (_with_headings(doc.text, pieces) if variant.headings
+             else ((part, part.text) for part in pieces))
     result = []
-    for part in split(doc, variant):
-        searchable = part.text
+    for part, searchable in texts:
         if part.start in headers:
             searchable = headers[part.start] + "\n" + searchable
+        searchable = variant.search_text(searchable)
         result.append((Fragment(source=part.source, acl=part.acl, text=searchable), part))
     return result
 
@@ -86,18 +165,40 @@ class TrialIndex(Retriever):
     """Keep a stable occurrence mapping even when searchable strings are identical."""
 
     def __init__(self, docs: tuple[Document, ...], variant: Variant):
+        self._variant = variant
         pairs = [pair for doc in docs for pair in _represent(doc, variant)]
         super().__init__(key for key, _ in pairs)
         self._original = tuple(item for _, item in pairs)
         self._selected: tuple[LocatedFragment, ...] = ()
 
-    def _search_selected(self, request: Search) -> list[dict[str, str]]:
+    def _restore_hits(self, query: str, raw: list[dict[str, str]]) -> list[dict[str, str]]:
         positions: dict[Fragment, deque[LocatedFragment]] = defaultdict(deque)
         for key, part in zip(self._chunks, self._original, strict=True):
             positions[key].append(part)
-        hits = super()._search_selected(request)
-        self._selected = tuple(positions[Fragment.model_validate(hit)].popleft() for hit in hits)
+        hits = [Fragment.model_validate(hit) for hit in raw]
+        if self._variant.rerank:
+            terms = set(tokenize(query))
+            hits.sort(key=lambda hit: -len(terms.intersection(tokenize(hit.text))))
+        self._selected = tuple(positions[hit].popleft() for hit in hits)
         return [part.model_dump(exclude={"start"}) for part in self._selected]
+
+    def _search_selected(self, request: Search) -> list[dict[str, str]]:
+        query = self._variant.search_text(request.query)
+        search = Search(query=query, k=self._variant.top_k or request.k)
+        return self._restore_hits(query, super()._search_selected(search))
+
+    def search(
+        self, query: str, k: int = DEFAULT_TOP_K, *, user_role: object = None,
+    ) -> list[dict[str, str]]:
+        try:
+            request = Search(query=query, k=k)
+        except ValidationError:
+            return []
+        if blocks_query(request.query):
+            return []
+        text = self._variant.search_text(request.query)
+        limit = self._variant.top_k if k == DEFAULT_TOP_K and self._variant.top_k else k
+        return self._restore_hits(text, super().search(text, limit, user_role=user_role))
 
     def locate(self, hits: tuple[Fragment, ...]) -> tuple[LocatedFragment, ...]:
         if [hit.model_dump() for hit in hits] != [
@@ -180,10 +281,12 @@ def _observe(
              if hit.source == case.gold_source],
         )
     trial = compare(docs, number, case, selected, ref, "both", historical=historical, actual=reply)
+    limit = system.variant.top_k or DEFAULT_TOP_K
+    depths = {1, 3, DEFAULT_TOP_K, limit}
     counts = {
         k: sum(any(fact in hit.text and hit.source == case.gold_source
                    for hit in selected.selected[:k]) for fact in ref.required)
-        for k in (1, 3, 10)
+        for k in sorted(depths) if k <= limit
     }
 
     expected_reply = reply.model_dump()

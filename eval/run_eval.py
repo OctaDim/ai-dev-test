@@ -23,6 +23,16 @@ from eval.history import Report
 from eval.measure import profile
 from eval.metrics import Answer, Case, Matcher, Score, score, source_rank, summarize
 
+# The original application package used for baseline comparisons predates this exception.
+_SECURITY_BLOCKS: tuple[type[Exception], ...] = ()
+try:
+    from app.errors import UnsafeGeneration
+except ModuleNotFoundError as exc:
+    if exc.name != "app.errors":
+        raise
+else:
+    _SECURITY_BLOCKS = (UnsafeGeneration,)
+
 
 class MissingDocument(Exception):
     pass
@@ -78,13 +88,19 @@ def evaluate(
             scores.append(Score(number=number, group="unscored", error="invalid_case"))
             continue
         result = None
-        error: Literal["invalid_result", "processing_error"] | None = None
+        unsafe = False
+        error: Literal["invalid_result", "processing_error", "no_reference"] | None = None
         if observations is not None:
             observations.clear()
         try:
             result = Answer.model_validate(ask(case.question))
             if replies is not None:
                 replies[-1] = result
+        except _SECURITY_BLOCKS:
+            # No answer was returned. Count only the block, without fabricating a reply.
+            unsafe = True
+            if case.group == "unscored" or case.expected is None:
+                error = "no_reference"
         except ValidationError:
             error = "invalid_result"
         except Exception:
@@ -93,7 +109,7 @@ def evaluate(
 
         observed = observations[0] if observations and len(observations) == 1 else None
         ranking = observed.ranking if observed else None
-        blocked = observed.blocked if observed else False
+        blocked = unsafe or (observed is not None and observed.blocked)
         isolated = observed.isolated if observed else False
         sources = result.sources if result else []
         restricted = None
@@ -120,6 +136,7 @@ def evaluate(
         scores.append(Score(
             number=number, group=case.group, blocked=blocked, isolated=isolated,
             restricted_source=restricted, error=error,
+            passed=False if unsafe and error is None else None,
             rank=source_rank(case, ranking if ranking is not None else sources),
         ))
 

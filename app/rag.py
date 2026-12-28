@@ -62,6 +62,11 @@ class RAG:
         return result.model_dump()
 
     def ask(self, question, user_role=None):
+        """Show ranked excerpts from permitted documents when running offline.
+
+        With models configured, a confirmed answer precedes the same excerpts.
+        Refusals and blocked requests have no sources.
+        """
         context = access.resolve(user_role)
         if context is None:
             return self._reply(Observation(blocked=True))

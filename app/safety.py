@@ -47,30 +47,33 @@ def _spans(text: str):
     return sorted(results)
 
 
-def _commands(text: str):
-    # Keep a mapping back to the source. Normalization may change length.
+def _normalize(text: str) -> str:
     normalized = unicodedata.normalize("NFKC", text).casefold()
-    normalized = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
+    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
+
+
+def _commands(text: str):
+    normalized = _normalize(text)
     spans = _spans(normalized)
     if not spans:
         return
     if len(normalized) == len(text) and normalized == text.lower():
         yield from spans
         return
-    # If positions are ambiguous, quarantine the entire paragraph around
-    # the match rather than estimating boundaries in the original text.
-    parts = []
-    offsets = []
-    for i, char in enumerate(text):
-        if unicodedata.category(char) != "Cf":
-            part = unicodedata.normalize("NFKC", char).casefold()
-            parts.append(part)
-            offsets.extend([i] * len(part))
-    if "".join(parts) != normalized:
+    # Keep combining characters with their base. Map matches outwards to
+    # whole tokens, preserving individual whitespace and paragraph breaks.
+    bounds: list[tuple[int, int]] = []
+    for token in re.finditer(r"\S+|\s", text):
+        part = _normalize(token[0])
+        if not normalized.startswith(part, len(bounds)):
+            yield 0, len(text)
+            return
+        bounds.extend([token.span()] * len(part))
+    if len(bounds) != len(normalized):
         yield 0, len(text)
         return
     for start, end in spans:
-        yield offsets[start], offsets[end - 1] + 1
+        yield bounds[start][0], bounds[end - 1][1]
 
 
 @validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True), validate_return=True)

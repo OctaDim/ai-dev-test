@@ -1,0 +1,73 @@
+"""Authorization of an assembled model request. No grants are configured by default."""
+from ipaddress import ip_address
+import ssl
+from typing import BinaryIO, Literal
+from urllib.parse import unquote, urlsplit
+from urllib.request import (
+    HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener,
+)
+
+from .access import Contract
+
+Role = Literal["generator", "judge"]
+Category = Literal["instructions", "question", "fragments", "answer", "reference", "required_facts"]
+
+
+class DeliveryDenied(PermissionError):
+    """No permission for this model request."""
+
+
+class Permit(Contract):
+    role: Role
+    endpoint: str
+    fields: frozenset[Category]
+
+
+def _loopback(host: str | None) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host or "").is_loopback
+    except ValueError:
+        return False
+
+
+def authorize(
+    permits: tuple[Permit, ...], role: Role, endpoint: str, fields: set[str],
+    keys: tuple[str, ...],
+) -> None:
+    # Do not combine partial grants, even for different roles on a shared service.
+    if not any(
+        grant.role == role and grant.endpoint == endpoint and grant.fields.issuperset(fields)
+        for grant in map(Permit.model_validate, permits)
+    ):
+        raise DeliveryDenied("model delivery not authorized")
+    url = urlsplit(endpoint)
+    if not url.hostname or url.username is not None or url.password is not None or (
+        url.scheme != "https" and not (url.scheme == "http" and _loopback(url.hostname))
+    ):
+        raise DeliveryDenied("invalid model endpoint")
+    current = endpoint
+    for _ in range(3):
+        if (any(key and key in current for key in keys)
+                or any(c in current for c in "?#\\")
+                or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in current)):
+            raise DeliveryDenied("unsafe model endpoint")
+        decoded = unquote(current)
+        if current == decoded:
+            return
+        current = decoded
+    raise DeliveryDenied("ambiguous model endpoint")
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def post(request: Request, timeout: float) -> BinaryIO:
+    """One direct request. Neither proxies from the environment nor redirects are used."""
+    opener = build_opener(
+        ProxyHandler({}), _NoRedirect(), HTTPSHandler(context=ssl.create_default_context()),
+    )
+    return opener.open(request, timeout=timeout)

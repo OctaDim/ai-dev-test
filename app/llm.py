@@ -5,13 +5,14 @@ from errno import EHOSTUNREACH, ENETUNREACH
 from socket import EAI_AGAIN, gaierror
 from threading import Thread
 from time import monotonic, sleep, time
-from typing import BinaryIO, Literal, TypeVar
+from typing import Annotated, BinaryIO, Literal, TypeVar
 from urllib.error import HTTPError, URLError
 import urllib.request
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .access import Contract
+from .delivery import DeliveryDenied, Permit, Role, authorize
 from .generator_prompt import RULES as RULES
 from .settings import load_settings
 
@@ -24,7 +25,6 @@ JUDGE = _settings.judge
 MODEL_SECONDS = 300.0
 MAX_REPEATS = 1
 RETRY_SECONDS = 3.0
-Role = Literal["generator", "judge"]
 _T = TypeVar("_T")
 
 
@@ -104,9 +104,34 @@ class ModelBudget:
         return value
 
 
+Text = Annotated[str, Field(pattern=r"\S")]
+
+
 class Prompt(Contract):
     question: str = Field(pattern=r"\S")
-    fragments: tuple[str, ...] = Field(min_length=1)
+    fragments: tuple[Text, ...] = Field(min_length=1)
+
+
+class Fragment(Contract):
+    fragment_id: int = Field(ge=1)
+    text: Text
+
+
+class Candidate(Contract):
+    question: Text
+    answer: Text
+    fragments: tuple[Fragment, ...] = Field(min_length=1)
+
+    @classmethod
+    def build(cls, prompt: Prompt, answer: str) -> "Candidate":
+        return cls(question=prompt.question, answer=answer, fragments=tuple(
+            Fragment(fragment_id=i, text=text) for i, text in enumerate(prompt.fragments, 1)
+        ))
+
+
+class StudyInput(Candidate):
+    reference: Text | None = None
+    required_facts: tuple[Text, ...] = ()
 
 
 class Message(Contract):
@@ -137,6 +162,7 @@ class Response(BaseModel):
 
 # A configured URL is not authorization to send a question or its sources.
 # Only isolated tests supply a transport. They may substitute a simulated review.
+permits: tuple[Permit, ...] = ()
 transport: Callable[[urllib.request.Request, float], BinaryIO] | None = None
 confirm: Callable[[Prompt, str, float], bool] | None = None
 
@@ -186,14 +212,21 @@ def request_model(
         raise ValueError("model not configured")
     request = Completion(model=model, messages=messages)
     body = request.model_dump_json().encode()
-    Completion.model_validate_json(body)
+    parsed = Completion.model_validate_json(body)
+    system, user = parsed.messages
+    if parsed != request or system.role != "system" or user.role != "user":
+        raise ValueError("invalid serialized request")
+    payload = (Prompt if role == "generator" else StudyInput).model_validate_json(user.content)
+    endpoint = address + "/chat/completions"
+    authorize(permits, role, endpoint, {"instructions", *payload.model_fields_set},
+              (API_KEY, JUDGE.api_key.get_secret_value()))
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = "Bearer " + key
-    req = urllib.request.Request(address + "/chat/completions", body, headers)
+    req = urllib.request.Request(endpoint, body, headers)
     send = transport
     if send is None:
-        raise PermissionError("model transport not authorized")
+        raise DeliveryDenied("model transport not authorized")
     timeout = deadline - monotonic()
     if timeout <= 0:
         raise TimeoutError("model deadline exceeded")

@@ -4,15 +4,11 @@ from typing import Literal
 from pydantic import Field, ValidationError
 
 from app import llm
+from app.llm import StudyInput as StudyInput
 from app.errors import INSUFFICIENT
 from app.judge import Candidate, PROMPTS, Review, Text, load_instruction, parse_object
 
 INSTRUCTION = load_instruction(PROMPTS / "judge.experimental.md")
-
-
-class StudyInput(Candidate):
-    reference: Text | None = None
-    required_facts: tuple[Text, ...] = ()
 
 
 class Assessment(Review):

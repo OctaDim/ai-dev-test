@@ -484,7 +484,8 @@ def test_generation_failure_preserves_search_rank(sample, monkeypatch):
 
 
 @pytest.fixture
-def model_exchange(monkeypatch):
+def model_exchange(monkeypatch, permit_models):
+    permit_models("https://generator.invalid", "https://judge.invalid")
     from app import judge, llm
     from app.settings import ModelSettings
 

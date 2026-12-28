@@ -133,7 +133,7 @@ def test_unreachable_model_does_not_fabricate_an_answer(monkeypatch):
     monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
     monkeypatch.setattr(llm.urllib.request, "urlopen", unavailable)
     with pytest.raises(URLError, match="offline"):
-        llm.complete("Test")
+        llm.complete(llm.Prompt(question="Test", fragments=("Fixture",)).model_dump_json())
 
 
 def test_importing_cli_has_no_output(workspace, capsys):

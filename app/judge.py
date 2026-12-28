@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import ConfigDict, Field, ValidationError
 
 from . import llm
+from .llm import Candidate as Candidate, Fragment as Fragment
 from .access import Contract
 from .errors import INSUFFICIENT, UnsafeGeneration
 from .safety import blocks_query
@@ -151,23 +152,6 @@ def decide(raw: str, prompt: llm.Prompt, answer: str) -> Decision:
             or review.unsupported_claims or not review.evidence):
         raise ValueError("inconsistent approval")
     return Decision.ALLOW
-
-
-class Fragment(Contract):
-    fragment_id: int = Field(ge=1)
-    text: Text
-
-
-class Candidate(Contract):
-    question: Text
-    answer: Text
-    fragments: tuple[Fragment, ...] = Field(min_length=1)
-
-    @classmethod
-    def build(cls, prompt: llm.Prompt, answer: str) -> "Candidate":
-        return cls(question=prompt.question, answer=answer, fragments=tuple(
-            Fragment(fragment_id=i, text=text) for i, text in enumerate(prompt.fragments, 1)
-        ))
 
 
 def review(prompt: llm.Prompt, answer: str, seconds: float) -> Decision:

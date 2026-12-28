@@ -92,7 +92,8 @@ def test_inconsistent_or_missing_reason(judge, data, answer):
     ("В мае", {"context": "insufficient", "reason": "Пропуск"}, rag.INSUFFICIENT),
     ("В мае", {}, None),
 ])
-def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, expected):
+def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, expected, permit_models):
+    permit_models("https://writer.invalid", "https://reader.invalid")
     (tmp_path / "plant.md").write_text("---\naccess: public\n---\n" + TEXT)
     calls = []
 

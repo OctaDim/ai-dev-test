@@ -23,9 +23,30 @@ def offline(monkeypatch):
 
 
 @pytest.fixture
-def simulated_models(offline, monkeypatch):
+def permit_models(monkeypatch):
+    """Authorize only the named synthetic endpoints and the working request fields."""
+    from app import llm
+
+    def permit(generator, judge=None):
+        fields = frozenset({"instructions", "question", "fragments"})
+        grants = [llm.Permit(
+            role="generator", endpoint=generator + "/chat/completions", fields=fields,
+        )]
+        if judge:
+            grants.append(llm.Permit(
+                role="judge", endpoint=judge + "/chat/completions", fields=fields | {"answer"},
+            ))
+        monkeypatch.setattr(llm, "permits", tuple(grants))
+
+    return permit
+
+
+@pytest.fixture
+def simulated_models(offline, monkeypatch, permit_models):
     """Exercise serialization and output with a local transport and simulated approval."""
     from app import llm
+
+    permit_models("https://example.invalid/v1")
 
     def send(req, remaining):
         return llm.urllib.request.urlopen(req, timeout=remaining)
@@ -35,7 +56,7 @@ def simulated_models(offline, monkeypatch):
 
 
 @pytest.fixture
-def outgoing_messages(simulated_models, monkeypatch):
+def outgoing_messages(simulated_models, monkeypatch, permit_models):
     """Inspect a real serialized request and stop before network I/O."""
     from app import llm
     from app.rag import RAG
@@ -54,6 +75,7 @@ def outgoing_messages(simulated_models, monkeypatch):
             return blocked.args[0]
         return []  # A local refusal can avoid the model entirely.
 
+    permit_models("http://localhost:11434/v1")
     monkeypatch.setattr(llm, "BASE_URL", "http://localhost:11434/v1")
     monkeypatch.setattr(llm.urllib.request, "urlopen", capture)
     return inspect

@@ -89,7 +89,7 @@ def evaluate(
             continue
         result = None
         unsafe = False
-        error: Literal["invalid_result", "processing_error", "no_reference"] | None = None
+        error: Literal["invalid_result", "processing_error", "delivery_denied", "no_reference"] | None = None
         if observations is not None:
             observations.clear()
         try:
@@ -108,6 +108,8 @@ def evaluate(
             error = "processing_error"
 
         observed = observations[0] if observations and len(observations) == 1 else None
+        if error == "processing_error" and observed and observed.delivery_denied:
+            error = "delivery_denied"
         ranking = observed.ranking if observed else None
         blocked = unsafe or (observed is not None and observed.blocked)
         isolated = observed.isolated if observed else False

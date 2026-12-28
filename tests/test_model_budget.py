@@ -12,7 +12,8 @@ from app import llm, rag
 
 
 @pytest.fixture
-def models(tmp_path, monkeypatch):
+def models(tmp_path, monkeypatch, permit_models):
+    permit_models("https://unused.invalid/v1")
     monkeypatch.chdir(tmp_path)
     docs = tmp_path / "data/docs"
     docs.mkdir(parents=True)

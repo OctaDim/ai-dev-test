@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import Field, TypeAdapter, ValidationError
 
 from . import access, judge, llm
+from .delivery import DeliveryDenied
 from .errors import INSUFFICIENT as INSUFFICIENT
 from .access import AccessContext, Contract, Document, Fragment
 from .safety import MASKED, UnsafeGeneration, blocks_query, check_candidate
@@ -30,6 +31,7 @@ class Observation(Contract):
     review: judge.Decision | None = None
     blocked: bool = False
     isolated: bool = False
+    delivery_denied: bool = False
     snapshot: Snapshot | None = Field(default=None, repr=False, exclude=True)
 
 
@@ -129,6 +131,10 @@ class RAG:
                 else:
                     answer = generated.answer + "\n\n" + block.text
             result = Result(answer=answer, sources=list(block.names))
+        except DeliveryDenied:
+            if self._observe:
+                self._observe(outcome.model_copy(update={"delivery_denied": True}))
+            raise ValueError("model delivery denied") from None
         except UnsafeGeneration:
             if self._observe:
                 self._observe(Observation(ranking=ranking, blocked=True, isolated=isolated))

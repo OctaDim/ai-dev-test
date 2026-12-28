@@ -89,7 +89,8 @@ def test_document_commands_are_isolated_before_chunking(
     assert "UNSAFE_SENTINEL" not in block.text and directive not in block.text
 
 
-def test_split_directive_never_reaches_either_serialized_request(store, monkeypatch):
+def test_split_directive_never_reaches_either_serialized_request(store, monkeypatch, permit_models):
+    permit_models("https://writer.invalid", "https://reader.invalid")
     from app import judge, llm
     from app.ingest import CHUNK_SIZE
     from app.settings import ModelSettings

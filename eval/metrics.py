@@ -62,7 +62,7 @@ class Score(Strict):
     rank: int | None = Field(default=None, gt=0)
     passed: bool | None = None
     error: (
-        Literal["invalid_case", "invalid_result", "processing_error", "no_reference"]
+        Literal["invalid_case", "invalid_result", "processing_error", "delivery_denied", "no_reference"]
         | None
     ) = None
 

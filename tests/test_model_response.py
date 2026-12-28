@@ -27,7 +27,8 @@ class Stream(io.BytesIO):
 
 
 @pytest.fixture
-def setup(tmp_path, monkeypatch):
+def setup(tmp_path, monkeypatch, permit_models):
+    permit_models("https://generator.invalid/v1", "https://review.invalid/v1")
     monkeypatch.chdir(tmp_path)
     docs = tmp_path / "data/docs"
     docs.mkdir(parents=True)
@@ -42,7 +43,7 @@ def setup(tmp_path, monkeypatch):
     def review(prompt, answer, remaining):
         messages = (
             llm.Message(role="system", content="Fixture"),
-            llm.Message(role="user", content=prompt.model_dump_json() + answer),
+            llm.Message(role="user", content=llm.Candidate.build(prompt, answer).model_dump_json()),
         )
         return llm.request_model("judge", messages, remaining) == "ok"
 

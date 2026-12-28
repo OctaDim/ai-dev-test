@@ -39,3 +39,25 @@ def marked_passages(number: int, case: Case, public: dict[str, str]) -> tuple[st
     i = normalized[:match.start()].count(" ")
     j = normalized[:match.end()].rstrip().count(" ")
     return (text[words[i].start():words[j].end()],)
+
+
+def literal_rank(
+    expected: str, document: str, hits: list[tuple[int, str]],
+) -> tuple[bool, int | None]:
+    """Literal match or one complete matching table row in a single ranked chunk."""
+    from app.context import _tables
+
+    def compact(text: str) -> str:
+        return "".join(text.casefold().split())
+
+    fact = compact(expected)
+    if not fact or fact not in compact(document):
+        return False, None
+    matching = [
+        compact(document[a:b]) for rows, headers in _tables(document)
+        for a, b in rows[headers:] if fact in compact(document[a:b])
+    ]
+    if len(matching) > 1:
+        return False, None
+    needle = matching[0] if matching else fact
+    return True, next((rank for rank, text in hits if needle in compact(text)), None)

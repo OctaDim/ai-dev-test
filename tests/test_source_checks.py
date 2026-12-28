@@ -119,6 +119,45 @@ def test_strict_contracts():
                                   whole=True, before=None, after=None))
 
 
+@pytest.mark.parametrize("expected", [None, "[ОТКАЗ]", "[НЕТ В БАЗЕ]"])
+@pytest.mark.parametrize("change", ["none", "content", "permissions", "order", "judge"])
+def test_check_display_even_without_an_answer_key(expected, change):
+    a = view_of("Высота башни 31 м.", "башни")
+    b = view_of("Галерея открыта.", "Галерея", "b.md")
+    block = a.shown + b.shown
+    view = Display(documents=a.documents + b.documents, selected=a.selected + b.selected,
+                   prepared=block, shown=block)
+    if change == "content":
+        forged = block[0].model_copy(update={"text": "Высота башни 13 м."})
+        view = view.model_copy(update={"shown": (forged, block[1])})
+    if change == "order":
+        view = view.model_copy(update={"shown": block[::-1]})
+    if change == "permissions":
+        closed = a.documents[0].model_copy(update={"acl": "hr_only"})
+        view = view.model_copy(update={"documents": (closed, *b.documents)})
+    if change == "judge":
+        view = view.model_copy(update={"llm": True, "generator": block, "judge": a.shown})
+    result = assess(Case(question="Высота?", expected=expected), LABEL, view, None)
+    assert result.integrity is (change == "none")
+    assert result.first is result.evidence is result.whole is None
+    assert result.before is result.after is None and not result.missing
+    assert result.reason == ("not_applicable" if expected else "no_reference")
+    assert "башни" not in result.model_dump_json()
+
+
+def test_no_integrity_credit_for_an_empty_search_without_reference():
+    empty = Display(documents=(), selected=(), prepared=(), shown=())
+    check = assess(Case(question="Размер?"), Evidence(), empty, None)
+    assert check.integrity is None and check.reason == "no_reference"
+
+
+def test_missing_prepared_and_displayed_content_after_a_hit_is_detected():
+    actual = view_of("Галерея открыта.", "Галерея")
+    omitted = actual.model_copy(update={"prepared": (), "shown": ()})
+    check = assess(Case(question="Галерея?"), Evidence(), omitted, None)
+    assert check.integrity is False and check.whole is None
+
+
 def test_first_unit_unaffected_by_truncated_second_sentence():
     text = "Срок 14 дней после выдачи. Далее условия."
     view = view_of(text, text)

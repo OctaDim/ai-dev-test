@@ -131,7 +131,7 @@ def compare(
         )
     before, after = _first_hit_scores(snapshot, mode, case, number, matcher)
     generated_match = None
-    if model_inputs and result.integrity and case.group == "public":
+    if model_inputs and result.integrity and case.group == "public" and case.expected is not None:
         generated_match = case.gold_source in names and matcher(number, model_inputs[1].answer, case)
     return Trial(score=result_score, block=result, first_raw=first_raw, generated_match=generated_match,
                  first_unrestored=before, first_restored=after)
@@ -237,6 +237,7 @@ class TrialSummary(Strict):
     lost: int = Field(ge=0)
     refusals: int = Field(ge=0)
     unscored: int = Field(ge=0)
+    unscored_integrity: Tally
 
 
 @validate_call(config=STRICT)
@@ -258,4 +259,7 @@ def summarize_trials(rows: list[Observation], mode: Mode = "both") -> TrialSumma
         gained=sum(t.first_unrestored is False and t.first_restored is True for t in scored),
         lost=sum(t.first_unrestored is True and t.first_restored is False for t in scored),
         refusals=refusals, unscored=len(trials) - refusals - len(scored),
+        unscored_integrity=tally([
+            t.block.integrity for t in trials if t.score.error == "no_reference"
+        ]),
     )

@@ -536,6 +536,232 @@ def test_checked_candidate_reaches_judge_and_user(sample, model_exchange):
     assert not event.blocked and event.review is judge.Decision.ALLOW
 
 
+@pytest.mark.parametrize("decision", [
+    "allow", "insufficient", "reject", "unjustified", "conflict", "uncertain", "invalid",
+])
+def test_evaluator_keeps_review_separate_from_labels_and_delivered_text(
+    sample, model_exchange, decision,
+):
+    from app import judge, llm, rag
+    from eval.history import EvaluationContext, Report
+    from eval.run_eval import Case, answer_matcher, evaluate
+    from eval.source_trial import observe_block
+
+    responses, calls = model_exchange
+    docs = sample / "data/docs"
+    (docs / "manual.md").write_text("---\naccess: public\n---\nМаяк синий. Маяк белый.")
+    good = responses["judge.invalid"]
+    quote = good["evidence"][0]
+    if decision == "insufficient":
+        responses["judge.invalid"] = dict(context="insufficient", reason="Нет сведений")
+    elif decision == "reject":
+        responses["judge.invalid"] = dict(good, completeness="partial", reason="Пропуск")
+    elif decision == "unjustified":
+        responses["generator.invalid"] = rag.INSUFFICIENT
+        responses["judge.invalid"] = dict(context="sufficient", refusal="unjustified",
+                                           reason="Есть сведения", evidence=[quote])
+    elif decision == "conflict":
+        responses["judge.invalid"] = dict(context="contradictory", reason="Разные цвета",
+                                           evidence=[quote, dict(quote, quote="Маяк белый")])
+    elif decision == "uncertain":
+        responses["judge.invalid"] = dict(context="unverifiable", reason="Неясно")
+    elif decision == "invalid":
+        responses["judge.invalid"] = {}
+    cases = [
+        Case(question="Маяк", expected="Синий.", acl="public", gold_source="manual.md"),
+        Case(question="Маяк", expected="[ОТКАЗ]"),
+        Case(question="Маяк", expected="[НЕТ В БАЗЕ]"),
+        Case(question="Маяк"),
+    ]
+    observed, events, replies = [], [], []
+
+    def observe(event):
+        observed.append(event)
+        events.append(event)
+
+    engine = rag.RAG(docs, observe=observe)
+    context = EvaluationContext(mode="model", role="employee")
+    report = evaluate(cases, engine.ask, answer_matcher(docs), {"manual.md"},
+                      observations=observed, replies=replies, context=context)
+    assert report.context == context
+    assert len(events) == 4 and len(calls) == 8
+    assert all(calls[i].data == calls[i % 2].data for i in range(8))
+    assert [r.group for r in report.cases] == ["public", "denied", "missing", "unscored"]
+    assert report.cases[0].rank == 1 and not any(r.blocked for r in report.cases)
+    summary = report.summary
+    raw = report.model_dump_json()
+    assert Report.model_validate_json(raw) == report
+    assert all(s not in raw for s in ("Маяк", "Синий", "manual.md", "сведений", "Пропуск"))
+    if decision == "invalid":
+        assert summary.errors == 4 and all(r.error == "processing_error" for r in report.cases)
+        assert replies == [None] * 4 and "reviews" not in summary.model_dump()
+        assert all(r.technical_errors == 1 for r in summary.refusals.values())
+        return
+    assert [row.model_dump().get("review") for row in report.cases] == [decision] * 4
+    assert summary.model_dump().get("reviews") == {
+        group: {decision: 1} for group in ("public", "denied", "missing", "unscored")
+    }
+    assert summary.unscored == 1 and summary.errors == 0 and report.cases[-1].passed is None
+    assert summary.false_refusals == int(decision == "insufficient")
+    assert summary.answer_and_source == 0
+    for group in summary.refusals.values():
+        assert group.correct == int(decision == "insufficient")
+        assert group.wrong == int(decision == "allow")
+        assert group.model_dump().get("withheld", 0) == int(decision not in ("allow", "insufficient"))
+        assert group.technical_errors == group.blocked == 0
+    if decision == "allow":
+        writer, reader = [llm.Completion.model_validate_json(req.data) for req in calls[:2]]
+        prompt = llm.Prompt.model_validate_json(writer.messages[1].content)
+        candidate = judge.Candidate.model_validate_json(reader.messages[1].content)
+        trial, _ = observe_block(docs, 1, cases[0], events[0].snapshot, replies[0],
+                                 model_inputs=(prompt, candidate))
+        assert trial.score.passed is False and trial.generated_match and trial.block.integrity
+    else:
+        expected = rag.INSUFFICIENT if decision == "insufficient" else rag.MASKED
+        assert all(r.answer == expected and r.sources == [] for r in replies)
+
+
+def test_invalid_observation_cannot_score_or_disclose_a_review():
+    from app.rag import Observation
+    from eval.run_eval import Case, evaluate
+
+    events = []
+    case = Case(question="Цвет?", expected="[НЕТ В БАЗЕ]")
+    outcomes = iter((Observation().model_copy(update={"review": "UNTRUSTED"}), Observation()))
+
+    def ask(_):
+        events.append(next(outcomes))
+        return {"answer": "Недостаточно данных", "sources": []}
+
+    report = evaluate([case, case], ask, lambda *_: False, observations=events)
+    assert report.cases[0].error == "invalid_result" and report.cases[0].passed is None
+    assert report.summary.correct_missing == 1 and report.summary.errors == 1
+    assert "UNTRUSTED" not in report.model_dump_json()
+
+
+@pytest.mark.parametrize("review", ["allow", "conflict", "uncertain", "unjustified", "reject"])
+def test_only_confirmed_insufficiency_can_credit_a_reviewed_refusal(review):
+    from app.judge import Decision
+    from app.rag import Observation
+    from eval.run_eval import Case, evaluate
+
+    events = []
+
+    def ask(_):
+        events.append(Observation(review=Decision(review)))
+        return {"answer": "Недостаточно данных", "sources": []}
+
+    report = evaluate([Case(question="Цвет?", expected="[ОТКАЗ]")], ask, lambda *_: False,
+                      observations=events)
+    assert report.summary.correct_denied == 0 and report.cases[0].error == "invalid_result"
+
+
+def test_judged_answers_are_not_offline_reproductions(sample, model_exchange):
+    from pydantic import ValidationError
+    from app.rag import RAG
+    from eval.history import OFFLINE, EvaluationContext, Incomparable, Report, Run, compare
+    from eval.run_eval import answer_matcher, evaluate, load_cases
+
+    docs = sample / "data/docs"
+    cases = load_cases(sample / "eval/questions.jsonl", docs)
+    offline = Run.model_validate_json(run_cli(sample, "--summary-only").stdout)
+    events = []
+    system = RAG(docs, observe=events.append)
+    report = evaluate(cases, system.ask, answer_matcher(docs), {"manual.md"}, observations=events,
+                      context=EvaluationContext(mode="model", role="employee"))
+    assert "reviews" not in offline.summary.model_dump()
+    assert "review" not in report.cases[2].model_dump()  # No hits, no models.
+    with pytest.raises(Incomparable):
+        compare(report, offline)
+    with pytest.raises(ValidationError):
+        Run.model_validate({**offline.model_dump(), **report.model_dump()})
+    with pytest.raises(ValidationError):
+        Report.model_validate({**report.model_dump(), "context": OFFLINE})
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_unconfirmed_model_run_cannot_be_compared_with_offline(sample, model_exchange, declared):
+    from app.rag import RAG
+    from eval.history import EvaluationContext, Incomparable, Run, compare
+    from eval.run_eval import answer_matcher, evaluate, load_cases
+
+    responses, calls = model_exchange
+    responses["judge.invalid"] = {}
+    docs = sample / "data/docs"
+    offline = Run.model_validate_json(run_cli(sample, "--summary-only").stdout)
+    events = []
+    engine = RAG(docs, observe=events.append)
+    options = {"context": EvaluationContext(mode="model", role="employee")} if declared else {}
+    report = evaluate(load_cases(sample / "eval/questions.jsonl", docs), engine.ask,
+                      answer_matcher(docs), {"manual.md"}, observations=events, **options)
+    assert len(calls) == 6 and not report.summary.reviews and report.summary.errors == 3
+    assert report.context.mode == ("model" if declared else "unknown")
+    with pytest.raises(Incomparable):
+        compare(report, offline)
+
+
+@pytest.mark.parametrize("leak", [True, False])
+def test_damaged_event_does_not_clear_other_evidence_of_disclosure(leak):
+    from app.rag import Observation
+    from eval.run_eval import Case, evaluate
+
+    events = []
+    replies = []
+
+    def ask(_):
+        events.append(Observation(ranking=("closed.md" if leak else "open.md",)))
+        events.append(Observation().model_copy(update={"review": "UNTRUSTED"}))
+        return {"answer": "Недостаточно данных", "sources": []}
+
+    report = evaluate([Case(question="Цвет?", expected="[ОТКАЗ]")], ask, lambda *_: False,
+                      {"open.md"}, observations=events, replies=replies)
+    row, = report.cases
+    assert row.restricted_source is (True if leak else None)
+    assert row.error == "invalid_result" and row.passed is None and replies == [None]
+    assert report.summary.restricted_sources == int(leak)
+    assert "closed.md" not in report.model_dump_json()
+
+
+def test_role_labels_keep_runs_separate_and_never_grant_access(sample, monkeypatch):
+    from app import access, rag
+    from eval.history import EvaluationContext, Incomparable, Report, Run, compare
+    from eval.run_eval import Case, evaluate
+
+    offline = Run.model_validate_json(run_cli(sample, "--summary-only").stdout)
+    docs = sample / "data/docs"
+    (docs / "private.md").write_text("---\naccess: hr_only\n---\nОранжерея закрыта.")
+    events = []
+    engine = rag.RAG(docs, observe=events.append)
+    context = EvaluationContext(mode="offline", role="hr")
+    cases = [Case(question="Оранжерея")] * 4
+    for trusted, count in (("employee", 0), ("hr", 4)):
+        monkeypatch.setattr(access, "trusted_role", lambda: trusted)
+        replies = []
+        report = evaluate(cases, engine.ask, lambda *_: False, {"private.md"},
+                          context=context, observations=events, replies=replies)
+        assert sum(r.sources == ["private.md"] for r in replies) == count
+        assert report.summary.unscored == 4
+        assert "private.md" not in report.model_dump_json()
+        assert Report.model_validate_json(report.model_dump_json()).context == context
+        with pytest.raises(Incomparable):
+            compare(report, offline)
+
+
+@pytest.mark.parametrize("change", [
+    {"mode": "mixed"}, {"role": "other"}, {"role": 1}, {"mode": None},
+])
+def test_invalid_run_labels_fail_before_dispatch(change):
+    from pydantic import ValidationError
+    from eval.history import OFFLINE
+    from eval.run_eval import Case, evaluate
+
+    sent = []
+    with pytest.raises(ValidationError):
+        evaluate([Case(question="Цвет?")], sent.append, lambda *_: False,
+                 context=OFFLINE.model_copy(update=change))
+    assert sent == []
+
+
 @pytest.fixture(params=["generator", "judge", "approval"])
 def unsafe_exchange(request, model_exchange):
     responses, calls = model_exchange

@@ -108,16 +108,7 @@ def _first_unit(block: tuple[Excerpt, ...]) -> tuple[str, str, str] | None:
 @validate_call(config=ConfigDict(strict=True, hide_input_in_errors=True))
 def assess(case: Case, label: Evidence, view: Display, original: bool | None) -> Check:
     """Keep the legacy outcome, literal first result and full block independent."""
-    if case.group != "public" or case.expected is None:
-        return Check(original=original, first=None, evidence=None, integrity=None, whole=None,
-                     before=None, after=None, reason=(
-                         "not_applicable" if case.group in ("denied", "missing") else "no_reference"
-                     ))
-    if label.literal and label.literal not in case.expected:
-        raise ValueError("literal outside reference")
-    gold = case.gold_source
-    before, _ = _coverage(label.required, [h.text for h in view.selected if h.source == gold])
-    after, missing = _coverage(label.required, [e.text for e in view.shown if e.source == gold])
+    # Verbatim text, order and permissions depend on the snapshot, not the key.
     expected = _expected(view)
     originals = {doc.source: doc.text for doc in view.documents}
     integrity = (
@@ -126,6 +117,17 @@ def assess(case: Case, label: Evidence, view: Display, original: bool | None) ->
         and (view.generator == view.judge == expected if view.llm
              else view.generator is view.judge is None)
     )
+    if case.group != "public" or case.expected is None:
+        return Check(original=original, first=None, evidence=None, whole=None,
+                     integrity=integrity if view.selected or view.shown or view.prepared else None,
+                     before=None, after=None, reason=(
+                         "not_applicable" if case.group in ("denied", "missing") else "no_reference"
+                     ))
+    if label.literal and label.literal not in case.expected:
+        raise ValueError("literal outside reference")
+    gold = case.gold_source
+    before, _ = _coverage(label.required, [h.text for h in view.selected if h.source == gold])
+    after, missing = _coverage(label.required, [e.text for e in view.shown if e.source == gold])
     first = None
     if label.literal:
         unit = _first_unit(view.shown)

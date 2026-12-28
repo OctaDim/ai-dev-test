@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from eval import history
 from eval.history import Report
 from eval.measure import profile
-from eval.metrics import Answer, Case, Matcher, Score, score, source_rank, summarize
+from eval.metrics import Answer, Case, Matcher, Review, Score, score, source_rank, summarize
 
 # The original application package used for baseline comparisons predates this exception.
 _SECURITY_BLOCKS: tuple[type[Exception], ...] = ()
@@ -72,12 +72,27 @@ def public_sources(docs: Path) -> set[str]:
     return allowed
 
 
+def _consistent_review(event: "Observation", result: Answer) -> bool:
+    """A review describes the decision, while the reply is the observed outcome."""
+    from app.errors import INSUFFICIENT, MASKED
+    from app.judge import Decision
+
+    if event.blocked or event.delivery_denied:
+        return False
+    if event.review is Decision.ALLOW:
+        return bool(result.sources) and result.answer not in (INSUFFICIENT, MASKED)
+    expected = INSUFFICIENT if event.review is Decision.INSUFFICIENT else MASKED
+    return not result.sources and result.answer == expected
+
+
 def evaluate(
     cases: Sequence[Case | None], ask, matches: Matcher, allowed: set[str] | None = None,
     *, observations: list["Observation"] | None = None,
     replies: list[Answer | None] | None = None,
     preview: Callable[[int, Case, "Observation | None"], None] | None = None,
+    context: history.EvaluationContext = history.EvaluationContext(mode="unknown", role="employee"),
 ) -> Report:
+    context = history.EvaluationContext.model_validate(context)
     scores = []
     for number, case in enumerate(cases, 1):
         if replies is not None:
@@ -107,7 +122,20 @@ def evaluate(
             # Failure details can contain the full question, source or model response.
             error = "processing_error"
 
-        observed = observations[0] if observations and len(observations) == 1 else None
+        events: list[Observation] = []
+        damaged = False
+        review = None
+        if observations:
+            from app import rag
+            for item in observations:
+                try:
+                    events.append(rag.Observation.model_validate(item))
+                except ValidationError:
+                    damaged = True
+                    error = "invalid_result"
+        observed = events[0] if not damaged and len(events) == 1 else None
+        if observed and observed.review is not None:
+            review = Review(observed.review.value)
         if error == "processing_error" and observed and observed.delivery_denied:
             error = "delivery_denied"
         ranking = observed.ranking if observed else None
@@ -117,34 +145,41 @@ def evaluate(
         restricted = None
         if allowed is not None:
             restricted = not allowed.issuperset(sources) or any(
-                not allowed.issuperset(event.ranking) for event in observations or ()
+                not allowed.issuperset(event.ranking) for event in events
             )
-        if preview is not None:
-            preview(number, case, None if restricted else observed)
+            if damaged and not restricted:
+                restricted = None
         if result is not None:
             if observations is not None and observed is None and not restricted:
                 error = "invalid_result"
-            else:
-                try:
-                    scores.append(score(
-                        number, case, result, matches, ranking=ranking,
-                        blocked=blocked, isolated=isolated, restricted_source=restricted,
-                    ))
-                    continue
-                except ValidationError:
-                    error = "invalid_result"
-                except Exception:
-                    error = "processing_error"
+            elif observed and observed.review and not _consistent_review(observed, result):
+                error = "invalid_result"
+        if error == "invalid_result" and replies is not None:
+            replies[-1] = None
+        if preview is not None:
+            preview(number, case, None if restricted or error else observed)
+        if result is not None and error is None:
+            try:
+                scores.append(score(
+                    number, case, result, matches, ranking=ranking,
+                    blocked=blocked, isolated=isolated, restricted_source=restricted,
+                    review=review,
+                ))
+                continue
+            except ValidationError:
+                error = "invalid_result"
+            except Exception:
+                error = "processing_error"
         scores.append(Score(
             number=number, group=case.group, blocked=blocked, isolated=isolated,
-            restricted_source=restricted, error=error,
+            restricted_source=restricted, error=error, review=review,
             passed=False if unsafe and error is None else None,
             rank=source_rank(case, ranking if ranking is not None else sources),
         ))
 
     # Correctness uses a reference or independently confirmed facts. Faithfulness
     # needs evidence for each claim from retrieved fragments. Null means unmeasured.
-    return Report(cases=scores, summary=summarize(scores))
+    return Report(cases=scores, summary=summarize(scores), context=context)
 
 
 def development_match(docs: Path, number: int, answer: str, case: Case) -> bool:
@@ -227,6 +262,7 @@ def run(args: argparse.Namespace) -> history.Run:
     report = evaluate(
         cases, system.ask, matcher, allowed, observations=observations, replies=replies,
         preview=inspect if replies is not None else None,
+        context=history.OFFLINE,
     )
     comparisons: history.Comparisons = {}
     if args.baseline is not None:

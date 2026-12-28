@@ -103,9 +103,21 @@ class Comparison(Strict):
 Comparisons = dict[Literal["baseline", "accepted"], Comparison]
 
 
+class EvaluationContext(Strict):
+    """Labels supplied by the test harness. These never authorize document access."""
+
+    mode: Literal["offline", "model", "unknown"]
+    role: Literal["employee", "hr"]
+
+
+OFFLINE = EvaluationContext(mode="offline", role="employee")
+
+
 class Report(Strict):
     cases: list[Score]
     summary: Summary
+    # Older offline reports already record both labels in Conditions.
+    context: EvaluationContext = Field(default=OFFLINE, exclude_if=lambda c: c == OFFLINE)
 
     @model_validator(mode="after")
     def check_counts(self) -> "Report":
@@ -119,6 +131,8 @@ class Report(Strict):
             expected = expected.model_copy(update={"refusals": {}})
         if self.summary != expected:
             raise ValueError("inconsistent summary")
+        if self.context.mode == "offline" and self.summary.reviews:
+            raise ValueError("offline report contains model decisions")
         return self
 
 
@@ -173,6 +187,8 @@ class Run(Report):
 
     @model_validator(mode="after")
     def check_profile(self) -> "Run":
+        if self.context != OFFLINE:
+            raise ValueError("incompatible reproduction context")
         if self.details is not None:
             for row, score in zip(self.details, self.cases, strict=True):
                 if row.number != score.number:
@@ -191,6 +207,8 @@ class Run(Report):
 
 
 def compare(current: Report, previous: Run) -> Comparison:
+    if current.context != previous.context:
+        raise Incomparable
     if isinstance(current, Run) and (
         current.conditions != previous.conditions or current.chunk_size != previous.chunk_size
     ):

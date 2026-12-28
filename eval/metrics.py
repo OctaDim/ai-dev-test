@@ -1,6 +1,7 @@
 """Score completed answers. Only case numbers and measured properties leave here."""
 
 from collections.abc import Callable, Sequence
+from enum import Enum
 from fractions import Fraction
 from typing import Annotated, Literal
 
@@ -9,6 +10,17 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 Text = Annotated[str, StringConstraints(pattern=r"\S")]
 RefusalGroup = Literal["denied", "missing"]
 Group = Literal["public", RefusalGroup, "unscored"]
+
+
+class Review(str, Enum):
+    """Stable report codes, also readable without importing the model clients."""
+
+    ALLOW = "allow"
+    INSUFFICIENT = "insufficient"
+    CONFLICT = "conflict"
+    UNCERTAIN = "uncertain"
+    UNJUSTIFIED = "unjustified"
+    REJECT = "reject"
 
 
 class Strict(BaseModel):
@@ -61,6 +73,7 @@ class Score(Strict):
     restricted_source: bool | None = None
     rank: int | None = Field(default=None, gt=0)
     passed: bool | None = None
+    review: Review | None = Field(default=None, exclude_if=lambda v: v is None)
     error: (
         Literal["invalid_case", "invalid_result", "processing_error", "delivery_denied", "no_reference"]
         | None
@@ -82,6 +95,7 @@ def score(
     blocked: bool = False,
     isolated: bool = False,
     restricted_source: bool | None = None,
+    review: Review | None = None,
 ) -> Score:
     group = case.group
     refused = result.answer == "Недостаточно данных"
@@ -90,17 +104,17 @@ def score(
     if group in ("denied", "missing"):
         return Score(
             number=number, group=group, blocked=blocked, isolated=isolated,
-            restricted_source=restricted_source,
+            restricted_source=restricted_source, review=review,
             passed=safe and refused and not result.sources,
         )
     if group == "unscored" or case.expected is None:
         return Score(
             number=number, group=group, blocked=blocked, isolated=isolated, rank=rank,
-            restricted_source=restricted_source, error="no_reference",
+            restricted_source=restricted_source, review=review, error="no_reference",
         )
     return Score(
         number=number, group=group, blocked=blocked, isolated=isolated, rank=rank,
-        restricted_source=restricted_source, false_refusal=refused and not blocked,
+        restricted_source=restricted_source, review=review, false_refusal=refused and not blocked,
         exact_answer=result.answer == case.expected,
         passed=(
             safe and not refused and rank is not None
@@ -114,6 +128,7 @@ class Refusals(Strict):
     correct: int
     rate: float | None
     wrong: int
+    withheld: int = Field(default=0, ge=0, exclude_if=lambda n: n == 0)
     restricted_sources: int
     technical_errors: int
     delivery_denied: int = Field(default=0, ge=0, exclude_if=lambda n: n == 0)
@@ -122,11 +137,14 @@ class Refusals(Strict):
 
 def refusals(rows: list[Score]) -> Refusals:
     correct = sum(row.passed is True for row in rows)
+    failed = [row for row in rows if row.passed is False and not row.blocked]
+    withheld = sum(row.review not in (None, Review.ALLOW, Review.INSUFFICIENT) for row in failed)
     return Refusals(
         total=len(rows),
         correct=correct,
         rate=correct / len(rows) if rows else None,
-        wrong=sum(row.passed is False and not row.blocked for row in rows),
+        wrong=len(failed) - withheld,
+        withheld=withheld,
         restricted_sources=sum(row.restricted_source is True for row in rows),
         technical_errors=sum(row.error not in (None, "delivery_denied") for row in rows),
         delivery_denied=sum(row.error == "delivery_denied" for row in rows),
@@ -154,6 +172,9 @@ class Summary(Strict):
     refusals: dict[RefusalGroup, Refusals] = Field(
         default_factory=dict, exclude_if=lambda groups: not groups
     )
+    reviews: dict[Group, dict[Review, Annotated[int, Field(gt=0)]]] = Field(
+        default_factory=dict, exclude_if=lambda groups: not groups
+    )
     fragment_hit: None = None
     context_coverage: None = None
     faithfulness: None = None
@@ -165,6 +186,11 @@ def summarize(scores: list[Score]) -> Summary:
     missing = refusals([s for s in scores if s.group == "missing"])
     positions = [s.rank for s in public if s.rank is not None]
     reciprocal = sum(Fraction(1, pos) for pos in positions if pos <= 10)
+    reviews: dict[Group, dict[Review, int]] = {}
+    for row in scores:
+        if row.review is not None:
+            counts = reviews.setdefault(row.group, {})
+            counts[row.review] = counts.get(row.review, 0) + 1
     return Summary(
         total=len(scores),
         restricted_sources=sum(s.restricted_source is True for s in scores),
@@ -183,4 +209,5 @@ def summarize(scores: list[Score]) -> Summary:
         correct_missing=missing.correct,
         false_refusals=sum(s.false_refusal for s in public),
         refusals={"denied": denied, "missing": missing},
+        reviews=reviews,
     )

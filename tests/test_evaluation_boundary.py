@@ -80,6 +80,45 @@ def test_original_set_uses_only_explicit_evidence_by_default():
     assert summarize_trials(rows).first.evaluated == 11
 
 
+def test_source_checks_measure_unlabelled_excerpts_without_scoring_answers(tmp_path):
+    _, questions = corpus(tmp_path, "Витраж янтарный.")
+    with questions.open("a") as stream:
+        stream.write(Case(question="Витраж").model_dump_json() + "\n")
+    result = cli(tmp_path, "--source-checks")
+    assert result.returncode == 0 and not result.stderr
+    summary = json.loads(result.stdout)["both"]
+    assert summary["unscored"] == 2
+    assert summary.get("unscored_integrity") == {"passed": 1, "evaluated": 1}
+    assert summary["whole"] == {"passed": 1, "evaluated": 1}
+    assert summary["original"] == {"passed": 0, "evaluated": 1}
+    report = Run.model_validate_json(cli(tmp_path, "--record").stdout)
+    assert report.previews and report.previews[0].checks.integrity is None
+    assert report.previews[2].checks.integrity is True
+    assert report.previews[2].checks.whole is None
+    assert report.cases[2].passed is None and report.cases[2].error == "no_reference"
+
+
+def test_model_output_without_reference_has_no_formal_answer_match(tmp_path):
+    from app.judge import Candidate
+    from app.llm import Prompt
+    from app.sources import source_block
+    from eval.metrics import Answer
+    from eval.source_trial import observe_block, retrieve
+
+    fact = "Витраж алый."
+    docs, _ = corpus(tmp_path, fact)
+    case = Case(question="Витраж", acl="public", gold_source="atlas.md", evidence=[fact])
+    snapshot = retrieve(docs, case.question)
+    block = source_block(snapshot)
+    prompt = Prompt(question=case.question, fragments=(block.text,))
+    reply = Answer(answer=fact + "\n\n" + block.text, sources=list(block.names))
+    result, rank = observe_block(docs, 1, case, snapshot, reply,
+                                 model_inputs=(prompt, Candidate.build(prompt, fact)))
+    assert rank is None and result.score.rank == 1
+    assert result.generated_match is result.score.passed is None
+    assert result.block.integrity and result.block.whole is None
+
+
 def test_historical_source_checks_require_an_explicit_switch():
     result = cli(ROOT, "--source-checks", "--historical")
     assert result.returncode == 0

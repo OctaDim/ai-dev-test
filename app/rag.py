@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from enum import Enum
 from http.client import HTTPException
 from pathlib import Path
 from typing import Annotated
@@ -24,6 +25,16 @@ class Result(Contract):
     sources: list[Text]
 
 
+class Reason(Enum):
+    """Outcome of processing, independent of the question's evaluation label."""
+
+    ANSWERED = "ANSWERED"
+    BLOCKED = "BLOCKED"
+    NO_MATCH = "NO_MATCH"
+    INSUFFICIENT_CONTEXT = "INSUFFICIENT_CONTEXT"
+    ERROR = "ERROR"
+
+
 class Observation(Contract):
     """Request-local outcome for trusted instrumentation, never part of the reply."""
 
@@ -33,6 +44,9 @@ class Observation(Contract):
     isolated: bool = False
     delivery_denied: bool = False
     snapshot: Snapshot | None = Field(default=None, repr=False, exclude=True)
+    reason: Reason = Field(
+        default_factory=lambda data: Reason.BLOCKED if data.get("blocked") else Reason.ANSWERED
+    )
 
 
 class RAG:
@@ -56,11 +70,21 @@ class RAG:
         context = access.resolve("employee")
         return self._index(context)[0] if context else Retriever([])
 
-    def _reply(self, observation: Observation, result: Result | None = None):
+    def _reply(
+        self, observation: Observation, result: Result | None = None, *,
+        error: Exception | None = None, access_denied: bool = False,
+    ):
+        """Publish one internal event and expose only the existing public contract."""
         if self._observe:
             self._observe(observation)
-        if result is None or result.answer.strip() == INSUFFICIENT:
+        if error is not None:
+            raise error from None
+        if observation.reason is Reason.BLOCKED and not access_denied:
+            return Result(answer=MASKED, sources=[]).model_dump()
+        if access_denied or observation.reason in (Reason.NO_MATCH, Reason.INSUFFICIENT_CONTEXT):
             return Result(answer=INSUFFICIENT, sources=[]).model_dump()
+        if observation.reason is not Reason.ANSWERED or result is None:
+            raise ValueError("missing response")
         return result.model_dump()
 
     def ask(self, question, user_role=None):
@@ -72,14 +96,14 @@ class RAG:
         """
         context = access.resolve(user_role)
         if context is None:
-            return self._reply(Observation(blocked=True))
+            return self._reply(Observation(blocked=True), access_denied=True)
         try:
             request = Search(query=question, k=DEFAULT_TOP_K)
         except ValidationError:
             raise ValueError("invalid question") from None
 
         if blocks_query(request.query):
-            return self._reply(Observation(blocked=True), Result(answer=MASKED, sources=[]))
+            return self._reply(Observation(blocked=True))
 
         isolated = False
 
@@ -87,64 +111,82 @@ class RAG:
             nonlocal isolated
             isolated = True
 
-        index, documents = self._index(context, mark_isolation)
-        raw = index._search_selected(request)
+        failure: Exception | None = None
         try:
-            hits = search_hits.validate_python(raw, strict=True)
-        except ValidationError:
-            raise ValueError("invalid search result") from None
+            index, documents = self._index(context, mark_isolation)
+            raw = index._search_selected(request)
+            try:
+                hits = search_hits.validate_python(raw, strict=True)
+            except ValidationError:
+                raise ValueError("invalid search result") from None
+            try:
+                selected = index.locate(tuple(hits))
+            except ValueError:
+                selected = None
+            snapshot = Snapshot(documents=documents, selected=selected) if selected is not None else None
+        except Exception as exc:
+            failure = exc
+        if failure is not None:
+            return self._reply(Observation(reason=Reason.ERROR, isolated=isolated), error=failure)
+        if snapshot is None:
+            return self._reply(Observation(blocked=True, isolated=isolated), access_denied=True)
+        ranking = tuple(h.source for h in snapshot.selected)
+
+        # Keep callbacks and sanitized Python errors outside exception handlers.
+        # Otherwise the original provider diagnostics remain in the active context.
+        denied = False
+        unsafe = False
+        decision = None
+        result = None
+        reason = Reason.ERROR
         try:
-            selected = index.locate(tuple(hits))
-        except ValueError:
-            return self._reply(Observation(blocked=True, isolated=isolated))
-        ranking = tuple(h.source for h in selected)
-        snapshot = Snapshot(documents=documents, selected=selected)
-        outcome = Observation(
-            ranking=ranking, isolated=isolated,
-            snapshot=snapshot,
-        )
-        if not selected:
-            return self._reply(outcome)
-        try:
-            block = checked_block(snapshot, source_block(snapshot))
-            answer = block.text
-            if llm.configured():
-                if not llm.RULES or (llm.JUDGE_ENABLED and not judge.INSTRUCTION):
-                    raise ValueError("missing model instruction")
-                prompt = Prompt(question=request.query, fragments=block.fragments)
-                budget = llm.ModelBudget()
-                generated = Result(answer=complete(prompt.model_dump_json(), budget), sources=[])
-                check_candidate(generated.answer, block.names, llm.RULES)
-                if llm.JUDGE_ENABLED:
-                    review = llm.confirm or judge.review
-                    decision = budget.call(
-                        "judge", lambda seconds: review(prompt, generated.answer, seconds)
-                    )
-                    if isinstance(decision, judge.Decision):
-                        outcome = outcome.model_copy(update={"review": decision})
-                        if decision is judge.Decision.INSUFFICIENT:
-                            return self._reply(outcome)
-                        if decision is not judge.Decision.ALLOW:
-                            return self._reply(outcome, Result(answer=MASKED, sources=[]))
-                    elif decision is not True:
-                        raise ValueError("unconfirmed answer")
-                if generated.answer.strip() == INSUFFICIENT:
-                    answer = INSUFFICIENT
-                else:
-                    answer = generated.answer + "\n\n" + block.text
-            result = Result(answer=answer, sources=list(block.names))
+            reason, result, decision = self._prepare(request, snapshot)
         except DeliveryDenied:
-            if self._observe:
-                self._observe(outcome.model_copy(update={"delivery_denied": True}))
-            raise ValueError("model delivery denied") from None
-        except UnsafeGeneration:
-            if self._observe:
-                self._observe(Observation(ranking=ranking, blocked=True, isolated=isolated))
-            raise
+            denied = True
+            failure = ValueError("model delivery denied")
+        except UnsafeGeneration as exc:
+            reason, unsafe, failure = Reason.BLOCKED, True, exc
         except (OSError, HTTPException, LookupError, ValueError, TypeError):
-            result = None
-        if result is None:
-            if self._observe:
-                self._observe(outcome)
-            raise ValueError("response preparation failed")
-        return self._reply(outcome, result)
+            failure = ValueError("response preparation failed")
+        except Exception as exc:
+            failure = exc
+
+        event = Observation(
+            reason=reason, ranking=ranking, isolated=isolated, review=decision,
+            blocked=unsafe, delivery_denied=denied, snapshot=None if unsafe else snapshot,
+        )
+        return self._reply(event, result, error=failure)
+
+    @staticmethod
+    def _prepare(
+        request: Search, snapshot: Snapshot,
+    ) -> tuple[Reason, Result | None, judge.Decision | None]:
+        if not snapshot.selected:
+            return Reason.NO_MATCH, None, None
+        block = checked_block(snapshot, source_block(snapshot))
+        if not llm.configured():
+            return Reason.ANSWERED, Result(answer=block.text, sources=list(block.names)), None
+
+        if not llm.RULES or (llm.JUDGE_ENABLED and not judge.INSTRUCTION):
+            raise ValueError("missing model instruction")
+        prompt = Prompt(question=request.query, fragments=block.fragments)
+        budget = llm.ModelBudget()
+        generated = Result(answer=complete(prompt.model_dump_json(), budget), sources=[])
+        check_candidate(generated.answer, block.names, llm.RULES)
+        decision = None
+        if llm.JUDGE_ENABLED:
+            review = llm.confirm or judge.review
+            verdict = budget.call("judge", lambda seconds: review(prompt, generated.answer, seconds))
+            if isinstance(verdict, judge.Decision):
+                decision = verdict
+                if decision is judge.Decision.INSUFFICIENT:
+                    return Reason.INSUFFICIENT_CONTEXT, None, decision
+                if decision is not judge.Decision.ALLOW:
+                    return Reason.BLOCKED, None, decision
+            elif verdict is not True:
+                raise ValueError("unconfirmed answer")
+
+        if generated.answer.strip() == INSUFFICIENT:
+            return Reason.INSUFFICIENT_CONTEXT, None, decision
+        result = Result(answer=generated.answer + "\n\n" + block.text, sources=list(block.names))
+        return Reason.ANSWERED, result, decision

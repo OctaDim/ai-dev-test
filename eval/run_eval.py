@@ -1,4 +1,4 @@
-"""Offline metrics via --summary-only, --source-checks (no writes) or --record.
+"""Local metrics via --quality, --summary-only, --source-checks (no writes) or --record.
 
 Local test files include permitted questions, scored answers, references and
 source names alongside metrics. Console summaries never include these fields.
@@ -328,6 +328,12 @@ def offline(args: argparse.Namespace) -> int:
     # Set these before importing the app: the original client reads them at import.
     os.environ.update(LLM_BASE_URL="", LLM_API_KEY="")
     try:
+        if getattr(args, "quality", False):
+            os.environ.update(JUDGE_ENABLED="false", JUDGE_BASE_URL="", JUDGE_API_KEY="")
+            from eval.quality_report import run_quality
+
+            print(run_quality(args))
+            return 0
         if getattr(args, "source_checks", False):
             from eval.source_trial import MODES, experiment, summarize_trials
 
@@ -385,7 +391,9 @@ if __name__ == "__main__":
     # Keep run_path compatibility with callers that supply their own argument list.
     if len(sys.argv) == 1 or (
         __package__ == ""
-        and not {"--summary-only", "--source-checks", "--record"}.intersection(sys.argv)
+        and not {"--summary-only", "--source-checks", "--record", "--quality",
+                 "--observations", "--annotations", "--quality-template"}.intersection(
+                     arg.partition("=")[0] for arg in sys.argv)
     ):
         main()
     else:
@@ -394,6 +402,11 @@ if __name__ == "__main__":
         mode.add_argument("--summary-only", action="store_true")
         mode.add_argument("--source-checks", action="store_true",
                           help="Compare source previews in memory and print counts only")
+        mode.add_argument("--quality", action="store_true",
+                          help="Evaluate all quality metrics on frozen observations, without models")
+        parser.add_argument("--observations", type=Path, help="Frozen offline or generator batch (JSON)")
+        parser.add_argument("--annotations", type=Path, help="Independent labels bound to the batch (JSON)")
+        parser.add_argument("--quality-template", type=Path, help="Render the reviewed Markdown template")
         mode.add_argument("--record", action="store_true")
         parser.add_argument("--measure", action="store_true")
         parser.add_argument("--historical", action="store_true",
@@ -404,6 +417,12 @@ if __name__ == "__main__":
         parser.add_argument("--baseline")
         parser.add_argument("--accepted")
         args = parser.parse_args()
+        if not args.quality and (args.observations or args.annotations or args.quality_template):
+            parser.error("quality inputs require --quality")
+        if args.quality and (args.historical or args.baseline or args.accepted
+                             or (args.measure and not args.quality_template)
+                             or (args.observations and args.dataset != "regression")):
+            parser.error("incompatible quality options")
         if args.historical and args.dataset != "regression":
             parser.error("historical checks require the original regression dataset")
         if args.source_checks and (

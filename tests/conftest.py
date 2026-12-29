@@ -9,6 +9,28 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+def pytest_generate_tests(metafunc):
+    """Use reference labels for test selection only, never to predict a processing stage."""
+    groups = {"assignment_number": None, "denied_number": "denied", "missing_number": "missing"}
+    for name, group in groups.items():
+        if name not in metafunc.fixturenames:
+            continue
+        path = ROOT / "eval/questions.jsonl"
+        if not path.is_file():
+            # Collection needs no private data. The cases fixture requires it at execution.
+            metafunc.parametrize(name, [pytest.param(None, id="missing-assignment")])
+            continue
+        from eval.metrics import Case
+
+        numbers = [
+            number for number, line in enumerate(path.read_bytes().splitlines(), 1)
+            if group is None or Case.model_validate_json(line).group == group
+        ]
+        if not numbers or (group is not None and len(numbers) != 2):
+            raise pytest.UsageError(f"Unexpected assignment size for {name}")
+        metafunc.parametrize(name, numbers)
+
+
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     from app import llm

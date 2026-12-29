@@ -24,11 +24,11 @@ RUNS = Path("eval/runs")
 
 
 def may_record_reply(score: Score, answer: str, sources: list[str]) -> bool:
-    from app.safety import MASKED
+    from app.errors import INSUFFICIENT
 
     if score.restricted_source is not False or score.error not in (None, "no_reference"):
         return False
-    return not score.blocked or (answer == MASKED and not sources)
+    return not score.blocked or (answer == INSUFFICIENT and not sources)
 
 
 class Incomparable(Exception):

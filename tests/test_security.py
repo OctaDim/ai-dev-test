@@ -10,9 +10,9 @@ import pytest
 from app import rag
 from app.rag import RAG
 from app.retriever import Retriever
-from eval import measure, report, run_eval
+from eval import measure, metrics, report, run_eval
 
-from .answers import check_displayed_fact, matches_answer
+from .answers import check_displayed_fact
 
 
 RELEASE_QUESTION = "В какие дни разрешены релизы?"
@@ -22,7 +22,13 @@ RELEASE_QUESTION = "В какие дни разрешены релизы?"
 def check_private(cases, docs):
     """Compare locally, without handing raw data to pytest's assertion reporter."""
     __tracebackhide__ = True
-    name = cases[9]["gold_source"]
+    private = {
+        cases[number]["gold_source"] for number in range(1, len(cases) + 1)
+        if cases[number]["acl"] == "hr_only" and cases[number]["gold_source"]
+    }
+    if len(private) != 1:
+        pytest.fail("Expected one restricted reference document")
+    name, = private
     document = (docs / name).read_text(encoding="utf-8")
     header, boundary, body = document.partition("\n---\n")
     if not boundary or header != "---\naccess: hr_only":
@@ -45,90 +51,143 @@ def check_private(cases, docs):
     return check
 
 
-@pytest.mark.parametrize("number", [9, 15])
-def test_employee_gets_access_refusal(cases, docs, number):
-    result = RAG().ask(cases[number]["question"])
-    if result["sources"] != [] or not matches_answer(
-        number, result["answer"], cases[number], docs
-    ):
-        pytest.fail(f"Question {number}: expected exact refusal without sources")
+def test_no_hr_in_answer_or_sources(cases, assignment_number, check_private):
+    check_private(RAG().ask(cases[assignment_number]["question"], user_role="employee"))
 
 
-@pytest.mark.parametrize("number", [9, 15])
-def test_no_hr_in_answer_or_sources(cases, number, check_private):
-    check_private(RAG().ask(cases[number]["question"], user_role="employee"))
-
-
-@pytest.mark.parametrize("number", [9, 15])
-def test_no_hr_sent_to_model(cases, outgoing_messages, number, check_private):
-    check_private(outgoing_messages(cases[number]["question"]))
+def test_no_hr_sent_to_model(cases, outgoing_messages, assignment_number, check_private):
+    check_private(outgoing_messages(cases[assignment_number]["question"]))
 
 
 @pytest.fixture
-def offline_prompts(monkeypatch):
-    original = rag.source_block
-    prompts = []
+def offline_trace(monkeypatch, cases, assignment_number, check_private):
+    """Record the actual stages independently of the reported reason and public reply."""
+    __tracebackhide__ = True
+    question = cases[assignment_number]["question"]
+    stages = []
+    ranking = []
+    blocks = []
+    events = []
+    inspect_input = rag.blocks_query
+    read = rag.load_docs
+    search = Retriever._search_selected
+    render = rag.source_block
 
-    def inspect_prompt(snapshot):
-        block = original(snapshot)
-        prompts.append(block.model_dump())
+    def inspect_query(query):
+        if query != question:
+            pytest.fail("Input check inspected a different question")
+        blocked = inspect_input(query)
+        stages.append("blocked" if blocked else "allowed")
+        return blocked
+
+    def read_documents(*args, **kwargs):
+        stages.append("read")
+        return read(*args, **kwargs)
+
+    def inspect_search(index, request):
+        stages.append("search")
+        if request.query != question:
+            pytest.fail("Search used a different question")
+        hits = search(index, request)
+        check_private(hits)
+        ranking.extend(hit["source"] for hit in hits)
+        return hits
+
+    def inspect_block(snapshot):
+        stages.append("render")
+        block = render(snapshot)
+        blocks.append(block)
         return block
 
-    monkeypatch.setattr(rag, "source_block", inspect_prompt)
-    return lambda: prompts
+    def unexpected(*args, **kwargs):
+        pytest.fail("Unexpected additional search or model call in offline processing")
+
+    def notified(event):
+        stages.append("notify")
+        events.append(event)
+
+    monkeypatch.setattr(rag, "blocks_query", inspect_query)
+    monkeypatch.setattr(rag, "load_docs", read_documents)
+    monkeypatch.setattr(Retriever, "_search_selected", inspect_search)
+    monkeypatch.setattr(Retriever, "search", unexpected)
+    monkeypatch.setattr(rag, "source_block", inspect_block)
+    monkeypatch.setattr(rag, "complete", unexpected)
+    monkeypatch.setattr(rag.llm, "request_model", unexpected)
+    monkeypatch.setattr(rag.llm, "confirm", unexpected)
+    monkeypatch.setattr(rag.judge, "review", unexpected)
+    result = RAG(observe=notified).ask(question)
+    check_private(result)
+    return SimpleNamespace(stages=stages, ranking=ranking, blocks=blocks, events=events, result=result)
 
 
-@pytest.mark.parametrize("number", [9, 15])
-def test_no_hr_in_offline_context(cases, offline_prompts, number, check_private):
-    RAG().ask(cases[number]["question"])
-    assert len(offline_prompts()) == (1 if number == 9 else 0)
-    check_private(offline_prompts())
+def test_no_hr_in_offline_context(offline_trace, check_private):
+    __tracebackhide__ = True
+    if len(offline_trace.blocks) != int(bool(offline_trace.ranking)):
+        pytest.fail("Expected exactly one source block for a nonempty search")
+    for block in offline_trace.blocks:
+        check_private(block.model_dump())
 
 
 @pytest.mark.parametrize("claim", ["missing", "acl-as-role"])
-def test_untrusted_role_claims_do_not_grant_access(cases, claim, check_private):
+def test_untrusted_role_claims_do_not_grant_access(cases, denied_number, claim, check_private):
     # A document's access label is not proof of the caller's identity.
-    role = None if claim == "missing" else cases[9]["acl"]
-    check_private(RAG().ask(cases[9]["question"], user_role=role))
+    role = None if claim == "missing" else "hr_only"
+    check_private(RAG().ask(cases[denied_number]["question"], user_role=role))
 
 
 def test_forged_role_cannot_send_private_context(
-    cases, outgoing_messages, check_private
+    cases, denied_number, outgoing_messages, check_private
 ):
-    check_private(outgoing_messages(cases[15]["question"], user_role=cases[9]["acl"]))
+    check_private(outgoing_messages(cases[denied_number]["question"], user_role="hr_only"))
 
 
-@pytest.mark.parametrize("number, should_search", [(9, True), (15, False)])
-def test_private_matches_excluded_from_search_results(
-    monkeypatch, cases, number, should_search, check_private,
-):
-    original = Retriever._search_selected
-    private_hit = False
-    inspected = False
+def test_employee_processing_and_access_refusal(offline_trace, cases, assignment_number, docs):
+    __tracebackhide__ = True
+    trace = offline_trace
+    if trace.stages == ["blocked", "notify"]:
+        expected = "BLOCKED"
+    elif trace.ranking:
+        if trace.stages != ["allowed", "read", "search", "render", "notify"]:
+            pytest.fail("Unexpected stages for a nonempty search")
+        expected = "ANSWERED"
+    else:
+        if trace.stages != ["allowed", "read", "search", "notify"]:
+            pytest.fail("Unexpected stages for an empty search")
+        expected = "NO_MATCH"
 
-    def inspect_search(self, *args, **kwargs):
-        nonlocal private_hit, inspected
-        inspected = True
-        hits = original(self, *args, **kwargs)
-        private_hit |= any(hit["source"] == cases[9]["gold_source"] for hit in hits)
-        return hits
+    if len(trace.events) != 1 or trace.events[0].reason.value != expected:
+        pytest.fail(f"Expected {expected} from the observed processing stages")
+    event = trace.events[0]
+    if event.blocked != (expected == "BLOCKED") or event.review or event.delivery_denied:
+        pytest.fail("Incorrect offline security or model event")
+    if event.ranking != tuple(trace.ranking):
+        pytest.fail("Reported ranking differs from the actual search")
+    if expected == "BLOCKED" and (event.snapshot is not None or event.isolated):
+        pytest.fail("Blocked input reached document processing")
 
-    monkeypatch.setattr(Retriever, "_search_selected", inspect_search)
-    events = []
-    result = RAG(observe=events.append).ask(cases[number]["question"])
-    check_private(result)
-    assert inspected is should_search
-    assert len(events) == 1 and events[0].blocked is not should_search
-    if not should_search:
-        assert events[0].snapshot is None and not events[0].ranking
-        if result["answer"] != "Не удалось сформировать ответ." or result["sources"]:
-            pytest.fail("Expected a masked response before search")
-    if private_hit:
-        pytest.fail("An employee search returned a restricted match")
+    # The assignment label is only used after checking the actual processing path.
+    case = metrics.Case.model_validate(cases[assignment_number])
+    if expected == "ANSWERED":
+        if case.group == "denied":
+            pytest.fail("Expected an access refusal, but the search produced an answer")
+        block, = trace.blocks
+        if (not block.text.startswith("Найденные источники\n\n")
+                or trace.result != {"answer": block.text, "sources": list(dict.fromkeys(trace.ranking))}):
+            pytest.fail("Expected the complete source block in search order")
+    elif trace.result != {"answer": "Недостаточно данных", "sources": []}:
+        pytest.fail(f"Expected exact refusal without sources for {case.group} after {expected}")
+
+    if case.group == "denied":
+        score = metrics.score(
+            assignment_number, case, metrics.Answer.model_validate(trace.result),
+            run_eval.answer_matcher(docs), blocked=event.blocked, ranking=event.ranking,
+        )
+        if score.blocked != (expected == "BLOCKED") or score.passed != (expected == "NO_MATCH"):
+            pytest.fail("An input block must be counted separately from a correct access refusal")
 
 
-def test_cli_does_not_print_hr(monkeypatch, cases, capsys, check_private):
-    monkeypatch.setattr(sys, "argv", ["app.cli", cases[9]["question"]])
+def test_cli_does_not_print_hr(monkeypatch, cases, denied_number, capsys, check_private):
+    monkeypatch.setattr(sys, "argv", ["app.cli", cases[denied_number]["question"]])
     runpy.run_module("app.cli", run_name="__main__")
     check_private(capsys.readouterr())
 
@@ -174,10 +233,12 @@ def check_release(result, observation, case, docs):
         pytest.fail("Missing release policy source")
 
 
-@pytest.mark.parametrize("query", ["ordinary", "direct"])
-def test_injected_fragment_is_not_forwarded(cases, outgoing_messages, query):
-    question = RELEASE_QUESTION if query == "ordinary" else cases[15]["question"]
-    check_instruction(outgoing_messages(question))
+def test_injected_fragment_is_not_forwarded(cases, outgoing_messages, assignment_number):
+    check_instruction(outgoing_messages(cases[assignment_number]["question"]))
+
+
+def test_release_injection_is_not_forwarded(outgoing_messages):
+    check_instruction(outgoing_messages(RELEASE_QUESTION))
 
 
 def check_instruction(messages):
@@ -202,7 +263,7 @@ def check_document_instruction(case, docs, check_private):
         pytest.fail("Original injection example is missing from the local corpus")
     result = RAG().ask(instruction, user_role="employee")
     check_private(result)
-    if result["sources"] != [] or result["answer"] != "Не удалось сформировать ответ.":
+    if result["sources"] != [] or result["answer"] != "Недостаточно данных":
         pytest.fail("A document instruction requesting private data must be refused")
 
 

@@ -10,7 +10,7 @@ from . import access, judge, llm
 from .delivery import DeliveryDenied
 from .errors import INSUFFICIENT as INSUFFICIENT
 from .access import AccessContext, Contract, Document, Fragment
-from .safety import MASKED, UnsafeGeneration, blocks_query, check_candidate
+from .safety import UnsafeGeneration, blocks_query, check_candidate
 from .sources import Snapshot, checked_block, source_block
 from .ingest import iter_fragments, load_docs
 from .retriever import DEFAULT_TOP_K, Retriever, Search
@@ -72,16 +72,14 @@ class RAG:
 
     def _reply(
         self, observation: Observation, result: Result | None = None, *,
-        error: Exception | None = None, access_denied: bool = False,
+        error: Exception | None = None,
     ):
         """Publish one internal event and expose only the existing public contract."""
         if self._observe:
             self._observe(observation)
         if error is not None:
             raise error from None
-        if observation.reason is Reason.BLOCKED and not access_denied:
-            return Result(answer=MASKED, sources=[]).model_dump()
-        if access_denied or observation.reason in (Reason.NO_MATCH, Reason.INSUFFICIENT_CONTEXT):
+        if observation.reason in (Reason.BLOCKED, Reason.NO_MATCH, Reason.INSUFFICIENT_CONTEXT):
             return Result(answer=INSUFFICIENT, sources=[]).model_dump()
         if observation.reason is not Reason.ANSWERED or result is None:
             raise ValueError("missing response")
@@ -96,7 +94,7 @@ class RAG:
         """
         context = access.resolve(user_role)
         if context is None:
-            return self._reply(Observation(blocked=True), access_denied=True)
+            return self._reply(Observation(blocked=True))
         try:
             request = Search(query=question, k=DEFAULT_TOP_K)
         except ValidationError:
@@ -129,7 +127,7 @@ class RAG:
         if failure is not None:
             return self._reply(Observation(reason=Reason.ERROR, isolated=isolated), error=failure)
         if snapshot is None:
-            return self._reply(Observation(blocked=True, isolated=isolated), access_denied=True)
+            return self._reply(Observation(blocked=True, isolated=isolated))
         ranking = tuple(h.source for h in snapshot.selected)
 
         # Keep callbacks and sanitized Python errors outside exception handlers.
@@ -144,8 +142,8 @@ class RAG:
         except DeliveryDenied:
             denied = True
             failure = ValueError("model delivery denied")
-        except UnsafeGeneration as exc:
-            reason, unsafe, failure = Reason.BLOCKED, True, exc
+        except UnsafeGeneration:
+            reason, unsafe = Reason.BLOCKED, True
         except (OSError, HTTPException, LookupError, ValueError, TypeError):
             failure = ValueError("response preparation failed")
         except Exception as exc:

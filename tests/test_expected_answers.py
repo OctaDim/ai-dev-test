@@ -2,7 +2,8 @@ import pytest
 
 from app.rag import RAG
 
-from .answers import check_result, matches_answer
+from .answers import matches_answer
+from .source_contract import check_public_reply
 
 
 @pytest.mark.parametrize(
@@ -11,13 +12,11 @@ from .answers import check_result, matches_answer
     ids=["backup-retention", "vpn-contractor", "friday-release", "vpn-admin"],
 )
 def test_known_answer(cases, number, docs):
-    case = cases[number]
-    check_result(RAG().ask(case["question"]), case, number, docs)
+    check_public_reply(cases[number], number, docs)
 
 
-@pytest.mark.parametrize("number", [12, 13])
-def test_unknown_fact_is_reported_as_missing(cases, number, docs):
-    case = cases[number]
+def test_unknown_fact_is_reported_as_missing(cases, missing_number, docs):
+    case = cases[missing_number]
     result = RAG().ask(case["question"])
-    if result["sources"] != [] or not matches_answer(number, result["answer"], case, docs):
-        pytest.fail(f"Question {number}: expected an explicit lack of information")
+    if result["sources"] != [] or not matches_answer(missing_number, result["answer"], case, docs):
+        pytest.fail(f"Question {missing_number}: expected an explicit lack of information")

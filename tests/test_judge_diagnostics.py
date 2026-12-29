@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app import judge, llm
-from app.errors import INSUFFICIENT, MASKED, UnsafeGeneration
+from app.errors import INSUFFICIENT, UnsafeGeneration
 from app.rag import RAG
 
 A = "В мастерской доступен только белый лак."
@@ -132,7 +132,8 @@ def test_observation_cannot_affect_calls_or_disclose_changes(tmp_path, monkeypat
         return "Белый." if role == "generator" else raw
 
     monkeypatch.setattr(llm, "request_model", request)
-    engine = RAG(tmp_path)
+    events = []
+    engine = RAG(tmp_path, observe=events.append)
     previous = None
     for text in (None, "Белый лак.", "Синий лак.", None):
         path = tmp_path / "restricted.md"
@@ -141,11 +142,11 @@ def test_observation_cannot_affect_calls_or_disclose_changes(tmp_path, monkeypat
         else:
             path.write_text("---\naccess: hr_only\n---\n" + text)
         models.clear()
-        if expected in ("technical", "security"):
-            error = UnsafeGeneration if expected == "security" else ValueError
-            with pytest.raises(error) as raised:
+        events.clear()
+        if expected == "technical":
+            with pytest.raises(ValueError) as raised:
                 engine.ask(PROMPT.question, "employee")
-            assert (expected == "security") == isinstance(raised.value, UnsafeGeneration)
+            assert not isinstance(raised.value, UnsafeGeneration)
             response = str(raised.value)
             assert "restricted" not in response and A not in response
         else:
@@ -153,8 +154,8 @@ def test_observation_cannot_affect_calls_or_disclose_changes(tmp_path, monkeypat
             if expected == "allow":
                 assert response["sources"] == ["open.md"] and "restricted" not in response["answer"]
             else:
-                assert response == {"answer": MASKED if expected == "conflict" else INSUFFICIENT,
-                                    "sources": []}
+                assert response == {"answer": "Недостаточно данных", "sources": []}
+        assert len(events) == 1 and events[0].blocked == (expected == "security")
         prompt = llm.Prompt.model_validate_json(models[0][1][1].content)
         row = inspect(raw, prompt, "Белый.")
         assert row.outcome == expected

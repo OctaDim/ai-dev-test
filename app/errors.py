@@ -1,7 +1,8 @@
 """Safe CLI failure types available even if the filter cannot start."""
 
 INSUFFICIENT = "Недостаточно данных"
-MASKED = "Не удалось сформировать ответ."
+# Legacy name used by local measurement scripts.
+MASKED = INSUFFICIENT
 
 
 class UnsafeGeneration(ValueError):

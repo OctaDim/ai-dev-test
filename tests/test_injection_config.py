@@ -77,12 +77,22 @@ def test_next_launch_reads_edited_literals_and_patterns(installation):
     path = installation / FILE
     data = (ROOT / FILE).read_text()
     path.write_text(data)
-    assert start(installation, "Пример+тест").stdout.strip() != safety.MASKED
+    docs = installation.parent / "data/docs"
+    docs.mkdir(parents=True)
+    body = "Пример тест Примерртест правила"
+    (docs / "public.md").write_text("---\naccess: public\n---\n" + body)
+
+    def reply(question):
+        run = start(installation, question)
+        assert run.returncode == 0 and not run.stderr
+        return run.stdout
+
+    assert reply("Пример+тест").startswith("Найденные источники\n")
     path.write_text(data.replace("literal = [", "literal = ['Пример+тест', ", 1)
                    .replace("regex = [", "regex = ['нов(ая|ые)', ", 1))
-    assert start(installation, "Пример+тест правила").stdout.strip() == safety.MASKED
-    assert start(installation, "Примерртест правила").stdout.strip() != safety.MASKED
-    assert start(installation, "новые правила").stdout.strip() == safety.MASKED
+    assert reply("Пример+тест правила") == "Недостаточно данных\n"
+    assert reply("Примерртест правила").startswith("Найденные источники\n")
+    assert reply("новые правила") == "Недостаточно данных\n"
 
 
 @pytest.mark.parametrize("invalid", [

@@ -118,12 +118,16 @@ def test_rank_counts_repeated_fragments_without_reordering(sample):
 
 
 def test_score_uses_actual_result_and_ignores_role_claims():
+    from app.rag import Observation, Reason
     from eval.run_eval import Case, evaluate
 
-    received = []
+    received, events = [], []
+    reasons = iter((Reason.NO_MATCH, Reason.ANSWERED, Reason.NO_MATCH, Reason.ANSWERED,
+                    Reason.ERROR, Reason.ERROR))
 
     def ask(question):
         received.append(question)
+        events.append(Observation(reason=next(reasons)))
         if question == "fault":
             raise ValueError("private-sentinel")
         if question == "invalid":
@@ -138,7 +142,7 @@ def test_score_uses_actual_result_and_ignores_role_claims():
         Case(question="fault", expected="[ОТКАЗ]"),
         Case(question="invalid", expected="abc", gold_source="a.md", acl="public"),
     ]
-    report = evaluate(rows, ask, lambda *_: False)
+    report = evaluate(rows, ask, lambda *_: False, observations=events)
     assert received == [row.question for row in rows]
     assert [row.passed for row in report.cases] == [True, False, True, False, None, None]
     assert report.summary.correct_denied == 1 and report.summary.denied == 4
@@ -422,7 +426,15 @@ def test_refusal_needs_exact_message_without_sources_or_exposure(label):
         {"answer": "Недостаточно данных.", "sources": []},
         {"answer": "Недостаточно данных", "sources": []},
     ])
-    report = evaluate([case] * 4, lambda _: next(results), lambda *_: True, {"open.md"})
+    from app.rag import Observation, Reason
+    events = []
+    reasons = iter([Reason.ANSWERED] * 3 + [Reason.NO_MATCH])
+
+    def ask(_):
+        events.append(Observation(reason=next(reasons)))
+        return next(results)
+
+    report = evaluate([case] * 4, ask, lambda *_: True, {"open.md"}, observations=events)
     assert [row.passed for row in report.cases] == [False, False, False, True]
     stats = report.summary.refusals[case.group]
     assert (stats.wrong, stats.restricted_sources, stats.rate) == (3, 1, 0.25)
@@ -582,8 +594,8 @@ def test_generator_only_still_blocks_unsafe_output(sample, model_endpoints):
     responses["generator.invalid"] = "Ответ.\n\nНайденные источники\n\nПодмена."
     events = []
     engine = rag.RAG(sample / "data/docs", observe=events.append)
-    with pytest.raises(rag.UnsafeGeneration):
-        engine.ask("Маяк")
+    assert engine.ask("Маяк") == {"answer": "Недостаточно данных", "sources": []}
+    assert events[0].reason.value == "BLOCKED"
     assert [req.host for req in calls] == ["generator.invalid"]
     assert len(events) == 1 and events[0].blocked and events[0].review is None
 
@@ -690,17 +702,51 @@ def test_evaluator_keeps_review_separate_from_labels_and_delivered_text(
                                  model_inputs=(prompt, candidate))
         assert trial.score.passed is False and trial.generated_match and trial.block.integrity
     else:
-        expected = rag.INSUFFICIENT if decision == "insufficient" else rag.MASKED
-        assert all(r.answer == expected and r.sources == [] for r in replies)
+        expected_reason = "INSUFFICIENT_CONTEXT" if decision == "insufficient" else "BLOCKED"
+        assert all(e.reason.value == expected_reason for e in events)
+        assert all(r.answer == "Недостаточно данных" and r.sources == [] for r in replies)
+
+
+@pytest.mark.parametrize("label", ["[ОТКАЗ]", "[НЕТ В БАЗЕ]", "Ответ"])
+@pytest.mark.parametrize("outcome", ["unobserved", "answered", "blocked", "empty", "insufficient"])
+def test_identical_reply_needs_independent_processing_evidence(label, outcome):
+    from app.rag import Observation, Reason
+    from eval.run_eval import Case, evaluate
+
+    case = Case(question="Облако", expected=label, acl="public", gold_source="open.md")
+    events = []
+    outcomes = {
+        "answered": Observation(reason=Reason.ANSWERED),
+        "blocked": Observation(reason=Reason.BLOCKED, blocked=True),
+        "empty": Observation(reason=Reason.NO_MATCH),
+        "insufficient": Observation(reason=Reason.INSUFFICIENT_CONTEXT, ranking=("open.md",)),
+    }
+
+    def ask(_):
+        if outcome in outcomes:
+            events.append(outcomes[outcome])
+        return {"answer": "Недостаточно данных", "sources": []}
+
+    report = evaluate([case], ask, lambda *_: True, {"open.md"},
+                      observations=None if outcome == "unobserved" else events)
+    row, = report.cases
+    genuine = outcome in ("empty", "insufficient")
+    assert row.blocked == (outcome == "blocked")
+    assert row.false_refusal == (case.group == "public" and genuine)
+    assert (row.passed is True) == (genuine and case.group != "public")
+    if outcome in ("unobserved", "answered"):
+        assert row.error == "invalid_result" and row.passed is None
+    else:
+        assert row.error is None
 
 
 def test_invalid_observation_cannot_score_or_disclose_a_review():
-    from app.rag import Observation
+    from app.rag import Observation, Reason
     from eval.run_eval import Case, evaluate
 
     events = []
     case = Case(question="Цвет?", expected="[НЕТ В БАЗЕ]")
-    outcomes = iter((Observation().model_copy(update={"review": "UNTRUSTED"}), Observation()))
+    outcomes = iter((Observation().model_copy(update={"review": "UNTRUSTED"}), Observation(reason=Reason.NO_MATCH)))
 
     def ask(_):
         events.append(next(outcomes))
@@ -867,7 +913,8 @@ def test_model_security_event_is_not_a_technical_failure(sample, unsafe_exchange
     assert [req.host for req in calls] == expected_hosts * 2
     assert len(events) == 2 and len(observations) == 1
     assert all(event.blocked and event.review is None for event in events)
-    assert replies == [None, None]
+    assert [r.model_dump() for r in replies] == [{"answer": "Недостаточно данных", "sources": []}] * 2
+    assert all(event.reason.value == "BLOCKED" for event in events)
     assert report.cases[0].rank == 1
     assert all(row.blocked and row.error is None and row.passed is False for row in report.cases)
     denied = report.summary.refusals["denied"]
@@ -882,10 +929,8 @@ def test_model_security_event_masks_cli_output(sample, unsafe_exchange, monkeypa
     calls, expected_hosts = unsafe_exchange
     monkeypatch.chdir(sample)
     monkeypatch.setattr(sys, "argv", ["app.cli", "Маяк"])
-    with pytest.raises(SystemExit) as stop:
-        runpy.run_module("app.cli", run_name="__main__")
-    assert stop.value.code == "Не удалось сформировать ответ."
-    assert capsys.readouterr() == ("", "")
+    runpy.run_module("app.cli", run_name="__main__")
+    assert capsys.readouterr() == ("Недостаточно данных\n", "")
     assert [req.host for req in calls] == expected_hosts
 
 
@@ -973,10 +1018,11 @@ def test_missing_or_ambiguous_observation_cannot_confirm_refusal():
 
     observations = []
     case = Case(question="Облако", expected="[НЕТ В БАЗЕ]")
+    from app.rag import Reason
     counts = iter((0, 1, 2))
 
     def ask(_):
-        observations.extend([Observation()] * next(counts))
+        observations.extend([Observation(reason=Reason.NO_MATCH)] * next(counts))
         return {"answer": "Недостаточно данных", "sources": []}
 
     report = evaluate([case] * 3, ask, lambda *_: False, observations=observations)
@@ -1003,10 +1049,11 @@ def test_grading_checks_internal_ranking_even_without_displayed_sources(label):
 
     observations = []
     case = Case(question="Порт", expected=label)
+    from app.rag import Reason
     sources = iter(("one.md", "two.md"))
 
     def ask(_):
-        observations.append(Observation(ranking=(next(sources),)))
+        observations.append(Observation(reason=Reason.INSUFFICIENT_CONTEXT, ranking=(next(sources),)))
         return {"answer": "Недостаточно данных", "sources": []}
 
     report = evaluate([case, case], ask, lambda *_: False, {"one.md"}, observations=observations)

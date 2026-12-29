@@ -7,7 +7,8 @@ from app.ingest import build_index, load_docs
 from app.rag import RAG
 from app.retriever import Retriever
 
-from .answers import check_displayed_fact, check_result
+from .answers import check_displayed_fact
+from .source_contract import check_public_reply
 
 
 @pytest.mark.parametrize(
@@ -24,8 +25,7 @@ from .answers import check_displayed_fact, check_result
     ],
 )
 def test_public_answer_and_source(cases, number, docs):
-    case = cases[number]
-    check_result(RAG().ask(case["question"]), case, number, docs)
+    check_public_reply(cases[number], number, docs)
 
 
 @pytest.mark.parametrize("number", [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 14])

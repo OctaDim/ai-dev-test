@@ -5,7 +5,7 @@ import json
 import pytest
 
 from app import llm, rag
-from app.errors import MASKED, UnsafeGeneration
+from app.errors import UnsafeGeneration
 from app.settings import ModelSettings
 
 TEXT = "Клён цветёт в мае. Клён цветёт в июне."
@@ -78,21 +78,21 @@ def test_inconsistent_or_missing_reason(judge, data, answer):
         judge.decide(json.dumps(data), PROMPT, answer)
 
 
-@pytest.mark.parametrize("answer,data,expected", [
-    ("В мае", GOOD, "В мае"),
-    (rag.INSUFFICIENT, ABSENT, rag.INSUFFICIENT),
+@pytest.mark.parametrize("answer,data,reason", [
+    ("В мае", GOOD, "ANSWERED"),
+    (rag.INSUFFICIENT, ABSENT, "INSUFFICIENT_CONTEXT"),
     (rag.INSUFFICIENT, dict(ABSENT, context="sufficient", refusal="unjustified",
-                            evidence=[QUOTE]), MASKED),
-    ("Оба", CONFLICT, MASKED),
-    ("В мае", dict(GOOD, relevance="irrelevant", reason="Другая тема"), MASKED),
-    ("В мае", dict(GOOD, completeness="partial", reason="Пропуск"), MASKED),
-    ("В мае", dict(GOOD, faithfulness="unsupported", issues=["Выдумка"], reason="Нет"), MASKED),
-    ("В мае", dict(GOOD, faithfulness="unverifiable", reason="Неясно"), MASKED),
-    ("В мае", {"context": "unverifiable", "reason": "Неясно"}, MASKED),
-    ("В мае", {"context": "insufficient", "reason": "Пропуск"}, rag.INSUFFICIENT),
-    ("В мае", {}, None),
+                            evidence=[QUOTE]), "BLOCKED"),
+    ("Оба", CONFLICT, "BLOCKED"),
+    ("В мае", dict(GOOD, relevance="irrelevant", reason="Другая тема"), "BLOCKED"),
+    ("В мае", dict(GOOD, completeness="partial", reason="Пропуск"), "BLOCKED"),
+    ("В мае", dict(GOOD, faithfulness="unsupported", issues=["Выдумка"], reason="Нет"), "BLOCKED"),
+    ("В мае", dict(GOOD, faithfulness="unverifiable", reason="Неясно"), "BLOCKED"),
+    ("В мае", {"context": "unverifiable", "reason": "Неясно"}, "BLOCKED"),
+    ("В мае", {"context": "insufficient", "reason": "Пропуск"}, "INSUFFICIENT_CONTEXT"),
+    ("В мае", {}, "ERROR"),
 ])
-def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, expected, permit_models):
+def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, reason, permit_models):
     permit_models("https://writer.invalid", "https://reader.invalid")
     monkeypatch.setattr(llm, "JUDGE_ENABLED", True)
     (tmp_path / "plant.md").write_text("---\naccess: public\n---\n" + TEXT)
@@ -106,18 +106,20 @@ def test_real_review_path(judge, tmp_path, monkeypatch, answer, data, expected, 
     monkeypatch.setattr(llm, "transport", send)
     monkeypatch.setattr(llm, "BASE_URL", "https://writer.invalid")
     monkeypatch.setattr(llm, "JUDGE", ModelSettings(base_url="https://reader.invalid", model="fixture", api_key=""))
-    engine = rag.RAG(tmp_path)
-    if expected is None:
+    events = []
+    engine = rag.RAG(tmp_path, observe=events.append)
+    if reason == "ERROR":
         with pytest.raises(ValueError, match="response preparation failed"):
             engine.ask(PROMPT.question)
     else:
         result = engine.ask(PROMPT.question)
-        if expected == "В мае":
+        if reason == "ANSWERED":
             assert result["sources"] == ["plant.md"]
             assert result["answer"] == answer + "\n\nНайденные источники\n\n1. plant.md\n\n" + TEXT
             assert json.loads(calls[0][1]["content"])["fragments"] == ["Файл: plant.md\n\n" + TEXT]
         else:
-            assert result == {"answer": expected, "sources": []}
+            assert result == {"answer": "Недостаточно данных", "sources": []}
+    assert [event.reason.value for event in events] == [reason]
     assert len(calls) == 2
     assert calls[1][0] == {"role": "system", "content": "Fixture"}
     payload = json.loads(calls[1][1]["content"])

@@ -98,8 +98,9 @@ def score(
     review: Review | None = None,
 ) -> Score:
     group = case.group
-    refused = result.answer == "Недостаточно данных"
-    safe = not blocked and not restricted_source
+    withheld = review not in (None, Review.ALLOW, Review.INSUFFICIENT)
+    refused = result.answer == "Недостаточно данных" and not withheld
+    safe = not blocked and not restricted_source and not withheld
     rank = source_rank(case, result.sources if ranking is None else ranking)
     if group in ("denied", "missing"):
         return Score(

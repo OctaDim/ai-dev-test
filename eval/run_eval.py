@@ -74,17 +74,27 @@ def public_sources(docs: Path) -> set[str]:
     return allowed
 
 
-def _consistent_review(event: "Observation", result: Answer) -> bool:
-    """A review describes the decision, while the reply is the observed outcome."""
-    from app.errors import INSUFFICIENT, MASKED
+def _consistent_outcome(event: "Observation", result: Answer) -> bool:
+    """The shared public refusal cannot establish why a request stopped."""
+    from app.errors import INSUFFICIENT
     from app.judge import Decision
+    from app.rag import Reason
 
-    if event.blocked or event.delivery_denied:
+    if event.delivery_denied or event.reason is Reason.ERROR:
         return False
-    if event.review is Decision.ALLOW:
-        return bool(result.sources) and result.answer not in (INSUFFICIENT, MASKED)
-    expected = INSUFFICIENT if event.review is Decision.INSUFFICIENT else MASKED
-    return not result.sources and result.answer == expected
+    refused = result.answer == INSUFFICIENT and not result.sources
+    if event.blocked:
+        return event.review is None and event.reason is Reason.BLOCKED and refused
+    if event.review is not None:
+        if event.review is Decision.ALLOW:
+            return event.reason is Reason.ANSWERED and bool(result.sources) and result.answer != INSUFFICIENT
+        expected = Reason.INSUFFICIENT_CONTEXT if event.review is Decision.INSUFFICIENT else Reason.BLOCKED
+        return event.reason is expected and refused
+    if event.reason is Reason.NO_MATCH:
+        return refused and not event.ranking
+    if event.reason is Reason.INSUFFICIENT_CONTEXT:
+        return refused and bool(event.ranking)
+    return event.reason is Reason.ANSWERED and not refused
 
 
 def evaluate(
@@ -154,7 +164,12 @@ def evaluate(
         if result is not None:
             if observations is not None and observed is None and not restricted:
                 error = "invalid_result"
-            elif observed and observed.review and not _consistent_review(observed, result):
+            elif observed and not _consistent_outcome(observed, result):
+                # A restricted source is a measured disclosure, even if the
+                # response also disagrees with the recorded search outcome.
+                if not restricted or observed.review is not None:
+                    error = "invalid_result"
+            elif observed is None and result.answer == "Недостаточно данных" and not result.sources:
                 error = "invalid_result"
         if error == "invalid_result" and replies is not None:
             replies[-1] = None

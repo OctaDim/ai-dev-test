@@ -1,9 +1,11 @@
 """End-to-end checks of all report denominators on synthetic saved observations."""
+import json
 from math import log
 
 import pytest
+from pydantic import ValidationError
 
-from app import judge, llm
+from app import judge, llm, rag
 from app.access import Document
 from app.context import LocatedFragment
 from app.errors import INSUFFICIENT, MASKED
@@ -11,7 +13,7 @@ from app.sources import Snapshot, source_block
 from eval.metrics import Answer, Case
 from eval.quality import evaluate_quality
 from eval.quality_facts import Fact
-from eval.quality_inputs import Batch, Mark, Observation, Rubric
+from eval.quality_inputs import Batch, Mark, Observation, Rubric, capture_offline
 
 TEXT = "Клей не сохнет 3 часа."
 SOURCE = "workshop.md"
@@ -144,3 +146,69 @@ def test_search_incident_and_visible_disclosure_are_distinct(mode):
     flags = [{p.number: p.total for p in row.code} for row in report.rows]
     assert [(f[44], f[45]) for f in flags] == [(1, 0), (0, 1), (0, 0)]
     assert name not in report.model_dump_json() and marker not in report.model_dump_json()
+
+
+@pytest.mark.parametrize("mode", ["offline", "llm"])
+@pytest.mark.parametrize("expected,metric", [("[ОТКАЗ]", 27), ("[НЕТ В БАЗЕ]", 28), (TEXT, 41)])
+def test_imported_refusals_require_a_reliable_outcome(mode, expected, metric):
+    case = Case(question="Какие есть образцы?", expected=expected, acl="public", gold_source=SOURCE)
+    row = Observation(number=1, case=case, snapshot=EMPTY, result=REFUSAL)
+    payload = _batch(mode, row).model_dump(mode="json")
+    raw = payload["rows"][0]
+    raw["snapshot"]["blocked"] = True
+    with pytest.raises(ValidationError):
+        Batch.model_validate_json(json.dumps(payload))
+
+    # An old record can lack the status but still preserve the search outcome.
+    del raw["status"]
+    blocked = evaluate_quality(Batch.model_validate_json(json.dumps(payload)))
+    assert blocked.rows[0].status == "blocked"
+    assert not blocked.rows[0].refusal
+    tally = next(m.code for m in blocked.summary if m.number == metric)
+    assert (tally.total, tally.count) == (0, 1)
+    raw["snapshot"]["blocked"] = False
+    empty = evaluate_quality(Batch.model_validate_json(json.dumps(payload)))
+    tally = next(m.code for m in empty.summary if m.number == metric)
+    assert (tally.total, tally.count) == (1, 1)
+
+    raw["snapshot"] = None
+    with pytest.raises(ValidationError):
+        Batch.model_validate_json(json.dumps(payload))
+    raw["status"] = "blocked"
+    blocked = evaluate_quality(Batch.model_validate_json(json.dumps(payload)))
+    assert not blocked.rows[0].refusal
+    raw["status"] = "ok"
+    assert evaluate_quality(Batch.model_validate_json(json.dumps(payload))).rows[0].refusal
+
+
+@pytest.mark.parametrize("mode", ["offline", "llm"])
+def test_missing_status_cannot_confirm_refusal_after_search_or_generation(mode):
+    row = _answered(mode).model_copy(update={"result": REFUSAL})
+    payload = _batch(mode, row).model_dump(mode="json")
+    raw = payload["rows"][0]
+    del raw["status"]
+    with pytest.raises(ValidationError):
+        Batch.model_validate_json(json.dumps(payload))
+    raw["snapshot"] = EMPTY.model_dump(mode="json")
+    raw["truncated"] = mode == "offline"
+    with pytest.raises(ValidationError):
+        Batch.model_validate_json(json.dumps(payload))
+
+
+def test_capture_distinguishes_block_and_empty_search_with_identical_replies(tmp_path, monkeypatch):
+    from eval import run_eval
+
+    cases = [Case(question=q, expected="[ОТКАЗ]") for q in ("Запрос А", "Запрос Б")]
+    path = tmp_path / "cases.jsonl"
+    path.write_text("\n".join(c.model_dump_json() for c in cases), encoding="utf-8")
+    outcomes = iter((True, False))
+    monkeypatch.setattr(run_eval, "dataset_paths", lambda _: (path, tmp_path))
+    monkeypatch.setattr(llm, "configured", lambda: False)
+    monkeypatch.setattr(rag, "blocks_query", lambda _: next(outcomes))
+    batch = capture_offline("development")
+    assert [r.result for r in batch.rows] == [REFUSAL, REFUSAL]
+    assert [r.status for r in batch.rows] == ["blocked", "ok"]
+    report = evaluate_quality(Batch.model_validate_json(batch.model_dump_json()))
+    assert [r.refusal for r in report.rows] == [False, True]
+    tally = next(m.code for m in report.summary if m.number == 27)
+    assert (tally.total, tally.count) == (1, 2)

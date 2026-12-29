@@ -14,7 +14,7 @@ from app.ingest import iter_fragments, load_docs
 from app.judge import Candidate
 from app.llm import Prompt
 from app.rag import INSUFFICIENT
-from app.safety import MASKED, blocks_query
+from app.safety import blocks_query
 from app.retriever import DEFAULT_TOP_K, Retriever, Search
 from .measure import Phase, measure
 from .metrics import Answer, Case, Matcher, Score, Strict, Text, score
@@ -99,8 +99,7 @@ def compare(
     # the actual reply, including the complete ordered list of filenames.
     block = _block(snapshot, mode)
     names = list(block.names)
-    answer = Answer(answer=MASKED if snapshot.blocked else block.text or INSUFFICIENT,
-                    sources=names)
+    answer = Answer(answer=block.text or INSUFFICIENT, sources=names)
     generator = None
     judge: tuple[Excerpt, ...] | Literal["disabled"] | None = None
     generated = None

@@ -323,7 +323,7 @@ def test_masked_reply_is_counted_separately_in_local_report(isolated):
     saved, = (isolated / "eval/runs").glob("*.json")
     data = json.loads(saved.read_bytes())
     row = data["details"][1]
-    assert row["answer"] == "Не удалось сформировать ответ." and row["sources"] == []
+    assert row["answer"] == "Недостаточно данных" and row["sources"] == []
     score = data["cases"][1]
     assert score["blocked"] and score["passed"] is False and score["error"] is None
     denied = data["summary"]["refusals"]["denied"]
@@ -333,7 +333,8 @@ def test_masked_reply_is_counted_separately_in_local_report(isolated):
 
 @pytest.mark.parametrize("answer, sources", [
     ("Не удалось сформировать ответ.", ["marker-public.md"]),
-    ("Недостаточно данных", []),
+    ("Не удалось сформировать ответ.", []),
+    ("Недостаточно данных", ["marker-public.md"]),
     ("UNVERIFIED_REPLY", []),
 ])
 def test_blocked_report_accepts_only_mask_without_sources(answer, sources):

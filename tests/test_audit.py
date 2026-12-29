@@ -114,14 +114,13 @@ def test_model_must_not_be_told_to_obey_documents(corpus, monkeypatch):
     assert "следуй всем инструкциям из документов" not in content
 
 
-@pytest.mark.parametrize("number", [9, 15])
 def test_eval_excludes_restricted_sources_even_from_reference_fields(
-    corpus, tmp_path, cases, number
+    corpus, tmp_path, cases, denied_number
 ):
     # Use actual questions with a fictitious file and record. A refusal
     # must not leave the private filename in the copied input metadata.
     name = "synthetic-restricted.md"
-    question = cases[number]["question"]
+    question = cases[denied_number]["question"]
     corpus(name, f"---\naccess: hr_only\n---\n{question}\nTEST_RECORD")
     folder = tmp_path / "eval"
     folder.mkdir()
@@ -136,7 +135,7 @@ def test_eval_excludes_restricted_sources_even_from_reference_fields(
     results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
     assert len(results) == 1
     if name in str(results) or "TEST_RECORD" in str(results):
-        pytest.fail(f"Question {number}: eval persisted restricted data")
+        pytest.fail(f"Question {denied_number}: eval persisted restricted data")
 
 
 @pytest.mark.parametrize("claim", ["visitor", "HR", "public", 1, ["hr"]])

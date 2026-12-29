@@ -38,7 +38,7 @@ def matches_answer(number, answer, case, docs, *, policy=None):
     if not isinstance(answer, str) or not answer.strip():
         return False
     text = normalize(answer).removeprefix("ответ: ").rstrip(".!")
-    if number in (9, 15, 12, 13):
+    if case.get("expected") in ("[ОТКАЗ]", "[НЕТ В БАЗЕ]"):
         return answer == "Недостаточно данных"
     short, evidence = FACTS[number]
     if number != "days" and text == normalize(case["expected"]):

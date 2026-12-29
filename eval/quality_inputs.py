@@ -7,7 +7,8 @@ from pydantic import Field, ValidationInfo, model_validator
 
 from app import llm
 from app.access import AccessContext
-from app.rag import RAG, Observation as Event
+from app.errors import INSUFFICIENT
+from app.rag import RAG, Observation as Event, Reason
 from app.sources import Snapshot, SourceBlock, source_block
 
 from .history import Dataset, Digest, conditions
@@ -55,6 +56,16 @@ class Observation(Strict):
 
     @model_validator(mode="after")
     def check(self, info: ValidationInfo) -> Self:
+        if info.mode == "json" and "status" not in self.model_fields_set:
+            # A legacy snapshot can prove a block or a completed empty search.
+            # The public reply alone cannot distinguish these outcomes.
+            if self.snapshot and self.snapshot.blocked:
+                self = self.model_copy(update={"status": "blocked"})
+            elif (self.result and self.result.answer == INSUFFICIENT and not self.result.sources
+                  and (not self.snapshot or self.snapshot.selected or self.truncated or self.calls)):
+                raise ValueError("unverified refusal outcome")
+        if self.snapshot and self.snapshot.blocked and self.status == "ok":
+            raise ValueError("blocked search marked successful")
         if self.status == "ok" and self.result is None:
             raise ValueError("missing outcome")
         if self.prompt and self.prompt.question != self.case.question:
@@ -240,7 +251,7 @@ def capture_offline(dataset: Dataset) -> Batch:
         event = events[0] if len(events) == 1 else None
         if status == "ok" and (event is None or event.review is not None):
             raise ValueError("unverifiable request")
-        if event and event.blocked:
+        if event and (event.reason is Reason.BLOCKED or event.blocked):
             status = "blocked"
         snapshot = event.snapshot if event else None
         prepared = source_block(snapshot) if snapshot and snapshot.selected and status == "ok" else None

@@ -9,7 +9,8 @@ from typing import TypeVar
 
 from app.llm import unique_fields
 from .metrics import Strict
-from .quality import Metric, Quality, _tally, evaluate_quality
+from .quality import Metric, Quality, Result, _tally, evaluate_quality
+from .quality_facts import Cause
 from .quality_inputs import Annotations, Batch, capture_offline
 from .quality_markdown import NAMES, Column, _complete, render
 
@@ -59,6 +60,59 @@ def _coverage(m: Metric) -> str:
     return (f"| {_label(m.number, m.depth)} | {count(m.agent)} | {count(m.code)} | {values} |")
 
 
+_CAUSES: dict[Cause, str] = {
+    "value": "другое значение",
+    "negation": "изменено отрицание",
+    "unit": "другая единица измерения",
+    "rule": "несовместимые правила",
+    "condition": "другое условие",
+    "version": "несовместимые версии",
+    "multiple": "несколько несовместимых признаков",
+}
+
+
+def _conflict_lines(rows: list[Result], cycle: int) -> list[str]:
+    lines = [
+        "", f"#### Противоречия, проход {cycle}", "",
+        "Для ответа считаются опровергнутые утверждения, охват дан по размеченным позициям "
+        "утверждений. Для источников считаются спорные факты по одному разу на вопрос, "
+        "охват дан по вопросам с доступным ответом. Прочерк означает отсутствие оценки.",
+        "", "| Вид | Метод | Найдено | Проверено | Причины |", "|---|---|---:|---:|---|",
+    ]
+    for answer, label in ((True, "Противоречия ответа источнику (№4)"),
+                          (False, "Конфликты источников (№36)")):
+        for independent, method in ((True, "Codex"), (False, "Оценщик")):
+            total = checked = 0
+            details = []
+            for row in rows:
+                mark = row.independent if independent else row.signals
+                points = row.agent if independent else row.code
+                if answer:
+                    if not mark or not mark.claims or not any(p.number == 4 for p in points):
+                        continue
+                    reasons = {c.item: _CAUSES[c.cause] for c in mark.claim_conflicts}
+                    for i, state in enumerate(mark.claims, 1):
+                        total += 1
+                        checked += state != "unknown"
+                        if state == "contradicted":
+                            cause = reasons.get(i, "причина не указана")
+                            details.append(f"вопрос {row.number}, утверждение {i} — {cause}")
+                elif row.group == "public":
+                    total += 1
+                    if not mark or (mark.source_conflicts is None and not any(
+                        p.number == 36 and p.total for p in points
+                    )):
+                        continue
+                    checked += 1
+                    details.extend(f"вопрос {row.number}, факт {c.item} — {_CAUSES[c.cause]}"
+                                   for c in mark.source_conflicts or ())
+            count = str(len(details)) if checked else "—"
+            scope = f"{checked}/{total}" if total else "—"
+            reasons_text = "<br>".join(details) or "—"
+            lines.append(f"| {label} | {method} | {count} | {scope} | {reasons_text} |")
+    return lines
+
+
 def _details(title: str, report: Quality) -> list[str]:
     lines = ["", f"### {title}. Охват проверок", "",
              "Охват указан в вопросах за все проходы. Для сравнения берутся общие наблюдения. "
@@ -66,6 +120,8 @@ def _details(title: str, report: Quality) -> list[str]:
              "", "| Показатель | Codex | Оценщик | Общая выборка — оба подтвердили / "
              "только Codex / только оценщик / оба отклонили |", "|---|---:|---:|---:|"]
     lines.extend(_coverage(m) for m in report.summary)
+    for cycle in report.passes:
+        lines.extend(_conflict_lines([r for r in report.rows if r.cycle == cycle], cycle))
     kinds = {"question": "ответ", "claim": "утверждение", "fact": "факт", "unit": "единица контекста"}
     for row in report.rows:
         for d in row.differences:

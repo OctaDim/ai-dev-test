@@ -12,7 +12,7 @@ from app.sources import Snapshot, SourceBlock, source_block
 
 from .history import Dataset, Digest, conditions
 from .metrics import Answer, Case, Strict, Text
-from .quality_facts import Claim, Fact
+from .quality_facts import Claim, Conflict, Fact
 from .quality_text import TextLabels
 
 Number = Annotated[int, Field(gt=0)]
@@ -151,6 +151,9 @@ class Mark(Strict):
     context: Ids | None = None
     sufficient: bool | None = None
     claims: tuple[Claim, ...] | None = None
+    # Preserve old annotation fingerprints when these optional details are absent.
+    claim_conflicts: tuple[Conflict, ...] = Field(default=(), exclude_if=lambda v: not v)
+    source_conflicts: tuple[Conflict, ...] | None = Field(default=None, exclude_if=lambda v: v is None)
     correct: bool | None = None
     relevant: bool | None = None
     answer_facts: Ids | None = None
@@ -161,7 +164,25 @@ class Mark(Strict):
     negations: bool | None = None
     disclosure: bool | None = None
 
+    @model_validator(mode="after")
+    def validate_conflicts(self) -> Self:
+        for conflicts in (self.claim_conflicts, self.source_conflicts or ()):
+            if len({c.item for c in conflicts}) != len(conflicts):
+                raise ValueError("duplicate conflict")
+        for conflict in self.claim_conflicts:
+            if (not self.claims or conflict.item > len(self.claims)
+                    or self.claims[conflict.item - 1] != "contradicted"):
+                raise ValueError("unbound answer conflict")
+        if self.source_conflicts and self.sufficient is not False:
+            raise ValueError("unresolved source conflict requires insufficient context")
+        return self
+
     def check_units(self, required: set[int], hits: int, units: int | None) -> None:
+        if self.source_conflicts is not None:
+            if units is None or any(c.item not in required for c in self.source_conflicts):
+                raise ValueError("unbound source conflict")
+            if self.source_conflicts and units < 2:
+                raise ValueError("missing opposing evidence")
         if self.required is not None and (not self.required or set(self.required) != required):
             raise ValueError("inconsistent independent fact IDs")
         if self.hits is not None and len(self.hits) != hits:

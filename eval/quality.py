@@ -165,10 +165,12 @@ def _program(v: View) -> Mark:
     context = stage_facts(v, v.context)
     if v.rubric.spans and sufficient and (context is None or len(context) != len(facts)):
         sufficient = None if context is None else False
+    claims = result.claims if v.answer and (not v.generated or v.context is not None) else None
     return Mark(observation=v.row.digest, hits=passage_facts(v),
                 combined=combined_facts(v), restored=stage_facts(v, v.restored), context=context,
                 sufficient=sufficient,
-                claims=result.claims if v.answer and (not v.generated or v.context is not None) else None,
+                claims=claims, claim_conflicts=result.claim_conflicts if claims else (),
+                source_conflicts=result.source_conflicts if v.context is not None else None,
                 correct=result.correct if v.answer else None, relevant=result.relevant if v.answer else None,
                 answer_facts=(tuple(sorted(result.answer_facts))
                               if result.answer_facts is not None and facts and v.answer else None),

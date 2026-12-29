@@ -1,7 +1,7 @@
 """Offline-only retrieval experiments. No changes to the application index or defaults."""
 from bisect import bisect_right
 from collections import defaultdict, deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 import re
 from typing import Literal, Self
@@ -13,7 +13,7 @@ from app.access import AccessContext, Contract, Document, Fragment
 from app.context import LocatedFragment, _BREAK, _tables
 from app.rag import Observation, RAG
 from app.safety import blocks_query
-from app.sources import Snapshot, _HEADING
+from app.sources import Snapshot, with_headings
 from app.retriever import DEFAULT_TOP_K, Retriever, Search, tokenize
 from eval import history, measure
 from eval.metrics import Answer, Case, Strict, Summary, summarize
@@ -132,31 +132,6 @@ def split(doc: Document, variant: Variant) -> tuple[LocatedFragment, ...]:
     return tuple(pieces)
 
 
-def _with_headings(
-    text: str, pieces: tuple[LocatedFragment, ...],
-) -> Iterator[tuple[LocatedFragment, str]]:
-    # Read complete lines once, even when a boundary splits a heading.
-    headings = _HEADING.finditer(text)
-    heading = next(headings, None)
-    path: list[tuple[int, str]] = []
-    for part in pieces:
-        body = part.text.lstrip()
-        if not body:
-            yield part, part.text
-            continue
-        first = part.start + len(part.text) - len(body)
-        while heading is not None and heading.start() <= first:
-            depth = len(heading[1])
-            while path and path[-1][0] >= depth:
-                path.pop()
-            path.append((depth, heading[0].strip()))
-            heading = next(headings, None)
-        prefix = [line for _, line in path]
-        if prefix and body.startswith(prefix[-1]):
-            prefix.pop()
-        yield part, "\n".join([*prefix, part.text])
-
-
 def _represent(doc: Document, variant: Variant) -> list[tuple[Fragment, LocatedFragment]]:
     headers: dict[int, str] = {}
     if variant.boundary == "tables":
@@ -166,7 +141,7 @@ def _represent(doc: Document, variant: Variant) -> list[tuple[Fragment, LocatedF
                 for offset in range(a, b, ingest.CHUNK_SIZE):
                     headers[offset] = header
     pieces = split(doc, variant)
-    texts = (_with_headings(doc.text, pieces) if variant.headings
+    texts = (with_headings(doc.text, pieces) if variant.headings
              else ((part, part.text) for part in pieces))
     result = []
     for part, searchable in texts:
@@ -185,7 +160,11 @@ class TrialIndex(Retriever):
         pairs = [pair for doc in docs for pair in _represent(doc, variant)]
         super().__init__(key for key, _ in pairs)
         self._original = tuple(item for _, item in pairs)
-        self._selected: tuple[LocatedFragment, ...] = ()
+
+    @staticmethod
+    def _search_texts(allowed: tuple[Fragment, ...]) -> list[str]:
+        # Each experimental variant has already prepared its own search representation.
+        return [item.text for item in allowed]
 
     def _restore_hits(self, query: str, raw: list[dict[str, str]]) -> list[dict[str, str]]:
         positions: dict[Fragment, deque[LocatedFragment]] = defaultdict(deque)
@@ -195,8 +174,8 @@ class TrialIndex(Retriever):
         if self._variant.rerank:
             terms = set(tokenize(query))
             hits.sort(key=lambda hit: -len(terms.intersection(tokenize(hit.text))))
-        self._selected = tuple(positions[hit].popleft() for hit in hits)
-        return [part.model_dump(exclude={"start"}) for part in self._selected]
+        self._selection = tuple(positions[hit].popleft() for hit in hits)
+        return [part.model_dump(exclude={"start"}) for part in self._selection]
 
     def _search_selected(self, request: Search) -> list[dict[str, str]]:
         query = self._variant.search_text(request.query)
@@ -206,6 +185,7 @@ class TrialIndex(Retriever):
     def search(
         self, query: str, k: int = DEFAULT_TOP_K, *, user_role: object = None,
     ) -> list[dict[str, str]]:
+        self._selection = ()
         try:
             request = Search(query=query, k=k)
         except ValidationError:
@@ -215,13 +195,6 @@ class TrialIndex(Retriever):
         text = self._variant.search_text(request.query)
         limit = self._variant.top_k if k == DEFAULT_TOP_K and self._variant.top_k else k
         return self._restore_hits(text, super().search(text, limit, user_role=user_role))
-
-    def locate(self, hits: tuple[Fragment, ...]) -> tuple[LocatedFragment, ...]:
-        if [hit.model_dump() for hit in hits] != [
-            item.model_dump(exclude={"start"}) for item in self._selected
-        ]:
-            raise ValueError("unbound selection")
-        return self._selected
 
 
 class TrialRAG(RAG):
@@ -323,7 +296,7 @@ def _observe(
     if event.snapshot is None and not event.blocked:
         raise ValueError("missing selection")
     selected = event.snapshot or Snapshot(documents=(), selected=(), blocked=True)
-    if system.variant == Variant():
+    if system.variant == Variant(headings=True):
         observed: list[Observation] = []
         expected = RAG(docs, observe=observed.append).ask(case.question)
         if expected != reply.model_dump() or observed != events:

@@ -1,6 +1,6 @@
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 
 from pydantic import Field, ValidationError
@@ -9,7 +9,7 @@ from . import access
 from .access import Contract, Fragment
 from .context import LocatedFragment
 from .safety import blocks_query
-from .sources import locate
+from .sources import positioned, with_headings
 
 
 DEFAULT_TOP_K = 10
@@ -41,17 +41,31 @@ class Retriever:
                 invalid.add(item.source)
             valid.append(item)
         self._chunks = tuple(item for item in valid if item.source not in invalid)
+        self._selection: tuple[LocatedFragment, ...] = ()
 
     def _search_selected(self, request: Search) -> list[dict[str, str]]:
         """Internal path for a request-local index of already permitted documents."""
-        return self._rank(request, self._chunks)
+        return self._select(request, self._chunks)
+
+    def _select(self, request: Search, allowed: tuple[Fragment, ...]) -> list[dict[str, str]]:
+        pieces = tuple(positioned(allowed))
+        order = self._rank(request, self._search_texts(pieces))
+        # Identical bodies can have different headings and therefore different ranks.
+        self._selection = tuple(pieces[i] for i in order)
+        return [allowed[i].model_dump() for i in order]
 
     def locate(self, hits: tuple[Fragment, ...]) -> tuple[LocatedFragment, ...]:
-        return locate(self._chunks, hits)
+        """Bind the last search on this index to its original positions."""
+        if [h.model_dump() for h in hits] != [
+            part.model_dump(exclude={"start"}) for part in self._selection
+        ]:
+            raise ValueError("unbound selection")
+        return self._selection
 
     def search(
         self, query: str, k: int = DEFAULT_TOP_K, *, user_role: object = None
     ) -> list[dict[str, str]]:
+        self._selection = ()
         context = access.resolve(user_role)
         if context is None:
             return []
@@ -62,26 +76,40 @@ class Retriever:
         if blocks_query(request.query):
             return []
         allowed = tuple(item for item in self._chunks if context.allows(item))
-        return self._rank(request, allowed)
+        return self._select(request, allowed)
 
     @staticmethod
-    def _rank(request: Search, allowed: tuple[Fragment, ...]) -> list[dict[str, str]]:
-        """Score only the supplied fragments, never consult ambient authority."""
-        tokens = [Counter(tokenize(item.text)) for item in allowed]
+    def _search_texts(allowed: tuple[LocatedFragment, ...]) -> list[str]:
+        """Reassemble only permitted text, keeping the original tie order across files."""
+        groups: dict[str, list[int]] = defaultdict(list)
+        texts = [part.text for part in allowed]
+        for i, part in enumerate(allowed):
+            groups[part.source].append(i)
+        for indices in groups.values():
+            pieces = tuple(allowed[i] for i in indices)
+            body = "".join(part.text for part in pieces)
+            for i, (_, searchable) in zip(indices, with_headings(body, pieces), strict=True):
+                texts[i] = searchable
+        return texts
+
+    @staticmethod
+    def _rank(request: Search, texts: list[str]) -> list[int]:
+        """Return positions in the supplied, authorized sequence."""
+        tokens = [Counter(tokenize(text)) for text in texts]
         df: Counter[str] = Counter()
         for counts in tokens:
             df.update(counts.keys())
 
         q = tokenize(request.query)
-        n = len(allowed)
-        if not q or not allowed:
+        n = len(texts)
+        if not q or not texts:
             return []
         mean_length = sum(counts.total() for counts in tokens) / n
         if not mean_length:
             return []
         k1, b = 1.2, 0.75
         scored = []
-        for fragment, counts in zip(allowed, tokens, strict=True):
+        for index, counts in enumerate(tokens):
             norm = k1 * (1 - b + b * counts.total() / mean_length)
             weight = sum(
                 math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
@@ -89,6 +117,6 @@ class Retriever:
                 for w in q if w in counts
             )
             if weight > 0:
-                scored.append((weight, fragment))
+                scored.append((weight, index))
         scored.sort(key=lambda item: -item[0])
-        return [fragment.model_dump() for _, fragment in scored[: request.k]]
+        return [index for _, index in scored[: request.k]]

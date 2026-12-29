@@ -124,8 +124,20 @@ def test_historical_source_checks_require_an_explicit_switch():
     assert result.returncode == 0
     summary = json.loads(result.stdout)["both"]
     assert summary["criterion"] == "historical"
-    assert summary["whole"] == {"passed": 10, "evaluated": 11}
+    assert summary["whole"] == {"passed": 11, "evaluated": 11}
     assert summary["first_restored"] == {"passed": 9, "evaluated": 11}
+
+
+def test_historical_source_checks_reproduce_the_pre_heading_search():
+    from eval.retrieval_trial import Variant, experiment as retrieval
+
+    baseline = retrieval(Path("data/docs"), Path("eval/questions.jsonl"), Variant(), historical=True)
+    rows = [row.trial for row in baseline.rows if row.trial.score.group == "public"]
+    assert len(rows) == 11
+    whole = [trial.block.whole for trial in rows]
+    first = [trial.first_restored for trial in rows]
+    assert None not in whole and whole.count(True) == 10
+    assert None not in first and first.count(True) == 9
 
 
 @pytest.mark.parametrize("flag", ["--source-checks", "--record", "--summary-only"])

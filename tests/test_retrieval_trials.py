@@ -159,6 +159,144 @@ def test_heading_scope_excludes_siblings_and_keeps_the_complete_parent(monkeypat
     assert "".join(part.text for _, part in pairs) == body
 
 
+def test_live_search_keeps_the_selected_occurrence_under_its_own_heading(tmp_path):
+    from app.access import Fragment
+    from app.ingest import CHUNK_SIZE, build_index
+    from app.retriever import Retriever
+    from eval.retrieval_trial import TrialRAG, Variant
+    from eval.source_trial import retrieve
+
+    def piece(text):
+        return text.ljust(CHUNK_SIZE - 1) + "\n"
+
+    repeated = piece("Мастерская открыта утром.")
+    body = (piece("# Мастерские\n## Янтарь\n") + repeated
+            + piece("## Малахит\n") + repeated)
+    (tmp_path / "places.md").write_text("---\naccess: public\n---\n" + body, encoding="utf-8")
+    query = "Малахит мастерская"
+    chunks = build_index(tmp_path)
+    assert "".join(item["text"] for item in chunks) == body
+    index = Retriever(chunks)
+    top = index.search(query, k=1)
+    assert top == [chunks[3]]
+    hits = tuple(Fragment.model_validate(item) for item in top)
+    assert index.locate(hits)[0].start == 3 * CHUNK_SIZE
+    assert index.search("Янтарь мастерская", k=1) == [chunks[1]]
+    assert index.locate(hits)[0].start == CHUNK_SIZE
+    assert index.search(" ") == []
+    with pytest.raises(ValueError):
+        index.locate(hits)
+    selected = retrieve(tmp_path, query).selected
+    assert selected[0].start == 3 * CHUNK_SIZE
+    assert selected[0].text == repeated
+    assert {hit.start for hit in selected} == {CHUNK_SIZE, 2 * CHUNK_SIZE, 3 * CHUNK_SIZE}
+    assert [hit.start for hit in retrieve(tmp_path, "Малахит").selected] == [
+        2 * CHUNK_SIZE, 3 * CHUNK_SIZE,
+    ]
+    assert len(retrieve(tmp_path, "Мастерские").selected) == 4
+    old = TrialRAG(tmp_path, Variant()).ask("Малахит")
+    live = RAG(tmp_path).ask("Малахит")
+    assert "утром" not in old["answer"]
+    assert live == TrialRAG(tmp_path, Variant(headings=True)).ask("Малахит")
+    assert live["answer"].count("Малахит") == 1 and "утром" in live["answer"]
+    assert "Янтарь" not in live["answer"]
+
+
+def test_live_headings_preserve_split_lines_interleaved_files_and_access(monkeypatch):
+    from app import access
+    from app.retriever import Retriever
+
+    def part(name, text, acl="public"):
+        return {"source": name + ".md", "acl": acl, "text": text}
+
+    rows = [
+        part("a", "# Корень\n## Бере"),
+        part("b", "# Корень\n"),
+        part("b", "Сосед.\n"),
+        part("a", "говая зона\n"),
+        part("a", "Правило.\n"),
+        part("a", "# Степь\n"),
+        part("a", "Другое.\n"),
+    ]
+    hidden = [part("c", "# Резерв\n", "hr_only"), part("c", "Сектор.", "hr_only")]
+    index = Retriever(rows + hidden)
+    # Both hits inherit the split heading. The shorter body ranks first.
+    assert index.search("береговая") == [rows[4], rows[3]]
+    assert index.search("степь") == [rows[5], rows[6]]
+    assert rows[2] in index.search("корень")
+    assert rows[6] not in index.search("корень")
+    assert index.search("резерв", user_role="hr") == []
+    monkeypatch.setattr(access, "trusted_role", lambda: "hr")
+    assert index.search("резерв") == hidden
+    assert index.search("резерв", user_role="employee") == []
+
+
+@pytest.mark.parametrize("sections", [
+    "# Мастерские\n## Малахит\n",
+    "# Дом\n## Мастерские\n\n### Малахит\n",
+    "# Дом\n## Мастерские\n\n### Малахит\nВход со двора.\n",
+], ids=["single", "nested", "nested-with-text"])
+def test_live_heading_displayed_once_when_the_body_outranks_its_heading(tmp_path, sections):
+    from app.ingest import CHUNK_SIZE
+
+    header = sections.ljust(CHUNK_SIZE - 1) + "\n"
+    text = "Мастерская открыта утром."
+    path = tmp_path / "hours.md"
+    path.write_text("---\naccess: public\n---\n" + header + text, encoding="utf-8")
+    events = []
+    reply = RAG(tmp_path, observe=events.append).ask("Малахит мастерская")["answer"]
+    assert [h.start for h in events[0].snapshot.selected] == [CHUNK_SIZE, 0]
+    assert reply.count("Мастерские") == reply.count("Малахит") == reply.count(text) == 1
+    assert reply.count("Вход со двора.") == sections.count("Вход со двора.")
+
+
+def test_live_ranked_siblings_keep_one_parent_without_repeating_the_last_child(tmp_path):
+    from app.ingest import CHUNK_SIZE
+
+    def section(text):
+        return text.ljust(CHUNK_SIZE - 1) + "\n"
+
+    body = (section("# Дом\n## Мастерские\n### Стекло\nОткрыто утром.")
+            + section("### Бумага\nОткрыто вечером."))
+    (tmp_path / "hours.md").write_text("---\naccess: public\n---\n" + body, encoding="utf-8")
+    reply = RAG(tmp_path).ask("Мастерские")["answer"]
+    assert reply.count("Мастерские") == reply.count("Стекло") == reply.count("Бумага") == 1
+    assert "Открыто утром." in reply and "Открыто вечером." in reply
+
+
+@pytest.mark.parametrize("generated", [False, True])
+def test_live_heading_search_only_augments_the_index(tmp_path, monkeypatch, generated):
+    from app import llm, rag
+    from app.ingest import CHUNK_SIZE
+    from app.sources import source_block
+
+    header = "# Атлас\n\n## Перевал\n".ljust(CHUNK_SIZE - 1) + "\n"
+    text = "До маяка два километра."
+    (tmp_path / "atlas.md").write_text("---\naccess: public\n---\n" + header + text, encoding="utf-8")
+    seen = []
+    prompts = []
+
+    def complete(payload, budget):
+        prompts.append(llm.Prompt.model_validate_json(payload))
+        return "Два километра."
+
+    if generated:
+        monkeypatch.setattr(llm, "BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setattr(rag, "complete", complete)
+    result = RAG(tmp_path, observe=seen.append).ask("Перевал")
+    (event,) = seen
+    assert event.review is None
+    assert [h.text for h in event.snapshot.selected] == [header, text]
+    block = source_block(event.snapshot)
+    assert result["sources"] == ["atlas.md"]
+    assert result["answer"] == ("Два километра.\n\n" if generated else "") + block.text
+    assert block.text.count("Перевал") == block.text.count(text) == 1
+    assert len(prompts) == int(generated)
+    if generated:
+        assert prompts[0].fragments == block.fragments
+        assert sum(text in part for part in prompts[0].fragments) == 1
+
+
 @pytest.mark.parametrize(("query", "fact"), [("ЕЛКА", "Ёлка"), ("Ёлка", "ЕЛКА")])
 def test_yo_is_folded_on_both_sides_only_for_search(tmp_path, query, fact):
     from eval.retrieval_trial import TrialRAG, Variant

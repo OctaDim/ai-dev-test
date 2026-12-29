@@ -28,19 +28,25 @@ class SourceBlock(Contract):
     fragments: tuple[str, ...]
 
 
-@validate_call(config=_STRICT, validate_return=True)
-def locate(chunks: tuple[Fragment, ...], ranked: tuple[Fragment, ...]) -> tuple[LocatedFragment, ...]:
-    # Equal fragments tie in stable index order. Each occurrence is consumed once.
-    positions: dict[Fragment, deque[int]] = defaultdict(deque)
+def positioned(chunks: tuple[Fragment, ...]) -> Iterator[LocatedFragment]:
+    """Assign each original occurrence its offset before any change in rank."""
     offsets: dict[str, int] = defaultdict(int)
     for item in chunks:
-        positions[item].append(offsets[item.source])
+        yield LocatedFragment(**item.model_dump(), start=offsets[item.source])
         offsets[item.source] += len(item.text)
+
+
+@validate_call(config=_STRICT, validate_return=True)
+def locate(chunks: tuple[Fragment, ...], ranked: tuple[Fragment, ...]) -> tuple[LocatedFragment, ...]:
+    # For rankings where equal fragments always tie in stable index order.
+    positions: dict[Fragment, deque[LocatedFragment]] = defaultdict(deque)
+    for item, part in zip(chunks, positioned(chunks), strict=True):
+        positions[item].append(part)
     hits = []
     for hit in ranked:
         if not positions[hit]:
             raise ValueError("unbound search result")
-        hits.append(LocatedFragment(**hit.model_dump(), start=positions[hit].popleft()))
+        hits.append(positions[hit].popleft())
     return tuple(hits)
 
 
@@ -48,6 +54,26 @@ def _enter_section(path: list[str], heading: re.Match[str]) -> None:
     while path and path[-1].startswith(heading[1]):
         path.pop()
     path.append(heading[0].strip())
+
+
+def with_headings(
+    text: str, pieces: tuple[LocatedFragment, ...],
+) -> Iterator[tuple[LocatedFragment, str]]:
+    """Pair each original piece with its search text, reading split headings in full."""
+    headings = _HEADING.finditer(text)
+    heading = next(headings, None)
+    path: list[str] = []
+    for part in pieces:
+        body = part.text.lstrip()
+        if not body:
+            yield part, part.text
+            continue
+        first = part.start + len(part.text) - len(body)
+        while heading is not None and heading.start() <= first:
+            _enter_section(path, heading)
+            heading = next(headings, None)
+        prefix = path[:-1] if path and body.startswith(path[-1]) else path
+        yield part, "\n".join([*prefix, part.text])
 
 
 def _heading_path(text: str, start: int) -> list[str]:
@@ -100,6 +126,17 @@ def _model_fragments(doc: Document, part: Excerpt) -> Iterator[str]:
         yield "\n".join([label, *path])
 
 
+def _omit_repeated_headings(body: str, headings: list[str]) -> str:
+    """Omit a path already shown for a higher-ranked passage in this section."""
+    start = 0
+    for line in headings:
+        match = _HEADING.match(body, start)
+        if not match or match[0].strip() != line:
+            return body
+        start = match.end() + 1
+    return body[start:]
+
+
 def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
     title = _HEADING.match(doc.text.lstrip())
     heading = title[0].strip() if title and title[1] == "#" else None
@@ -111,19 +148,28 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
     first = len(doc.text) - len(doc.text.lstrip())
     for part in parts:
         path = _heading_path(doc.text, part.start)
+        # An excerpt beginning with a heading belongs to the new branch.
+        line_start = doc.text.rfind("\n", 0, part.start) + 1
+        opening = _HEADING.match(doc.text, line_start)
+        level = opening[1] if opening and opening.start(1) == part.start else None
+        if level:
+            while path and path[-1].startswith(level):
+                path.pop()
         if heading and path[:1] == [heading]:
             path = path[1:]
+        body = part.text
+        if heading and part.start == first and body.startswith(heading):
+            body = body.removeprefix(heading).lstrip()
+        if level and path == last_path[:len(path)]:
+            body = _omit_repeated_headings(body, last_path[len(path):])
         # A higher-ranked exception may have put the reader in a subsection.
         # Reopen the parent before showing its general rule.
-        if path and len(path) < len(last_path) and path == last_path[:len(path)]:
+        if not level and path and len(path) < len(last_path) and path == last_path[:len(path)]:
             lines.append(path[-1])
         for i, line in enumerate(path):
             if last_path[:i + 1] != path[:i + 1]:
                 lines.append(line)
         last_path = path
-        body = part.text
-        if heading and part.start == first and body.startswith(heading):
-            body = body.removeprefix(heading).lstrip()
         if part.table:
             caption = _table_caption(doc, part)
             if caption and lines[-1].splitlines()[-1].strip() != caption:

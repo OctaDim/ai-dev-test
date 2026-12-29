@@ -249,5 +249,5 @@ def capture_offline(dataset: Dataset) -> Batch:
     if before != conditions(dataset, questions, docs):
         raise ValueError("inputs changed during capture")
     return Batch(dataset=dataset, application=fingerprint(list(Path(ingest.__file__).parent.glob("*.py"))),
-                 configuration=f"BM25/{ingest.CHUNK_SIZE}/{DEFAULT_TOP_K}/both",
+                 configuration=f"BM25/{ingest.CHUNK_SIZE}/{DEFAULT_TOP_K}/both/headings",
                  mode="offline", rows=tuple(rows))

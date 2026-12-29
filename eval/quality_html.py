@@ -38,6 +38,8 @@ td .agent>strong{border-color:#316cbd;background:#e5efff;color:#1a4e90}
 .result+br{display:none}
 td .result{line-height:1.4;font-variant-numeric:tabular-nums}
 td .result>.score{font-size:14px;color:#122e52;line-height:1.45}
+td .result .frac{white-space:nowrap;color:#36516c;font-weight:500}
+td .rounded-count{display:block;margin-top:3px;font-size:.95em;color:#46576a}
 td .result .meta,td .result .sum,td .result .cross{font-size:12px;line-height:1.45}
 td .result .meta{margin-top:6px;color:#425974}
 td .result .sum{margin-top:7px;padding:5px 6px;background:#edf3fa;color:#27476a;border-radius:4px}
@@ -46,7 +48,7 @@ td .result>.cross{border-top:1px dotted #afc3d7;margin-top:7px;padding-top:6px;c
 .depth-details>b{color:#294e75}
 .depth-details .cross{margin-top:4px;color:#334d6c}
 td .result .sum+.sum{margin-top:0;padding-top:0}
-.result .depthrow{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:baseline;
+.result .depthrow{display:grid;grid-template-columns:1fr 1.15fr 1.25fr;align-items:baseline;
 gap:3px;padding:4px 0;margin:0;white-space:nowrap}
 .depthrow+.depthrow{border-top:1px solid #e3eaf1}
 .result .depthrow .depth,.result .depthrow .frac{margin:0;font-size:clamp(10px,7.5cqi,13px);color:#435974}
@@ -64,52 +66,13 @@ td .result :is(.meta,.sum,.cross){margin-top:3px;padding-top:2px;padding-bottom:
 .result .depthrow{padding:2px 0}td .result+br+.result{margin-top:6px} }
 """
 
-_DIALOG_STYLE = """
-td:has(>.cell-link){position:relative}
-td button.cell-link{float:right;display:block;width:17px;height:17px;margin:3px 4px 2px 5px;
-border:1px solid currentColor;border-radius:50%;background:white;color:#265e9a;cursor:pointer;
-padding:0;font:bold 13px/15px Georgia,serif;text-align:center}
-td button.cell-link::before{content:"i"}
-td button.cell-link::after{content:"";position:absolute;inset:0;z-index:1;border-radius:5px}
-td button.cell-link:is(:hover,:focus-visible){color:white;background:#20588e}
-td button.cell-link:is(:hover,:focus-visible)::after{box-shadow:inset 0 0 0 2px #3672ad}
-td:has(>.cell-link) .score{text-decoration:underline dotted #6587aa;text-underline-offset:3px}
-html:has(.cell-dialog[open]){overflow:hidden}
-.cell-dialog{width:min(570px,94vw);max-width:94vw;max-height:85vh;max-height:85dvh;padding:0;
-margin:auto;border:0;border-radius:16px;background:white;color:#203954;box-shadow:0 18px 80px #112a4959;
-font:15px/1.5 system-ui,sans-serif;text-align:left;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
-.cell-dialog::backdrop{background:#0c223b99}
-.cell-dialog .dialog-bar{display:flex;position:sticky;top:0;z-index:2;justify-content:space-between;
-align-items:center;padding:10px 20px;background:#f1f6fb;border-bottom:1px solid #dae5f0;
-font-weight:650;font-size:13px;color:#345d85}
-.cell-dialog button{cursor:pointer;border:1px solid #c2d3e4;border-radius:7px;background:white;
-color:#184c80;padding:6px 11px;font:inherit}
-.cell-dialog button:focus-visible{outline:2px solid #2c679e;outline-offset:2px}
-.cell-dialog .dialog-body{padding:18px 22px 22px}
-.cell-dialog h2{margin:0 0 6px;font-size:20px;line-height:1.3;color:#183855;letter-spacing:normal}
-.cell-dialog .dialog-column{margin:0 0 16px;color:#516b83;font-size:14px}
-.cell-dialog .result{container-type:inline-size;font-variant-numeric:tabular-nums}
-.cell-dialog .result+br+.result{margin-top:18px}
-.cell-dialog .result>strong{display:block;padding:5px 9px;margin:0 0 6px;border-left:3px solid #6885a0;
-background:#edf2f7;color:#29445d;font-size:14px}
-.cell-dialog .agent>strong{border-color:#316cbd;background:#e5efff;color:#1a4e90}
-.cell-dialog .score{font-size:17px;color:#122e52}
-.cell-dialog :is(.meta,.sum,.cross,.ruling,.cut,.depth-details){font-size:14px;line-height:1.5;margin-top:6px}
-.cell-dialog .result>.cross{border-top:1px dotted #abc0d5;padding-top:6px}
-.cell-dialog small{display:block;font-size:14px;line-height:1.5;color:#68411b;background:#fff6e7;
-border-left:3px solid #d39b45;padding:9px 12px;margin-top:12px}
-.cell-dialog br:has(+small){display:none}
-@media print{td button.cell-link,.cell-dialog,.cell-dialog::backdrop{display:none}
-td:has(>.cell-link) .score{text-decoration:none}html:has(.cell-dialog[open]){overflow:visible} }
-"""
-
 _HEAD = """<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Сводная таблица оценки качества RAG-ассистента</title>
 <style>""" + _NOTES_STYLE + """
-body:has(.notes-switch input[value="off"]:checked) main :is(small,br:has(+small),.report-note){display:none}
+body:has(.notes-switch input[value="off"]:checked) :is(small,br:has(+small),.report-note){display:none}
 *{box-sizing:border-box}body{margin:0 auto;max-width:1700px;padding:2vw;background:#f7f8fa;
 color:#192638;font:15px/1.5 system-ui,sans-serif}h1,h2,h3{line-height:1.2;color:#163b51}
 h1{font-size:clamp(24px,3vw,40px)}h2,h3{margin-top:2em}p{max-width:100ch}
@@ -134,7 +97,7 @@ min-width:0;width:100%}.metrics thead{display:none}
 table,.metrics,.metrics strong,.metrics td:nth-child(n+6){min-width:0;font-size:9pt}
 .group,thead{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 thead{display:table-header-group}tr{break-inside:avoid}td,th{padding:4pt}small{font-size:8pt} }
-""" + _CELL_STYLE + _DIALOG_STYLE + """</style></head><body><main>"""
+""" + _CELL_STYLE + """</style></head><body><main>"""
 
 
 def _note_paragraphs(match: re.Match[str]) -> str:
@@ -158,7 +121,8 @@ def _inline(line: str) -> str:
     safe = "".join(part if i % 2 else escape(unescape(part)) for i, part in enumerate(parts))
     safe = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", safe)
     safe = re.sub(r"`([^`]+)`", r"<code>\1</code>", safe)
-    return re.sub(r"<small>([^<]+)</small>", _note_paragraphs, safe)
+    safe = re.sub(r"<small>([^<]+)</small>", _note_paragraphs, safe)
+    return re.sub(r"(\d+,\d%)(?= \(\d+/\d+\))", r"<b>\1</b>", safe)
 
 
 def _details(lines: list[str]) -> str:
@@ -180,30 +144,33 @@ def _details(lines: list[str]) -> str:
 def _depth_cell(blocks: list[str]) -> str | None:
     # Parse only the numeric depth format emitted by Cell.result. Other
     # results (including unavailable methods) use the general renderer.
-    groups: dict[str, list[tuple[str, str, str, str]]] = {}
+    groups: dict[str, list[tuple[str, str, str, str, str]]] = {}
     for block in blocks:
         title, _, details = block.partition("<br>")
         match = re.fullmatch(
-            r"\*\*Глубина (\d+) · (\d+,\d+%) · (\d+/\d+) \((Codex|Оценщик)\)\*\*", title,
+            r"\*\*Глубина (\d+) · (\d+,\d+%) (\(\d+/\d+\))"
+            r"( за два прохода · В среднем \d+ из \d+ · округлено)? \((Codex|Оценщик)\)\*\*", title,
         )
         if not match:
             return None
-        depth, score, ratio, method = match.groups()
-        groups.setdefault(method, []).append((depth, score, ratio, details))
+        depth, score, ratio, average, method = match.groups()
+        groups.setdefault(method, []).append((depth, score, ratio, average or "", details))
 
     methods = []
     for method, rows in groups.items():
         kind = "agent" if method == "Codex" else "code"
         parts = [f'<div class="result {kind}"><strong>({method})</strong>']
-        for depth, score, ratio, _ in rows:
+        for depth, score, ratio, average, _ in rows:
             parts.append(f'<div class="depthrow"><span class="depth">Топ-{depth}</span>'
                          f'<b class="score">{score}</b> <span class="frac">{ratio}</span></div>')
+            if average:
+                parts.append(f'<span class="rounded-count">{average.strip()}</span>')
         # Show coverage once only when it is identical for every depth.
-        lines = [details.split("<br>") if details else [] for _, _, _, details in rows]
+        lines = [details.split("<br>") if details else [] for *_, details in rows]
         shared = [line for line in lines[0] if line.startswith("Проверено ")
                   and all(line in other for other in lines[1:])]
         parts.append(_details(shared))
-        for (depth, _, _, _), notes in zip(rows, lines, strict=True):
+        for (depth, *_), notes in zip(rows, lines, strict=True):
             extra = [line for line in notes if line not in shared]
             if extra:
                 parts.append(f'<div class="depth-details report-note"><b>Топ-{depth}</b>'
@@ -223,30 +190,22 @@ def _result_cell(value: str) -> str:
         notes = _details(details.split("<br>")) if details else ""
         if match := re.fullmatch(r"\*\*(.+) \((Codex|Оценщик)\)\*\*", result):
             kind = "agent" if match[2] == "Codex" else "code"
+            score, _, average = match[1].partition(" за два прохода · ")
+            pair = re.fullmatch(r"(.+%) (\(\d+/\d+\))", score)
             html = (f'<div class="result {kind}"><strong>({match[2]})</strong>'
-                    f'<b class="score">{_inline(match[1])}</b>{notes}</div>')
+                    f'<b class="score">{_inline(pair[1] if pair else score)}</b>')
+            if pair:
+                html += f' <span class="frac">{pair[2]}</span>'
+            if average:
+                html += f'<span class="rounded-count">За два прохода · {_inline(average)}</span>'
+            html += notes + "</div>"
         else:
             html = _inline(result) + notes
         results.append(html)
     return "<br>".join(results)
 
 
-def _cell_link(dialogs: list[str], metric: str, column: str, content: str) -> str:
-    """Use the already escaped cell markup, without copying any neighbouring data."""
-    key = f"cell-note-{len(dialogs) + 1}"
-    title, subtitle = escape(metric), escape(column)
-    dialogs.append(
-        f'<dialog class="cell-dialog" id="{key}" aria-labelledby="{key}-title" closedby="any">'
-        '<div class="dialog-bar">Примечание к ячейке'
-        f'<button type="button" commandfor="{key}" command="close" autofocus>Закрыть</button></div>'
-        f'<div class="dialog-body"><h2 id="{key}-title">{title}</h2>'
-        f'<p class="dialog-column">{subtitle}</p>{content}</div></dialog>'
-    )
-    return (f'<button class="cell-link" type="button" commandfor="{key}" command="show-modal" '
-            f'aria-haspopup="dialog" aria-label="Примечание · {title} · {subtitle}"></button>')
-
-
-def _table(lines: list[str], dialogs: list[str], context: str) -> str:
+def _table(lines: list[str]) -> str:
     rows = [[s.strip().replace(r"\|", "|") for s in re.split(r"(?<!\\)\|", line[1:-1])]
             for line in lines]
     headers = rows[0]
@@ -276,16 +235,10 @@ def _table(lines: list[str], dialogs: list[str], context: str) -> str:
             continue
         if main:
             numbers.append(int(row[0]))
-        metric = f"{row[2]} (№{row[0]})" if main else row[0]
         out.append('<tr>')
         for index, (title, value) in enumerate(zip(headers, row, strict=True)):
             attr = f' data-label="{escape(title)}"' if main else ""
             content = _result_cell(value) if main and index >= 5 else _inline(value)
-            if "<small>" in content or ' report-note"' in content:
-                column = title if main or not context else f"{context} · {title}"
-                if not main and headers[1:2] == ["Метод"]:
-                    column += f" · {row[1]}"
-                content = _cell_link(dialogs, metric, column, content) + content
             out.append(f"<td{attr}>{content}</td>")
         out.append("</tr>")
     if main and (groups != len(_GROUP_HEADINGS) or len(numbers) != len(METRICS) or set(numbers) != METRICS):
@@ -298,22 +251,16 @@ def _table(lines: list[str], dialogs: list[str], context: str) -> str:
 def standalone(markdown: str) -> Annotated[str, AfterValidator(_complete)]:
     out = [_HEAD]
     table: list[str] = []
-    dialogs: list[str] = []
-    section = ""
-    context = ""
     in_notes = False
     for line in [*markdown.splitlines(), ""]:
         if line.startswith("|") and line.endswith("|"):
             table.append(line)
             continue
         if table:
-            out.append(_table(table, dialogs, context))
+            out.append(_table(table))
             table = []
         if match := re.match(r"^(#{1,4}) (.+)", line):
             level = len(match[1])
-            if level <= 3:
-                section = match[2] if level == 3 else ""
-            context = f"{section} · {match[2]}" if level == 4 and section else match[2]
             # Keep datasets, conclusions and per-pass tables available in both views.
             if in_notes and (level <= 2 or line == "### Наборы тестовых вопросов"):
                 out.append("</div>")
@@ -331,4 +278,4 @@ def standalone(markdown: str) -> Annotated[str, AfterValidator(_complete)]:
     if sum(item.count('<table class="metrics">') for item in out) != 1:
         raise ValueError("expected one quality table")
     out.insert(2 if out[1].startswith("<h1>") else 1, _NOTES_SWITCH)
-    return "\n".join([*out, "</main>", *dialogs, "</body></html>"])
+    return "\n".join([*out, "</main></body></html>"])

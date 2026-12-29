@@ -72,6 +72,15 @@ _AVERAGES = {22, 23, 24, 25, 29}
 _NS = Annotated[int, Field(ge=0)]
 
 
+def _percent(total: int | float, count: int) -> str:
+    rate = (Decimal(str(total)) * 100 / count).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return str(rate).replace(".", ",") + "%"
+
+
+def share(total: int, count: int) -> str:
+    return f"{_percent(total, count)} ({total}/{count})"
+
+
 class Cell(Strict):
     """Unrounded sum and sample size, or an unsimplified numerator and denominator."""
 
@@ -98,14 +107,13 @@ class Cell(Strict):
             raise ValueError("metric outside range")
 
     def display(self, number: int) -> str:
-        mean = self.total / self.count
         ratio = f"{int(self.total)}/{self.count}"
-        percent = f"{mean:.2%}".replace(".", ",")
         if number in (18, 20):
-            return f"{ratio} ({percent})"
+            return share(int(self.total), self.count)
         if number in (22, 24, 25):
-            return percent
+            return _percent(self.total, self.count)
         if number in (23, 29):
+            mean = self.total / self.count
             return format(mean, ".2f" if number == 23 else ".4f").replace(".", ",")
         if number == 33:
             return f"Глубина {self.depth} — {ratio}"
@@ -122,22 +130,24 @@ class Cell(Strict):
         return f"{total // self.passes}/{self.count // self.passes}"
 
     def result(self, number: int, label: str, mode: _Mode | None) -> str:
-        value = self.display(number)
+        combined = ""
         if (self.details or self.limited or self.passes == 2) and number not in _AVERAGES:
             total = int(self.total)
             prefix = f"Глубина {self.depth} · " if self.depth else ""
-            rate = (Decimal(100 * total) / self.count).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            percent = str(rate).replace(".", ",") + "%"
-            ratio = self.ratio()
-            if mode == "offline" and number in (27, 28):
-                value = f"{ratio} · {percent}"
+            # The per-pass count can be rounded. Only the pooled counts define the rate.
+            percent = _percent(total, self.count)
+            combined = f"{percent} ({total}/{self.count})"
+            if self.rounded:
+                value = f"{prefix}{combined} за два прохода · {self.ratio()}"
             else:
-                value = prefix + (ratio if self.rounded else f"{percent} · {ratio}")
+                value = f"{prefix}{percent} ({self.ratio()})"
             if number == 5 and self.limited:
                 value = "Подтверждено в общей группе · " + value
+        else:
+            value = self.display(number)
         lines = [f"**{mark_value(number, value, mode)} ({label})**"]
-        if self.passes == 2 and number not in _AVERAGES:
-            lines.append(f"За два прохода {total}/{self.count} · {percent}")
+        if self.passes == 2 and combined:
+            lines.append(f"За два прохода {combined}")
         lines.extend(_note(item) for item in self.details)
         note = " ".join(_note(item) for item in (self.limited, self.pass_note) if item)
         if note:

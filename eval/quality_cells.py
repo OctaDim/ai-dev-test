@@ -3,7 +3,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from .quality import Metric, Point, Quality, Result, Tally, _tally
-from .quality_markdown import Cell, Column, _AVERAGES, mark_value
+from .quality_markdown import Cell, Column, _AVERAGES, mark_value, share
 from .quality_notes import _METHODS, _REASONS, _points, _reason, explanations
 
 _UNITS = {18: "слов", 20: "лемм", 33: "фактов", 38: "фактов", 39: "единиц контекста", 40: "символов"}
@@ -143,6 +143,11 @@ def overview(report: Quality, col: Column) -> str:
         value = mark_value(n, cell.ratio(), report.mode)
         note = " · неполные данные" if cell.passes == 1 and report.mode == "llm" and not gap else ""
         parts.append(f"{title} — {value} ({method}){note}")
+    denied = [row for row in report.rows if row.group == "denied"]
+    if denied:
+        eligible = sum(row.access_refusal_case for row in denied)
+        parts.append(f"За все проходы в оценку отказов по доступу вошло {eligible} из {len(denied)}. "
+                     f"Запросов, требующих блокировки, — {len(denied) - eligible}")
     return ". ".join(parts)
 
 
@@ -232,8 +237,7 @@ def result_cell(metric: Metric, method: str, rows: Sequence[Result], cycles: Seq
         limited = f"Глубина {metric.depth}. {limited}"
     details = [] if limited else [scope]
     if n == 5 and limited:
-        details.append(f"Среди проверенных {int(tally.total)}/{tally.evaluated} "
-                       f"({tally.total / tally.evaluated:.2%})".replace(".", ","))
+        details.append(f"Среди проверенных {share(int(tally.total), tally.evaluated)}")
     pass_note = None
     if gap == _OFFLINE_REPEATS:
         details.insert(0, gap)

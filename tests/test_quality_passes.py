@@ -23,16 +23,35 @@ def _phrase(report):
 
 
 @pytest.mark.parametrize(("total", "size", "rounded", "percent"), [
-    (1, 2, "1 из 1", "50,00%"),
-    (5, 8, "3 из 4", "62,50%"),
-    (19, 22, "10 из 11", "86,36%"),
-    (2, 5, "1 из 3", "40,00%"),
+    (1, 2, "1 из 1", "50,0%"),
+    (5, 8, "3 из 4", "62,5%"),
+    (19, 22, "10 из 11", "86,4%"),
+    (2, 5, "1 из 3", "40,0%"),
 ])
 def test_half_up_in_counts_only(total, size, rounded, percent):
     rendered = Cell(total=total, count=size, passes=2).result(17, "Оценщик", "llm")
     assert f"В среднем {rounded} · округлено" in rendered
-    assert f"За два прохода {total}/{size} · {percent}" in rendered
-    assert "90,91%" not in rendered
+    assert f"За два прохода {percent} ({total}/{size})" in rendered
+    assert f"{percent} ({total}/{size})" in rendered.split("<br>")[0]
+    assert "90,9%" not in rendered
+
+
+def test_one_rate_from_pooled_counts_without_double_rounding(monkeypatch):
+    from eval import quality_markdown as md
+
+    calls = []
+    percent = md._percent
+
+    def record(total, count):
+        calls.append((total, count))
+        return percent(total, count)
+
+    monkeypatch.setattr(md, "_percent", record)
+    # 54.5454... rounds to 54.5 directly, but 54.55 would yield 54.6.
+    result = Cell(total=12, count=22, passes=2).result(18, "Оценщик", "llm")
+    assert calls == [(12, 22)]
+    assert "54,5% (6/11)" in result and "За два прохода 54,5% (12/22)" in result
+    assert "54,6%" not in result
 
 
 def test_equal_totals_do_not_imply_the_same_case_outcomes():
@@ -43,7 +62,7 @@ def test_equal_totals_do_not_imply_the_same_case_outcomes():
     assert "В каждом проходе" not in result
     assert "Различия по вопросам 1, 2" in result
     assert "Проход 1 — 1/2 · Проход 2 — 1/2" in result
-    assert "За два прохода 2/4" in result
+    assert "За два прохода 50,0% (2/4)" in result
     assert "округлено" not in result
 
 
@@ -87,6 +106,6 @@ def test_comparison_is_per_question_and_separate_from_development():
 
 
 def test_scale_metrics_keep_their_own_precision():
-    for n, value, expected in ((29, 1.5, "0,7500"), (23, 4.5, "2,25"), (22, 1.5, "75,00%")):
+    for n, value, expected in ((29, 1.5, "0,7500"), (23, 4.5, "2,25"), (22, 1.5, "75,0%")):
         result = Cell(total=value, count=2, passes=2).result(n, "Оценщик", "llm")
         assert expected in result and "округлено" not in result

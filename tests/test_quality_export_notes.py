@@ -49,7 +49,7 @@ def test_export_saved_columns_does_not_invent_verdicts(export, tmp_path):
     def notes(text):
         return [re.sub("<[^>]+>", "", note) for note in re.findall(r"<small>(.*?)</small>", text)]
 
-    assert notes(html.split("</main>")[0]) == notes(markdown)
+    assert notes(html) == notes(markdown)
 
 
 def test_html_notes_are_optional_and_off_by_default(export):
@@ -86,30 +86,11 @@ def test_html_notes_are_optional_and_off_by_default(export):
     assert "<p>Пояснение</p>\n</div>\n<h3>Наборы тестовых вопросов</h3>" in html
 
 
-def test_cell_dialogs_are_local_to_notes_and_have_unique_targets(export):
-    from eval.quality_html import standalone
-
-    template = export.quality_template.read_text().split("<!-- report:start -->")[1].split("<!-- report:end -->")[0]
-    table = template.replace("| t |", "| —<br><small>Замер пропущен</small> |", 1)
-    extra = ("\n### Генерация\n#### Проход 1\n| Вид | Метод | Проверено |\n|---|---|---|\n"
-             "| Ответ | Codex | 3/4<br><small>Неполная проверка</small> |")
-    html = standalone(table + extra)
-    body, dialogs = html.split("</main>")
-    targets = re.findall(r'commandfor="([^"]+)" command="show-modal"', body)
-    assert len(targets) == len(set(targets)) == dialogs.count("<dialog ") == 2
-    first, second = re.findall(r"<dialog .*?</dialog>", dialogs)
-    for key, dialog in zip(targets, (first, second), strict=True):
-        assert f'id="{key}"' in dialog and f'commandfor="{key}" command="close"' in dialog
-    assert "Замер пропущен" in first and "Неполная проверка" not in first
-    assert "Неполная проверка" in second and "Замер пропущен" not in second
-    assert "Генерация · Проход 1 · Проверено · Codex" in second
-
-
 def test_depth_rows_keep_comparisons_with_their_method():
     from eval.quality_html import _result_cell
 
     blocks = [
-        f"**Глубина {depth} · 73,33% · 11/15 ({method})**<br>Проверено 11/11"
+        f"**Глубина {depth} · 73,3% (11/15) ({method})**<br>Проверено 11/11"
         f"<br>Общие вопросы · {method} · {depth}"
         for method in ("Codex", "Оценщик") for depth in (1, 3, 10)
     ]
@@ -118,6 +99,7 @@ def test_depth_rows_keep_comparisons_with_their_method():
     for group, method in ((agent, "Codex"), (code, "Оценщик")):
         assert group.count(f"<strong>({method})</strong>") == 1
         assert group.count('class="depthrow"') == 3
+        assert group.count('<b class="score">73,3%</b> <span class="frac">(11/15)</span>') == 3
         assert group.count("Проверено 11/11") == 1
         assert group.index("Топ-10") < group.index("Проверено") < group.index("Общие вопросы")
         for depth in (1, 3, 10):

@@ -80,7 +80,7 @@ def test_partial_correctness_distinguishes_unknown_answers_from_failures(report)
     assert "18 из 22" in agent and "16 из 18" in agent and "независимой оценки" in agent
     assert "4 из 22" in program and "Все четыре правильные" in program
     assert "18" in program and "факт" in program
-    assert "4/4 (100,00%)" in value and "Подтверждено в общей группе · 18,18%" in value
+    assert "100,0% (4/4)" in value and "Подтверждено в общей группе · 18,2%" in value
     assert "2/11" in value and "4/22" in value
     assert TEXT not in text and "Сведения требуют уточнения" not in text
 
@@ -217,9 +217,9 @@ def test_integers_percentages_averages_and_times(report):
     assert "00:32 (Оценщик)" in fields(text, 5)[1] and "<br>" not in fields(text, 5)[1]
     assert "00:01" in fields(text, 22)[1]
     for n in (18, 20):
-        assert fields(text, n)[8] == "**12/15 (80,00%) (Оценщик)**"
+        assert fields(text, n)[8] == "**80,0% (12/15) (Оценщик)**"
     for n in (22, 24, 25):
-        assert fields(text, n)[8] == "**80,00% (Оценщик)**"
+        assert fields(text, n)[8] == "**80,0% (Оценщик)**"
     assert fields(text, 23)[8] == "**2,56 (Оценщик)**"
     assert fields(text, 29)[8].startswith("**0,75")
     depth = fields(text, 33)[8]

@@ -1,5 +1,31 @@
-/data/docs/
-/data/.rag-migration/
+# Track only the approved demo corpus and its pre-migration originals.
+/data/*
+!/data/docs/
+!/data/.rag-migration/
+/data/.rag-migration/*
+!/data/.rag-migration/original/
+/data/docs/*
+!/data/docs/backup_policy.md
+!/data/docs/data_retention.md
+!/data/docs/hr_salaries.md
+!/data/docs/incident_response.md
+!/data/docs/monitoring.md
+!/data/docs/onboarding.md
+!/data/docs/password_policy.md
+!/data/docs/release_process.md
+!/data/docs/ssh_hardening.md
+!/data/docs/vpn_policy.md
+/data/.rag-migration/original/*
+!/data/.rag-migration/original/backup_policy.md
+!/data/.rag-migration/original/data_retention.md
+!/data/.rag-migration/original/hr_salaries.md
+!/data/.rag-migration/original/incident_response.md
+!/data/.rag-migration/original/monitoring.md
+!/data/.rag-migration/original/onboarding.md
+!/data/.rag-migration/original/password_policy.md
+!/data/.rag-migration/original/release_process.md
+!/data/.rag-migration/original/ssh_hardening.md
+!/data/.rag-migration/original/vpn_policy.md
 
 # Python bytecode and caches
 __pycache__/

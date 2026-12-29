@@ -85,8 +85,7 @@ Desktop.ini
 /eval/runs/
 /eval/holdout/
 
-# Installation-specific policies. Never load the example prompts as defaults.
-/config/prompt_injection.toml
+# Local prompts. Never load the example prompts as defaults.
 /prompts/generator.md
 /prompts/judge.md
 /prompts/judge.experimental.md

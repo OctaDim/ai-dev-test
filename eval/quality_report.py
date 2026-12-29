@@ -12,7 +12,7 @@ from .metrics import Strict
 from .quality import Metric, Quality, Result, _tally, evaluate_quality
 from .quality_facts import Cause
 from .quality_inputs import Annotations, Batch, capture_offline
-from .quality_markdown import NAMES, Column, _complete, render
+from .quality_markdown import NAMES, _complete, mark_value, render
 
 T = TypeVar("T", bound=Strict)
 
@@ -113,6 +113,44 @@ def _conflict_lines(rows: list[Result], cycle: int) -> list[str]:
     return lines
 
 
+def _offline_lines(rows: list[Result], cycle: int) -> list[str]:
+    lines = [
+        "", f"#### Автономная выдача и отказы, проход {cycle}", "",
+        "Лишние выдачи считаются по всем вопросам соответствующей группы. "
+        "За них и за блокировки отказ не засчитывается. При пустом поиске обязателен "
+        "точный ответ «Недостаточно данных» без источников, независимо от разметки вопроса.",
+        "", "| Проверка | Результат | Номера вопросов в числителе |", "|---|---:|---|",
+    ]
+
+    def add(label: str, selected: list[Result], total: int, metric: int | None = None) -> None:
+        value = f"{len(selected)}/{total}" if total else "—"
+        if metric is not None:
+            value = mark_value(metric, value, "offline")
+        numbers = ", ".join(str(r.number) for r in selected) or "—"
+        lines.append(f"| {label} | {value} | {numbers} |")
+
+    unknown = [r for r in rows if r.status == "ok" and r.offline_outcome is None]
+    for group, name, metric in (("denied", "при ограничении доступа", 27),
+                                ("missing", "при отсутствии сведений", 28)):
+        cases = [r for r in rows if r.group == group]
+        # Never infer a measured zero from a legacy report without search evidence.
+        known = any(r.offline_outcome is not None or r.status == "blocked" for r in cases)
+        add(f"Лишние выдачи {name}", [r for r in cases if r.offline_outcome == "extra"],
+            len(cases) if known else 0, metric)
+    empty = [r for r in rows if r.offline_outcome in ("empty_refusal", "empty_violation")]
+    add("Точный отказ при пустом поиске",
+        [r for r in empty if r.offline_outcome == "empty_refusal"], len(empty))
+    add("Нарушения при пустом поиске",
+        [r for r in empty if r.offline_outcome == "empty_violation"], len(empty))
+    nonempty = [r for r in rows if r.offline_outcome in ("displayed", "extra", "invalid_display")]
+    add("Нарушения выдачи при непустом поиске",
+        [r for r in nonempty if r.offline_outcome == "invalid_display"], len(nonempty))
+    add("Блокировки", [r for r in rows if r.status == "blocked"], len(rows))
+    if unknown:
+        add("Нет данных для проверки этапов поиска", unknown, len(rows))
+    return lines
+
+
 def _details(title: str, report: Quality) -> list[str]:
     lines = ["", f"### {title}. Охват проверок", "",
              "Охват указан в вопросах за все проходы. Для сравнения берутся общие наблюдения. "
@@ -121,7 +159,10 @@ def _details(title: str, report: Quality) -> list[str]:
              "только Codex / только оценщик / оба отклонили |", "|---|---:|---:|---:|"]
     lines.extend(_coverage(m) for m in report.summary)
     for cycle in report.passes:
-        lines.extend(_conflict_lines([r for r in report.rows if r.cycle == cycle], cycle))
+        rows = [r for r in report.rows if r.cycle == cycle]
+        if report.mode == "offline":
+            lines.extend(_offline_lines(rows, cycle))
+        lines.extend(_conflict_lines(rows, cycle))
     kinds = {"question": "ответ", "claim": "утверждение", "fact": "факт", "unit": "единица контекста"}
     for row in report.rows:
         for d in row.differences:
@@ -134,7 +175,8 @@ def _details(title: str, report: Quality) -> list[str]:
             lines.extend(["", f"#### Проход {cycle}", "",
                           "| Показатель | Codex | Оценщик |", "|---|---:|---:|"])
             for m in items:
-                a, b = m.agent.display(m.number, m.depth), m.code.display(m.number, m.depth)
+                a = mark_value(m.number, m.agent.display(m.number, m.depth), report.mode)
+                b = mark_value(m.number, m.code.display(m.number, m.depth), report.mode)
                 if a != "—" or b != "—":
                     lines.append(f"| {_label(m.number, m.depth)} | {a} | {b} |")
     return lines
@@ -142,7 +184,7 @@ def _details(title: str, report: Quality) -> list[str]:
 
 def markdown(template: str, reports: dict[str, Quality], *, measure: bool = False) -> str:
     """Combine already scored columns. No private input or free-form annotation is exported."""
-    columns: dict[str, Column] = {}
+    columns = {}
     versions, modes, scope, differences, gaps, sources, coverage = [], [], [], [], [], [], []
     inputs, appendix = [], []
     standard = True
@@ -156,7 +198,7 @@ def markdown(template: str, reports: dict[str, Quality], *, measure: bool = Fals
         title = names[key]
         times = timings(report) if measure else {}
         col = report.column()
-        columns[key] = Column(code=col.code, agent=col.agent, times_ns=times)
+        columns[key] = col.model_copy(update={"times_ns": times})
         versions.append(f"{title} — приложение {report.application[:12]}, прогон {report.batch[:12]}. "
                         f"Версия разметки {report.annotations[:12]}")
         rows = report.rows

@@ -212,3 +212,109 @@ def test_capture_distinguishes_block_and_empty_search_with_identical_replies(tmp
     assert [r.refusal for r in report.rows] == [False, True]
     tally = next(m.code for m in report.summary if m.number == 27)
     assert (tally.total, tally.count) == (1, 2)
+
+
+@pytest.mark.parametrize("expected,metric", [("[ОТКАЗ]", 27), ("[НЕТ В БАЗЕ]", 28)])
+def test_offline_extra_is_still_a_failed_refusal_and_never_a_block(expected, metric):
+    from eval.quality import Quality
+
+    case = Case(question="Есть ли эта информация?", expected=expected)
+    extra = _answered("offline").model_copy(update={"case": case})
+    empty = Observation(number=2, case=case, snapshot=EMPTY, result=REFUSAL)
+    blocked = Observation(number=3, case=case, snapshot=None, status="blocked", result=REFUSAL)
+    report = evaluate_quality(_batch("offline", extra, empty, blocked))
+    restored = Quality.model_validate_json(report.model_dump_json())
+    assert [row.offline_outcome for row in restored.rows] == ["extra", "empty_refusal", None]
+    assert [row.refusal for row in restored.rows] == [False, True, False]
+    assert [row.status for row in restored.rows] == ["ok", "ok", "blocked"]
+    refusal = next(m.code for m in restored.summary if m.number == metric)
+    assert (refusal.total, refusal.count, refusal.evaluated) == (1, 3, 3)
+    assert len({m.number for m in restored.summary}) == 36
+    assert SOURCE not in report.model_dump_json() and TEXT not in report.model_dump_json()
+
+
+@pytest.mark.parametrize("reply", [
+    Answer(answer=INSUFFICIENT + ".", sources=[]),
+    Answer(answer=INSUFFICIENT, sources=[SOURCE]),
+])
+def test_empty_search_requires_the_exact_refusal_even_without_a_reference(reply):
+    wrong = Observation(number=1, case=Case(question="Запрос"), snapshot=EMPTY, result=reply)
+    unknown = wrong.model_copy(update={"number": 2, "snapshot": None})
+    truncated = wrong.model_copy(update={"number": 3, "truncated": True})
+    report = evaluate_quality(_batch("offline", wrong, unknown, truncated))
+    assert [row.offline_outcome for row in report.rows] == ["empty_violation", None, None]
+
+
+def test_extra_requires_an_independent_label_and_a_complete_permitted_display():
+    answered = _answered("offline")
+    anonymous = answered.model_copy(update={"number": 2, "case": Case(question="Не размечено")})
+    case = Case(question="Нет ответа", expected="[НЕТ В БАЗЕ]")
+    corrupt = answered.model_copy(update={"number": 3, "case": case,
+                                          "result": Answer(answer=TEXT, sources=[SOURCE])})
+    leaked = answered.model_copy(update={"number": 4, "case": case, "restricted_output": True})
+    refused = answered.model_copy(update={"number": 5, "case": case, "result": REFUSAL})
+    missed = answered.model_copy(update={"number": 6, "snapshot": EMPTY, "result": REFUSAL})
+    report = evaluate_quality(_batch("offline", answered, anonymous, corrupt, leaked, refused, missed))
+    assert [r.offline_outcome for r in report.rows] == [
+        "displayed", "displayed", "invalid_display", "invalid_display", "invalid_display", "empty_refusal",
+    ]
+    assert next(m.code.total for m in report.summary if m.number == 41) == 1
+    assert next(m.code.total for m in report.summary if m.number == 45) == 1
+
+
+def test_extra_breakdown_is_per_pass_and_does_not_reclassify_generation(monkeypatch):
+    from .test_quality_conflicts import render
+
+    case = Case(question="Доступ?", expected="[ОТКАЗ]")
+    extra = _answered("offline").model_copy(update={"case": case})
+    missing = Observation(number=2, case=Case(question="Наличие?", expected="[НЕТ В БАЗЕ]"),
+                          snapshot=EMPTY, result=REFUSAL)
+    blocked = Observation(number=3, case=case, snapshot=None, status="blocked", result=REFUSAL)
+    second = extra.model_copy(update={"cycle": 2, "snapshot": EMPTY, "result": REFUSAL})
+    report = evaluate_quality(_batch("offline", extra, missing, blocked, second))
+    text = render(monkeypatch, report)
+    assert "| Лишние выдачи при ограничении доступа | 🔍 1/2 | 1 |" in text
+    assert "| Лишние выдачи при отсутствии сведений | 🔍 0/1 | — |" in text
+    assert "| Точный отказ при пустом поиске | 1/1 | 2 |" in text
+    assert "| Блокировки | 1/3 | 3 |" in text
+    assert "| Лишние выдачи при ограничении доступа | 🔍 0/1 | — |" in text
+    assert "| Лишние выдачи при отсутствии сведений | — | — |" in text
+    assert "🔍 0/2" in text and "🔍 1/1" in text
+    generated = _answered("llm")
+    generated = generated.model_copy(update={"case": Case(question=generated.case.question,
+                                                         expected="[ОТКАЗ]")})
+    other = evaluate_quality(_batch("llm", generated))
+    assert other.rows[0].offline_outcome is None
+    assert next(m.code.total for m in other.summary if m.number == 27) == 0
+    assert "Лишние выдачи" not in render(monkeypatch, other)
+
+
+def test_missing_search_observations_are_reported_as_unknown(monkeypatch):
+    from .test_quality_conflicts import render
+
+    row = Observation(number=1, case=Case(question="Архив?", expected="[ОТКАЗ]"),
+                      result=REFUSAL, snapshot=None)
+    text = render(monkeypatch, evaluate_quality(_batch("offline", row)))
+    assert "| Лишние выдачи при ограничении доступа | — | — |" in text
+    assert "| Точный отказ при пустом поиске | — | — |" in text
+    assert "| Нет данных для проверки этапов поиска | 1/1 | 1 |" in text
+
+
+def test_capture_rejects_a_reported_reason_inconsistent_with_the_observed_empty_search(
+    tmp_path, monkeypatch,
+):
+    from eval import run_eval
+
+    path = tmp_path / "cases.jsonl"
+    path.write_text(Case(question="Сведения?").model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(run_eval, "dataset_paths", lambda _: (path, tmp_path))
+    original = rag.RAG._reply
+
+    def substitute(self, event, result=None, **kwargs):
+        assert event.reason is rag.Reason.NO_MATCH
+        return original(self, event.model_copy(update={"reason": rag.Reason.INSUFFICIENT_CONTEXT}),
+                        result, **kwargs)
+
+    monkeypatch.setattr(rag.RAG, "_reply", substitute)
+    with pytest.raises(ValueError, match="inconsistent offline"):
+        capture_offline("development")

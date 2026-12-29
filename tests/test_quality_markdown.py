@@ -53,8 +53,59 @@ def test_one_table_preserves_equal_pairs_and_one_sided_results(report):
     assert fields(text, 5)[3] == "Codex"
     assert fields(text, 5)[6] == "**10/11 (Codex)**"
     assert fields(text, 27)[3] == "Оценщик"
-    assert fields(text, 27)[6] == "**0/2 (Оценщик)**"
+    assert fields(text, 27)[6] == "**🔍 0/2 (Оценщик)**"
     assert fields(text, 43)[3] == "—" and fields(text, 43)[5:] == ["—"] * 4
+
+
+def test_diagnostic_marks_follow_mode_and_method_not_score(report):
+    md, template, notes = report
+    zero = md.Cell(total=0, count=2)
+    full = md.Cell(total=2, count=2)
+    empty = md.Cell(total=0, count=0)
+    column = md.Column(
+        code={n: (zero,) for n in (27, 28, 41, 44, 45)},
+        agent={27: (full,), 28: (empty,)},
+        times_ns={27: 1_000_000},
+    )
+    text = md.render(template, dict.fromkeys(("base", "offline", "llm", "dev"), column), notes)
+    paired = "**2/2 (Codex)**<br>**0/2 (Оценщик)**"
+    marked = "**🔍 2/2 (Codex)**<br>**🔍 0/2 (Оценщик)**"
+    assert fields(text, 27)[5:] == [paired, marked, paired, marked]
+    assert "🔍" not in fields(text, 27)[1]
+    single = "**0/2 (Оценщик)**"
+    assert fields(text, 28)[5:] == [single, "**🔍 0/2 (Оценщик)**", single, "**🔍 0/2 (Оценщик)**"]
+    for n in (41, 44, 45):
+        assert fields(text, n)[5:] == [single] * 4
+    assert "≈" not in text
+
+
+@pytest.mark.parametrize("mode,expected", [
+    ("offline", "**🔍 1/2 (Codex)**"),
+    ("llm", "**1/2 (Codex)**"),
+    (None, "**1/2 (Codex)**"),
+])
+def test_baseline_uses_its_recorded_mode_and_keeps_missing_values_unmarked(report, mode, expected):
+    md, template, notes = report
+    base = md.Column(mode=mode, agent={28: (md.Cell(total=1, count=2),)})
+    dev = md.Column(code={27: (md.Cell(total=0, count=0),)})
+    text = md.render(template, {"base": base, "dev": dev}, notes)
+    assert fields(text, 28)[5:] == [expected, "—", "—", "—"]
+    assert fields(text, 27)[5:] == ["—"] * 4
+
+
+@pytest.mark.parametrize("key,mode", [("dev", "llm"), ("offline", "llm"), ("llm", "offline")])
+def test_explicit_mode_cannot_override_report_column(report, key, mode):
+    md, template, notes = report
+    column = md.Column(mode=mode)
+    with pytest.raises(ValueError, match="inconsistent column mode"):
+        md.render(template, {key: column}, notes)
+
+
+def test_offline_baseline_rejects_generator_errors(report):
+    md, template, notes = report
+    base = md.Column(mode="offline", code={43: (md.Cell(total=0, count=1),)})
+    with pytest.raises(ValueError):
+        md.render(template, {"base": base}, notes)
 
 
 def test_integers_percentages_averages_and_times(report):

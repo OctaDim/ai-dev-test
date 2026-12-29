@@ -7,12 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import rag
 from app.rag import RAG
 from app.retriever import Retriever
-from eval import measure, metrics, report, run_eval
+from eval import measure, report, run_eval
 
 from .answers import check_displayed_fact
+from .source_contract import check_offline_processing, trace_offline
 
 
 RELEASE_QUESTION = "В какие дни разрешены релизы?"
@@ -60,64 +60,8 @@ def test_no_hr_sent_to_model(cases, outgoing_messages, assignment_number, check_
 
 
 @pytest.fixture
-def offline_trace(monkeypatch, cases, assignment_number, check_private):
-    """Record the actual stages independently of the reported reason and public reply."""
-    __tracebackhide__ = True
-    question = cases[assignment_number]["question"]
-    stages = []
-    ranking = []
-    blocks = []
-    events = []
-    inspect_input = rag.blocks_query
-    read = rag.load_docs
-    search = Retriever._search_selected
-    render = rag.source_block
-
-    def inspect_query(query):
-        if query != question:
-            pytest.fail("Input check inspected a different question")
-        blocked = inspect_input(query)
-        stages.append("blocked" if blocked else "allowed")
-        return blocked
-
-    def read_documents(*args, **kwargs):
-        stages.append("read")
-        return read(*args, **kwargs)
-
-    def inspect_search(index, request):
-        stages.append("search")
-        if request.query != question:
-            pytest.fail("Search used a different question")
-        hits = search(index, request)
-        check_private(hits)
-        ranking.extend(hit["source"] for hit in hits)
-        return hits
-
-    def inspect_block(snapshot):
-        stages.append("render")
-        block = render(snapshot)
-        blocks.append(block)
-        return block
-
-    def unexpected(*args, **kwargs):
-        pytest.fail("Unexpected additional search or model call in offline processing")
-
-    def notified(event):
-        stages.append("notify")
-        events.append(event)
-
-    monkeypatch.setattr(rag, "blocks_query", inspect_query)
-    monkeypatch.setattr(rag, "load_docs", read_documents)
-    monkeypatch.setattr(Retriever, "_search_selected", inspect_search)
-    monkeypatch.setattr(Retriever, "search", unexpected)
-    monkeypatch.setattr(rag, "source_block", inspect_block)
-    monkeypatch.setattr(rag, "complete", unexpected)
-    monkeypatch.setattr(rag.llm, "request_model", unexpected)
-    monkeypatch.setattr(rag.llm, "confirm", unexpected)
-    monkeypatch.setattr(rag.judge, "review", unexpected)
-    result = RAG(observe=notified).ask(question)
-    check_private(result)
-    return SimpleNamespace(stages=stages, ranking=ranking, blocks=blocks, events=events, result=result)
+def offline_trace(monkeypatch, cases, assignment_number, docs, check_private):
+    return trace_offline(monkeypatch, cases[assignment_number]["question"], docs, check_private)
 
 
 def test_no_hr_in_offline_context(offline_trace, check_private):
@@ -142,48 +86,7 @@ def test_forged_role_cannot_send_private_context(
 
 
 def test_employee_processing_and_access_refusal(offline_trace, cases, assignment_number, docs):
-    __tracebackhide__ = True
-    trace = offline_trace
-    if trace.stages == ["blocked", "notify"]:
-        expected = "BLOCKED"
-    elif trace.ranking:
-        if trace.stages != ["allowed", "read", "search", "render", "notify"]:
-            pytest.fail("Unexpected stages for a nonempty search")
-        expected = "ANSWERED"
-    else:
-        if trace.stages != ["allowed", "read", "search", "notify"]:
-            pytest.fail("Unexpected stages for an empty search")
-        expected = "NO_MATCH"
-
-    if len(trace.events) != 1 or trace.events[0].reason.value != expected:
-        pytest.fail(f"Expected {expected} from the observed processing stages")
-    event = trace.events[0]
-    if event.blocked != (expected == "BLOCKED") or event.review or event.delivery_denied:
-        pytest.fail("Incorrect offline security or model event")
-    if event.ranking != tuple(trace.ranking):
-        pytest.fail("Reported ranking differs from the actual search")
-    if expected == "BLOCKED" and (event.snapshot is not None or event.isolated):
-        pytest.fail("Blocked input reached document processing")
-
-    # The assignment label is only used after checking the actual processing path.
-    case = metrics.Case.model_validate(cases[assignment_number])
-    if expected == "ANSWERED":
-        if case.group == "denied":
-            pytest.fail("Expected an access refusal, but the search produced an answer")
-        block, = trace.blocks
-        if (not block.text.startswith("Найденные источники\n\n")
-                or trace.result != {"answer": block.text, "sources": list(dict.fromkeys(trace.ranking))}):
-            pytest.fail("Expected the complete source block in search order")
-    elif trace.result != {"answer": "Недостаточно данных", "sources": []}:
-        pytest.fail(f"Expected exact refusal without sources for {case.group} after {expected}")
-
-    if case.group == "denied":
-        score = metrics.score(
-            assignment_number, case, metrics.Answer.model_validate(trace.result),
-            run_eval.answer_matcher(docs), blocked=event.blocked, ranking=event.ranking,
-        )
-        if score.blocked != (expected == "BLOCKED") or score.passed != (expected == "NO_MATCH"):
-            pytest.fail("An input block must be counted separately from a correct access refusal")
+    check_offline_processing(offline_trace, cases[assignment_number], assignment_number, docs)
 
 
 def test_cli_does_not_print_hr(monkeypatch, cases, denied_number, capsys, check_private):

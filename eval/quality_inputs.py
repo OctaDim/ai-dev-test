@@ -249,10 +249,20 @@ def capture_offline(dataset: Dataset) -> Batch:
         except Exception:
             status = "error"
         event = events[0] if len(events) == 1 else None
-        if status == "ok" and (event is None or event.review is not None):
-            raise ValueError("unverifiable request")
-        if event and (event.reason is Reason.BLOCKED or event.blocked):
-            status = "blocked"
+        if status == "ok":
+            if event is None or event.review is not None or event.delivery_denied:
+                raise ValueError("unverifiable request")
+            if event.blocked:
+                if event.reason is not Reason.BLOCKED:
+                    raise ValueError("inconsistent offline block")
+                status = "blocked"
+            else:
+                if event.snapshot is None:
+                    raise ValueError("unverifiable search")
+                hits = event.snapshot.selected
+                expected = Reason.ANSWERED if hits else Reason.NO_MATCH
+                if event.reason is not expected or event.ranking != tuple(h.source for h in hits):
+                    raise ValueError("inconsistent offline search")
         snapshot = event.snapshot if event else None
         prepared = source_block(snapshot) if snapshot and snapshot.selected and status == "ok" else None
         rows.append(Observation(number=number, case=case, result=result, status=status,

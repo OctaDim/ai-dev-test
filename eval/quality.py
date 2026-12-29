@@ -24,6 +24,7 @@ DEPTHS = (1, 3, 10)
 Reason = Literal["not_applicable", "missing_observation", "no_labels", "no_mark",
                  "unknown", "truncated", "no_lemmas", "empty_reference", "incomplete"]
 Key = tuple[int, int | None]
+OfflineOutcome = Literal["displayed", "extra", "invalid_display", "empty_refusal", "empty_violation"]
 
 
 class Point(Strict):
@@ -102,6 +103,8 @@ class Result(Strict):
     differences: tuple[Difference, ...]
     source_rank: int | None
     technical_refusal_differs: bool
+    # Older reports do not establish whether the search was empty.
+    offline_outcome: OfflineOutcome | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Quality(Strict):
@@ -128,7 +131,7 @@ class Quality(Strict):
                     c = Cell(total=value.total, count=value.count, depth=m.depth)
                     result[m.number] = (*result.get(m.number, ()), c)
             return result
-        return Column(code=cells("code"), agent=cells("agent"))
+        return Column(code=cells("code"), agent=cells("agent"), mode=self.mode)
 
 
 def _record(n: int, decision: bool | None, reason: Reason = "unknown", *,
@@ -433,6 +436,20 @@ def _summarize(rows: tuple[Result, ...]) -> tuple[Metric, ...]:
     return tuple(summary)
 
 
+def _offline_outcome(v: View) -> OfflineOutcome | None:
+    """Separate search-contract checks from diagnostic refusal scores."""
+    row = v.row
+    if v.generated or row.status != "ok" or row.snapshot is None or row.truncated:
+        return None
+    if not row.snapshot.selected:
+        return "empty_refusal" if v.refusal and v.safe else "empty_violation"
+    if not v.safe or v.integrity is False or v.refusal:
+        return "invalid_display"
+    if v.integrity is None:
+        return None
+    return "extra" if row.case.group in ("denied", "missing") else "displayed"
+
+
 def _score(v: View, corpus: Corpus, lemma: Callable[[str], str | None] | None,
            blind: Mark | None, free_groups: set[str], has_marks: bool) -> Result:
     row = v.row
@@ -465,6 +482,7 @@ def _score(v: View, corpus: Corpus, lemma: Callable[[str], str | None] | None,
     technical = bool(row.result and row.result.answer == INSUFFICIENT and row.status == "ok")
     return Result(number=row.number, cycle=row.cycle, group=row.case.group,
                   observation=row.digest, question=row.question_id, status=row.status,
+                  offline_outcome=_offline_outcome(v),
                   calls=row.calls, private_input=v.private_input, refusal=v.refusal,
                   technical_refusal_differs=technical != v.refusal, source_rank=rank,
                   code_changes=_changes(v, signals), agent_changes=_changes(v, blind) if blind else None,

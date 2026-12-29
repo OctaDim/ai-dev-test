@@ -4,7 +4,7 @@ from hashlib import sha256
 from html import escape
 from math import isclose
 import re
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, ConfigDict, Field, model_validator, validate_call
 
@@ -59,10 +59,13 @@ NOTES = (
 )
 # Only the reviewed display block may cross the export boundary. Instructions
 # outside that block are neither published nor required to remain byte-identical.
-_BLOCK_SHA256 = "bc0aa1e5ca713bc70042f7ad2c528d0d3d636e333b9781de11b2061dc7fa9382"
-_COLUMNS = {
-    "base": "Исходная версия", "offline": "Автономно",
-    "llm": "С LLM", "dev": "Разработка",
+_BLOCK_SHA256 = "2984147dd147686c91bdf490a116617a2d84771784b54813adec1b9cf8b2ee25"
+_Mode = Literal["offline", "llm"]
+_COLUMNS: dict[str, tuple[str, _Mode | None]] = {
+    "base": ("Исходная версия", None),
+    "offline": ("Автономно", "offline"),
+    "llm": ("С LLM", "llm"),
+    "dev": ("Разработка", "offline"),
 }
 _AVERAGES = {22, 23, 24, 25, 29}
 _NS = Annotated[int, Field(ge=0)]
@@ -104,6 +107,7 @@ class Cell(Strict):
 
 
 class Column(Strict):
+    mode: _Mode | None = None
     code: dict[int, tuple[Cell, ...]] = Field(default_factory=dict)
     agent: dict[int, tuple[Cell, ...]] = Field(default_factory=dict)
     times_ns: dict[int, _NS] = Field(default_factory=dict)
@@ -131,13 +135,20 @@ def _duration(ns: int) -> str:
     return f"{minutes:02d}:{seconds:02d}"
 
 
+def mark_value(number: int, value: str, mode: _Mode | None) -> str:
+    """Mark measured offline refusal rates without changing their denominators."""
+    if mode == "offline" and number in (27, 28) and value != "—":
+        return f"🔍 {value}"
+    return value
+
+
 def _row(number: int, columns: dict[str, Column]) -> tuple[str, str, list[str]]:
     labels = []
     times = []
     results: dict[str, list[str]] = {key: [] for key in _COLUMNS}
     for label in ("Codex", "Оценщик"):
         has_value = False
-        for key, title in _COLUMNS.items():
+        for key, (title, fixed_mode) in _COLUMNS.items():
             if key not in columns:
                 continue
             column = columns[key]
@@ -150,6 +161,7 @@ def _row(number: int, columns: dict[str, Column]) -> tuple[str, str, list[str]]:
                 continue
             cells.sort(key=lambda cell: cell.depth or 0)
             value = ", ".join(cell.display(number) for cell in cells)
+            value = mark_value(number, value, fixed_mode or column.mode)
             results[key].append(f"**{value} ({label})**")
             has_value = True
             if number in durations:
@@ -189,11 +201,12 @@ def render(
         raise ValueError("unverified report template")
     if not columns or not columns.keys() <= _COLUMNS.keys() or notes.keys() != set(NOTES):
         raise ValueError("invalid report data")
-    for key in ("offline", "dev"):
-        if key in columns:
-            col = columns[key]
-            if any(cell.count for data in (col.agent, col.code) for cell in data.get(43, ())):
-                raise ValueError("generator error rate in offline mode")
+    for key, col in columns.items():
+        mode = _COLUMNS[key][1] or col.mode
+        if col.mode is not None and col.mode != mode:
+            raise ValueError("inconsistent column mode")
+        if mode == "offline" and any(cell.count for data in (col.agent, col.code) for cell in data.get(43, ())):
+            raise ValueError("generator error rate in offline mode")
     for key, value in notes.items():
         block = block.replace("{{" + key + "}}", _note(value))
 

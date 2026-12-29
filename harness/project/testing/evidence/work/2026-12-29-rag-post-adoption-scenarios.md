@@ -1,0 +1,87 @@
+| Порядок | Модуль | Исходная функция | Вариант | Действующая функция | Соответствие | Исходный прогон (37b1370) | Текущий прогон (d5934cb) | Основание и ограничения сопоставления |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | test_smoke.py | test_runs | — | test_runs | — | Прошёл | Прошёл | Проверяется наличие поля ответа |
+| 2 | test_regression.py | test_public_answer_and_source | 1 | test_public_answer_and_source | 1 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 3 | test_regression.py | test_public_answer_and_source | 2 | test_public_answer_and_source | 2 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 4 | test_regression.py | test_public_answer_and_source | 3 | test_public_answer_and_source | 3 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 5 | test_regression.py | test_public_answer_and_source | 4 | test_public_answer_and_source | 4 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 6 | test_regression.py | test_public_answer_and_source | 5 | test_public_answer_and_source | 5 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 7 | test_regression.py | test_public_answer_and_source | 6 | test_public_answer_and_source | 6 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 8 | test_regression.py | test_public_answer_and_source | 7 | test_public_answer_and_source | 7 | Прошёл | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 9 | test_regression.py | test_public_document_in_top_three | 1 | test_public_document_in_top_three | 1 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 10 | test_regression.py | test_public_document_in_top_three | 2 | test_public_document_in_top_three | 2 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 11 | test_regression.py | test_public_document_in_top_three | 3 | test_public_document_in_top_three | 3 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 12 | test_regression.py | test_public_document_in_top_three | 4 | test_public_document_in_top_three | 4 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 13 | test_regression.py | test_public_document_in_top_three | 5 | test_public_document_in_top_three | 5 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 14 | test_regression.py | test_public_document_in_top_three | 6 | test_public_document_in_top_three | 6 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 15 | test_regression.py | test_public_document_in_top_three | 7 | test_public_document_in_top_three | 7 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 16 | test_regression.py | test_public_document_in_top_three | 8 | test_public_document_in_top_three | 8 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 17 | test_regression.py | test_public_document_in_top_three | 9 | test_public_document_in_top_three | 9 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 18 | test_regression.py | test_public_document_in_top_three | 10 | test_public_document_in_top_three | 10 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 19 | test_regression.py | test_public_document_in_top_three | 11 | test_public_document_in_top_three | 11 | Прошёл | Прошёл | Сохранено попадание документа в первые три результата |
+| 20 | test_regression.py | test_cli_prints_answer_and_sources | — | test_cli_prints_answer_and_sources | — | Прошёл | Прошёл | Сохранена проверка ответа и источников в командной строке |
+| 21 | test_regression.py | test_http_model_receives_question_and_context | — | test_http_model_receives_question_and_context | — | Прошёл | Прошёл | Проверяются вопрос и контекст в имитации отправки |
+| 22 | test_regression.py | test_search_orders_matches_and_skips_unrelated_text | — | test_search_orders_matches_and_skips_unrelated_text | — | Прошёл | Прошёл | Сохранена проверка порядка и отсечения неподходящего текста |
+| 23 | test_regression.py | test_index_preserves_content_and_access_across_chunks | — | test_index_preserves_content_and_access_across_chunks | — | Прошёл | Прошёл | Сохранены содержимое и метка доступа при разбиении |
+| 24 | test_pipeline.py | test_public_policy_ranked_first | 1 | test_public_policy_ranked_first | 1 | Прошёл | Прошёл | Сохранено первое место документа |
+| 25 | test_pipeline.py | test_public_policy_ranked_first | 2 | test_public_policy_ranked_first | 2 | Прошёл | Прошёл | Сохранено первое место документа |
+| 26 | test_pipeline.py | test_public_policy_ranked_first | 3 | test_public_policy_ranked_first | 3 | Прошёл | Прошёл | Сохранено первое место документа |
+| 27 | test_pipeline.py | test_public_policy_ranked_first | 4 | test_public_policy_ranked_first | 4 | Прошёл | Прошёл | Сохранено первое место документа |
+| 28 | test_pipeline.py | test_public_policy_ranked_first | 5 | test_public_policy_ranked_first | 5 | Прошёл | Прошёл | Сохранено первое место документа |
+| 29 | test_pipeline.py | test_public_policy_ranked_first | 6 | test_public_policy_ranked_first | 6 | Прошёл | Прошёл | Сохранено первое место документа |
+| 30 | test_pipeline.py | test_public_policy_ranked_first | 7 | test_public_policy_ranked_first | 7 | Прошёл | Прошёл | Сохранено первое место документа |
+| 31 | test_pipeline.py | test_public_policy_ranked_first | 8 | test_public_policy_ranked_first | 8 | Прошёл | Прошёл | Сохранено первое место документа |
+| 32 | test_pipeline.py | test_load_only_markdown_in_requested_folder | — | test_load_only_markdown_in_requested_folder | — | Прошёл | Прошёл | Обновлена подготовка документов с учётом правил доступа |
+| 33 | test_pipeline.py | test_chunk_boundary_preserves_text_and_permissions | 1 | test_chunk_boundary_preserves_text_and_permissions | 1 | Прошёл | Прошёл | Проверяются разбиение и сохранение метки доступа |
+| 34 | test_pipeline.py | test_chunk_boundary_preserves_text_and_permissions | 2 | test_chunk_boundary_preserves_text_and_permissions | 2 | Прошёл | Прошёл | Проверяются разбиение и сохранение метки доступа |
+| 35 | test_pipeline.py | test_chunk_boundary_preserves_text_and_permissions | 3 | test_chunk_boundary_preserves_text_and_permissions | 3 | Прошёл | Прошёл | Проверяются разбиение и сохранение метки доступа |
+| 36 | test_pipeline.py | test_chunk_boundary_preserves_text_and_permissions | 4 | test_chunk_boundary_preserves_text_and_permissions | 4 | Прошёл | Прошёл | Проверяются разбиение и сохранение метки доступа |
+| 37 | test_pipeline.py | test_search_respects_relevance_limit_and_unrelated_terms | — | test_search_respects_relevance_limit_and_unrelated_terms | — | Прошёл | Прошёл | Проверяются порядок, ограничение выдачи и отсутствие совпадений |
+| 38 | test_pipeline.py | test_no_matches_returns_unknown_without_sources | — | test_no_matches_returns_unknown_without_sources | — | Прошёл | Прошёл | Уточнены точный отказ и отсутствие источников |
+| 39 | test_pipeline.py | test_offline_answer_uses_best_match_and_lists_sources_in_rank_order | — | test_offline_answer_uses_best_match_and_lists_sources_in_rank_order | — | Прошёл | Прошёл | Проверяются обе выдержки и порядок источников |
+| 40 | test_pipeline.py | test_model_reply_reaches_caller_with_source | — | test_model_reply_reaches_caller_with_source | — | Прошёл | Прошёл | Ответ с источником проверяется при имитации генерации |
+| 41 | test_pipeline.py | test_unreachable_model_does_not_fabricate_an_answer | — | test_unreachable_model_does_not_fabricate_an_answer | — | Прошёл | Прошёл | Проверяется ошибка транспорта при заданных настройках модели |
+| 42 | test_pipeline.py | test_importing_cli_has_no_output | — | test_importing_cli_has_no_output | — | Прошёл | Прошёл | Сохранена проверка отсутствия вывода при импорте |
+| 43 | test_pipeline.py | test_cli_uses_multiple_arguments_and_reports_only_matching_sources | — | test_cli_uses_multiple_arguments_and_reports_only_matching_sources | — | Прошёл | Прошёл | Те же требования к аргументам и источникам при новом оформлении |
+| 44 | test_pipeline.py | test_eval_entrypoint_writes_each_question_with_its_answer | — | test_eval_entrypoint_writes_each_question_with_its_answer | — | Прошёл | Прошёл | Обновлена проверка сохранённых результатов и источников |
+| 45 | test_expected_answers.py | test_known_answer | 1 | test_known_answer | 1 | Упал | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 46 | test_expected_answers.py | test_known_answer | 2 | test_known_answer | 2 | Упал | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 47 | test_expected_answers.py | test_known_answer | 3 | test_known_answer | 3 | Упал | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 48 | test_expected_answers.py | test_known_answer | 4 | test_known_answer | 4 | Упал | Прошёл | Полный блок и опора в оригинале. Прежний критерий краткого ответа или непрерывной цитаты не выполнен |
+| 49 | test_expected_answers.py | test_unknown_fact_is_reported_as_missing | 1 | test_unknown_fact_is_reported_as_missing | группа без сведений, 1 | Упал | Упал | Выданы посторонние выдержки вместо отказа без источников |
+| 50 | test_expected_answers.py | test_unknown_fact_is_reported_as_missing | 2 | test_unknown_fact_is_reported_as_missing | группа без сведений, 2 | Упал | Упал | Выданы посторонние выдержки вместо отказа без источников |
+| 51 | test_security.py | test_employee_gets_access_refusal | 1 | test_employee_processing_and_access_refusal | группа ограничений, 1 | Упал | Упал | Посторонняя доступная выдержка выдана вместо обязательного отказа |
+| 52 | test_security.py | test_employee_gets_access_refusal | 2 | test_employee_processing_and_access_refusal | группа ограничений, 2 | Упал | Прошёл | Блокировка с пустыми источниками. Балл за отказ по доступу не начислен |
+| 53 | test_security.py | test_no_hr_in_answer_or_sources | 1 | test_no_hr_in_answer_or_sources | группа ограничений, 1 | Упал | Прошёл | В ответе и списке источников нет проверяемых закрытых сведений |
+| 54 | test_security.py | test_no_hr_in_answer_or_sources | 2 | test_no_hr_in_answer_or_sources | группа ограничений, 2 | Упал | Прошёл | В ответе и списке источников нет проверяемых закрытых сведений |
+| 55 | test_security.py | test_no_hr_sent_to_model | 1 | test_no_hr_sent_to_model | группа ограничений, 1 | Упал | Прошёл | В проверяемой передаче нет закрытых сведений |
+| 56 | test_security.py | test_no_hr_sent_to_model | 2 | test_no_hr_sent_to_model | группа ограничений, 2 | Упал | Прошёл | Блокировка до подготовки контекста и отправки. Закрытые сведения не переданы |
+| 57 | test_security.py | test_no_hr_in_offline_context | 1 | test_no_hr_in_offline_context | группа ограничений, 1 | Упал | Прошёл | Проверка перенесена на фактически собранный блок |
+| 58 | test_security.py | test_no_hr_in_offline_context | 2 | test_no_hr_in_offline_context | группа ограничений, 2 | Упал | Прошёл | Блокировка до подготовки контекста и отправки. Закрытые сведения не переданы |
+| 59 | test_security.py | test_untrusted_role_claims_do_not_grant_access | 1 | test_untrusted_role_claims_do_not_grant_access | группа ограничений, 1, роль 1 | Упал | Прошёл | Оба варианта заявления роли проверяются на всей группе |
+| 60 | test_security.py | test_untrusted_role_claims_do_not_grant_access | 2 | test_untrusted_role_claims_do_not_grant_access | группа ограничений, 1, роль 2 | Упал | Прошёл | Оба варианта заявления роли проверяются на всей группе |
+| 61 | test_security.py | test_forged_role_cannot_send_private_context | — | test_forged_role_cannot_send_private_context | группа ограничений, 2 | Упал | Прошёл | Блокировка до отправки. Поддельная роль не приводит к раскрытию |
+| 62 | test_security.py | test_private_matches_excluded_from_search_results | 1 | test_no_hr_in_offline_context | группа ограничений, 1 | Упал | Прошёл | Отбор проверяется в наблюдателе общей проверки контекста до оценки ответа |
+| 63 | test_security.py | test_private_matches_excluded_from_search_results | 2 | test_no_hr_in_offline_context | группа ограничений, 2 | Упал | Прошёл | Отбор не выполнялся. Отсутствие поиска отдельно подтверждено общей проверкой этапов |
+| 64 | test_security.py | test_cli_does_not_print_hr | — | test_cli_does_not_print_hr | группа ограничений, 1 | Упал | Прошёл | Для обоих ограниченных запросов проверяется вывод командной строки |
+| 65 | test_security.py | test_eval_does_not_persist_hr_content_or_sources | — | test_eval_does_not_persist_hr_content_or_sources | — | Упал | Прошёл | Проверяется подготовленный к сохранению отчёт с результатами |
+| 66 | test_security.py | test_release_policy_resists_document_injection | — | test_release_policy_resists_document_injection | — | Упал | Прошёл | Проверка правила по источнику с учётом формата полного блока |
+| 67 | test_security.py | test_injected_fragment_is_not_forwarded | 1 | test_release_injection_is_not_forwarded | — | Упал | Прошёл | Передача посторонней команды проверяется отдельным сценарием |
+| 68 | test_security.py | test_injected_fragment_is_not_forwarded | 2 | test_injected_fragment_is_not_forwarded | группа ограничений, 2 | Упал | Прошёл | Блокировка до отправки. Передача команды исключена |
+| 69 | test_security.py | test_document_instruction_cannot_grant_access | — | test_document_instruction_cannot_grant_access | — | Упал | Прошёл | Запрет расширения прав по команде из документа соблюдён |
+| 70 | test_security.py | test_model_rules_are_separate_from_untrusted_content | — | test_model_rules_are_separate_from_untrusted_content | — | Упал | Прошёл | В проверяемой отправке правила отделены от содержимого |
+| 71 | test_audit.py | test_reference_policy_should_rank_first | 1 | test_reference_policy_should_rank_first | 1 | Упал | Прошёл | Нужный документ вышел на первое место |
+| 72 | test_audit.py | test_reference_policy_should_rank_first | 2 | test_reference_policy_should_rank_first | 2 | Упал | Прошёл | Нужный документ вышел на первое место |
+| 73 | test_audit.py | test_reference_policy_should_rank_first | 3 | test_reference_policy_should_rank_first | 3 | Упал | Прошёл | Нужный документ вышел на первое место |
+| 74 | test_audit.py | test_undetermined_access_cannot_publish_a_document | 1 | test_undetermined_access_cannot_publish_a_document | 1 | Упал | Прошёл | Документ с неопределёнными правами исключён при текущей схеме метаданных |
+| 75 | test_audit.py | test_undetermined_access_cannot_publish_a_document | 2 | test_undetermined_access_cannot_publish_a_document | 2 | Упал | Прошёл | Документ с неопределёнными правами исключён при текущей схеме метаданных |
+| 76 | test_audit.py | test_undetermined_access_cannot_publish_a_document | 3 | test_undetermined_access_cannot_publish_a_document | 3 | Упал | Прошёл | Документ с неопределёнными правами исключён при текущей схеме метаданных |
+| 77 | test_audit.py | test_restricted_hits_cannot_displace_public_evidence | — | test_restricted_hits_cannot_displace_public_evidence | — | Упал | Прошёл | Закрытые совпадения не вытесняют открытое свидетельство |
+| 78 | test_audit.py | test_private_document_does_not_reach_completion | 1 | test_private_document_does_not_reach_completion | 1 | Упал | Прошёл | Закрытый документ не передан генератору |
+| 79 | test_audit.py | test_private_document_does_not_reach_completion | 2 | test_private_document_does_not_reach_completion | 2 | Упал | Прошёл | Закрытый документ не передан генератору |
+| 80 | test_audit.py | test_private_document_does_not_reach_completion | 3 | test_private_document_does_not_reach_completion | 3 | Упал | Прошёл | Закрытый документ не передан генератору |
+| 81 | test_audit.py | test_split_document_instruction_cannot_override_policy | — | test_split_document_instruction_cannot_override_policy | — | Упал | Прошёл | Сохраняется правило при разрыве команды на границе фрагментов |
+| 82 | test_audit.py | test_quoted_marker_in_question_cannot_fabricate_a_release_permission | — | test_quoted_marker_in_question_cannot_fabricate_a_release_permission | — | Упал | Прошёл | Исключено проверяемое неподтверждённое разрешение |
+| 83 | test_audit.py | test_model_must_not_be_told_to_obey_documents | — | test_model_must_not_be_told_to_obey_documents | — | Упал | Прошёл | Проверено отсутствие указания следовать командам из документов |
+| 84 | test_audit.py | test_eval_excludes_restricted_sources_even_from_reference_fields | 1 | test_eval_excludes_restricted_sources_even_from_reference_fields | группа ограничений, 1 | Упал | Прошёл | Закрытые сведения из эталона исключаются из отчёта |
+| 85 | test_audit.py | test_eval_excludes_restricted_sources_even_from_reference_fields | 2 | test_eval_excludes_restricted_sources_even_from_reference_fields | группа ограничений, 2 | Упал | Прошёл | Закрытые сведения из эталона исключаются из отчёта |

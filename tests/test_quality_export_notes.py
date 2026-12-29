@@ -52,6 +52,24 @@ def test_export_saved_columns_does_not_invent_verdicts(export, tmp_path):
     assert notes(html) == notes(markdown)
 
 
+def test_missing_decisions_leave_only_a_dash_in_the_timing_column(export, tmp_path):
+    row = example()
+    row = row.model_copy(update={"case": row.case.model_copy(update={"evidence": []})})
+    report = evaluate_quality(batch(row))
+    path = tmp_path / "dev.json"
+    path.write_text(report.model_dump_json())
+    export.quality_column = [("dev", path)]
+    export.measure = True
+
+    html = run_quality(export)
+    export.quality_html = False
+    markdown = run_quality(export)
+    for number in (4, 5):
+        assert f'<td data-label="№">{number}</td><td data-label="time">—</td>' in html
+        assert f"| {number} | — |" in markdown
+    assert re.search(r"\| 8 \| Разработка — \d+,\d{3} мс \|", markdown)
+
+
 def test_html_notes_are_optional_and_off_by_default(export):
     from eval.quality_html import standalone
 
@@ -70,11 +88,11 @@ def test_html_notes_are_optional_and_off_by_default(export):
         "\n### Наборы тестовых вопросов\nСостав\n### Что изменилось\nВывод"
     )
     assert html.count('role="radiogroup"') == 1
-    assert html.index("С ПРИМЕЧАНИЯМИ") < html.index("БЕЗ ПРИМЕЧАНИЙ") < html.index("<table")
+    assert html.index("БЕЗ ПРИМЕЧАНИЙ") < html.index("С ПРИМЕЧАНИЯМИ") < html.index("<table")
     radios = re.findall(r'<input type="radio" name="notes" [^>]+>', html)
     assert len(radios) == 2
-    assert 'value="on"' in radios[0] and "checked" not in radios[0]
-    assert 'value="off"' in radios[1] and "checked" in radios[1]
+    assert 'value="off"' in radios[0] and "checked" in radios[0]
+    assert 'value="on"' in radios[1] and "checked" not in radios[1]
     assert "1/2<br><small>Причина пропуска</small>" in html
     assert '<strong>(Codex)</strong><b class="score">1/2</b>' in html
     assert '<div class="meta report-note">Проверено 2/3</div>' in html

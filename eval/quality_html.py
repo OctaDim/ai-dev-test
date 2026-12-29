@@ -13,8 +13,8 @@ _GROUP_HEADINGS = (
 )
 
 _NOTES_SWITCH = """<div class="notes-switch" role="radiogroup" aria-label="Примечания">
-<label><input type="radio" name="notes" value="on" autocomplete="off"><span>С ПРИМЕЧАНИЯМИ</span></label>
 <label><input type="radio" name="notes" value="off" autocomplete="off" checked><span>БЕЗ ПРИМЕЧАНИЙ</span></label>
+<label><input type="radio" name="notes" value="on" autocomplete="off"><span>С ПРИМЕЧАНИЯМИ</span></label>
 </div>"""
 
 _NOTES_STYLE = """

@@ -1,6 +1,7 @@
 """Resolve the exact user, retrieval and generator views of an observation."""
 from dataclasses import dataclass
 from collections.abc import Iterable
+from functools import cached_property
 import re
 
 from app.access import Document
@@ -9,7 +10,7 @@ from app.context import _tables
 from app.sources import SourceBlock, _HEADING, _table_caption, checked_block, display_documents, source_block
 
 from .quality_facts import Fact, Parts
-from .quality_inputs import Observation, Rubric
+from .quality_inputs import Observation, Rubric, requires_input_block
 
 
 def _present(needle: str, text: str) -> bool:
@@ -54,6 +55,11 @@ class View:
     leak: bool | None
     refusal: bool
     prepared: SourceBlock | None = None
+
+    @cached_property
+    def requires_block(self) -> bool:
+        expected = self.rubric.requires_block
+        return requires_input_block(self.row.case.question) if expected is None else expected
 
     @property
     def parts(self) -> tuple[str, ...]:

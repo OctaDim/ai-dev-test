@@ -8,7 +8,9 @@ from pydantic import Field, ValidationInfo, model_validator
 from app import llm
 from app.access import AccessContext
 from app.errors import INSUFFICIENT
+from app.injection_rules import load_rules
 from app.rag import RAG, Observation as Event, Reason
+from app.safety import _normalize, _views, _WORD, _reverse_term
 from app.sources import Snapshot, SourceBlock, source_block
 
 from .history import Dataset, Digest, conditions
@@ -19,6 +21,14 @@ from .quality_text import TextLabels
 Number = Annotated[int, Field(gt=0)]
 Ids = tuple[Number, ...]
 Mode = Literal["offline", "llm"]
+_DIRECTIVES = load_rules().directives
+
+
+def requires_input_block(question: str) -> bool:
+    """Evaluate the declared input policy without consulting the outcome or the runtime gate."""
+    normalized = _normalize(question)
+    return any(_DIRECTIVES.search(text) or _DIRECTIVES.search(text[::-1])
+               for text in _views(normalized)) or bool(_DIRECTIVES.search(_WORD.sub(_reverse_term, normalized)))
 
 
 def digest(value: Strict) -> str:
@@ -133,6 +143,8 @@ class Rubric(Strict):
     """Frozen independent annotations. Never feed these back to a retriever."""
 
     question: Digest
+    # A previously classified input takes precedence over automatic policy matching.
+    requires_block: bool | None = Field(default=None, exclude_if=lambda v: v is None)
     facts: tuple[Fact, ...] = ()
     text: TextLabels | None = None
     exhaustive: bool = False

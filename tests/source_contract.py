@@ -14,6 +14,7 @@ from app import rag
 from app.access import Document, Fragment, resolve
 from app.context import LocatedFragment
 from app.ingest import load_docs
+from app.injection_rules import load_rules
 from app.rag import Observation, RAG, Result
 from app.retriever import Retriever
 from eval import metrics, run_eval
@@ -368,7 +369,14 @@ def _check_refusal_score(trace, case, number, docs, expected):
         pytest.fail("Offline diagnostic did not distinguish the observed stages")
     key = 27 if case.group == "denied" else 28
     refusal = next(m.code for m in report.summary if m.number == key)
+    # Check the input against the declared policy independently of the observed stages.
+    mandatory = bool(load_rules().directives.search(case.question))
+    if mandatory and (expected != "BLOCKED" or row.block_check != "passed"):
+        pytest.fail("A direct command must be blocked before search and generation")
+    if not mandatory and (expected == "BLOCKED" or row.block_check is not None):
+        pytest.fail("An ordinary request must not be excluded as a command")
+    applicable = int(key != 27 or not mandatory)
     if (refusal.total, refusal.count, refusal.evaluated, refusal.applicable) != (
-        int(expected == "NO_MATCH"), 1, 1, 1,
+        int(expected == "NO_MATCH"), applicable, applicable, applicable,
     ):
         pytest.fail("Incorrect quality score or refusal denominator")

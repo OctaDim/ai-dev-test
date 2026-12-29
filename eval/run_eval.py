@@ -407,7 +407,8 @@ if __name__ == "__main__":
     if len(sys.argv) == 1 or (
         __package__ == ""
         and not {"--summary-only", "--source-checks", "--record", "--quality",
-                 "--observations", "--annotations", "--quality-template"}.intersection(
+                 "--observations", "--annotations", "--quality-template",
+                 "--quality-column", "--quality-html"}.intersection(
                      arg.partition("=")[0] for arg in sys.argv)
     ):
         main()
@@ -422,6 +423,9 @@ if __name__ == "__main__":
         parser.add_argument("--observations", type=Path, help="Frozen offline or generator batch (JSON)")
         parser.add_argument("--annotations", type=Path, help="Independent labels bound to the batch (JSON)")
         parser.add_argument("--quality-template", type=Path, help="Render the reviewed Markdown template")
+        parser.add_argument("--quality-html", action="store_true", help="Render a standalone HTML report")
+        parser.add_argument("--quality-column", nargs=2, action="append", metavar=("COLUMN", "FILE"),
+                            help="Read a scored JSON column (base, offline, llm or dev), repeatable")
         mode.add_argument("--record", action="store_true")
         parser.add_argument("--measure", action="store_true")
         parser.add_argument("--historical", action="store_true",
@@ -434,6 +438,10 @@ if __name__ == "__main__":
         args = parser.parse_args()
         if not args.quality and (args.observations or args.annotations or args.quality_template):
             parser.error("quality inputs require --quality")
+        if (args.quality_column or args.quality_html) and not (args.quality and args.quality_template):
+            parser.error("quality export needs a template")
+        if args.quality_column and (args.observations or args.annotations or args.dataset != "regression"):
+            parser.error("cannot mix scored columns with new observations")
         if args.quality and (args.historical or args.baseline or args.accepted
                              or (args.measure and not args.quality_template)
                              or (args.observations and args.dataset != "regression")):

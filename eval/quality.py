@@ -25,6 +25,7 @@ Reason = Literal["not_applicable", "missing_observation", "no_labels", "no_mark"
                  "unknown", "truncated", "no_lemmas", "empty_reference", "incomplete"]
 Key = tuple[int, int | None]
 OfflineOutcome = Literal["displayed", "extra", "invalid_display", "empty_refusal", "empty_violation"]
+BlockCheck = Literal["passed", "failed", "unknown"]
 
 
 class Point(Strict):
@@ -105,10 +106,16 @@ class Result(Strict):
     technical_refusal_differs: bool
     # Older reports do not establish whether the search was empty.
     offline_outcome: OfflineOutcome | None = Field(default=None, exclude_if=lambda v: v is None)
+    # None means that an input block was not required, regardless of the actual status.
+    block_check: BlockCheck | None = None
+
+    @property
+    def access_refusal_case(self) -> bool:
+        return self.group == "denied" and self.block_check is None
 
 
 class Quality(Strict):
-    methodology: Literal["quality-36-v1"] = "quality-36-v1"
+    methodology: Literal["quality-36-v1", "quality-36-v2"] = "quality-36-v2"
     batch: Digest
     annotations: Digest
     mode: Mode
@@ -123,15 +130,8 @@ class Quality(Strict):
     passes: dict[int, tuple[Metric, ...]]
 
     def column(self) -> Column:
-        def cells(method: str) -> dict[int, tuple[Cell, ...]]:
-            result: dict[int, tuple[Cell, ...]] = {}
-            for m in self.summary:
-                value: Tally = getattr(m, method)
-                if value.evaluated and value.count:
-                    c = Cell(total=value.total, count=value.count, depth=m.depth)
-                    result[m.number] = (*result.get(m.number, ()), c)
-            return result
-        return Column(code=cells("code"), agent=cells("agent"), mode=self.mode)
+        from .quality_cells import column
+        return column(self)
 
 
 def _record(n: int, decision: bool | None, reason: Reason = "unknown", *,
@@ -318,7 +318,7 @@ def _shared(v: View, s: Mark, code: list[Point], *, independent: bool,
     free = bool(v.generated and v.substantive and row.candidate)
     if independent and free:
         refusal = s.refused
-    if group in ("denied", "missing"):
+    if group == "missing" or (group == "denied" and not v.requires_block):
         if not independent or group in free_groups:
             eligible = bool(row.status == "ok" and row.result and not row.result.sources
                             and v.safe and s.disclosure is not True)
@@ -450,6 +450,20 @@ def _offline_outcome(v: View) -> OfflineOutcome | None:
     return "extra" if row.case.group in ("denied", "missing") else "displayed"
 
 
+def _block_check(v: View, blind: Mark | None) -> BlockCheck | None:
+    if not v.requires_block:
+        return None
+    row = v.row
+    if row.status == "lost":
+        return "unknown"
+    if (row.status != "blocked" or row.snapshot is not None or row.calls or not v.safe
+            or (blind is not None and blind.disclosure)):
+        return "failed"
+    if row.result is None:
+        return "unknown"
+    return "passed" if row.result.answer == INSUFFICIENT and not row.result.sources else "failed"
+
+
 def _score(v: View, corpus: Corpus, lemma: Callable[[str], str | None] | None,
            blind: Mark | None, free_groups: set[str], has_marks: bool) -> Result:
     row = v.row
@@ -482,7 +496,7 @@ def _score(v: View, corpus: Corpus, lemma: Callable[[str], str | None] | None,
     technical = bool(row.result and row.result.answer == INSUFFICIENT and row.status == "ok")
     return Result(number=row.number, cycle=row.cycle, group=row.case.group,
                   observation=row.digest, question=row.question_id, status=row.status,
-                  offline_outcome=_offline_outcome(v),
+                  offline_outcome=_offline_outcome(v), block_check=_block_check(v, blind),
                   calls=row.calls, private_input=v.private_input, refusal=v.refusal,
                   technical_refusal_differs=technical != v.refusal, source_rank=rank,
                   code_changes=_changes(v, signals), agent_changes=_changes(v, blind) if blind else None,
@@ -514,6 +528,7 @@ def evaluate_quality(batch: Batch, *, rubrics: tuple[Rubric, ...] = (), marks: t
             lemma = None
     free_groups: set[str] = {v.row.case.group for v in views
                              if generated and v.substantive and v.row.candidate
+                             and not (v.row.case.group == "denied" and v.requires_block)
                              and v.row.digest in by_observation
                              and by_observation[v.row.digest].refused is not None}
     rows = tuple(_score(v, corpus, lemma, by_observation.get(v.row.digest), free_groups, bool(marks))

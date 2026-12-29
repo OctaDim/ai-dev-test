@@ -127,7 +127,8 @@ def test_unsupported_and_unknown_are_not_contradictions(monkeypatch):
     row = example(generated=True, candidate=FIRST + " " + SECOND)
     mark = Mark(observation=row.digest, claims=("unknown", "unsupported"))
     text = render(monkeypatch, evaluate_quality(batch(row), marks=(mark,)))
-    assert "Codex | 0 | 1/2" in text
+    assert "Codex | 0 | 1/2<br><small>Без оценки — 1 из 2." in text
+    assert "не удалось сверить утверждения с источником.</small>" in text
 
 
 @pytest.mark.parametrize("bad", [
@@ -181,7 +182,7 @@ def test_lost_prompt_never_implies_verified_absence_of_conflicts(monkeypatch):
     mark = Mark(observation=row.digest, sufficient=True)
     text = render(monkeypatch, evaluate_quality(batch(row), marks=(mark,)))
     for method in ("Codex", "Оценщик"):
-        assert f"Конфликты источников (№36) | {method} | — | 0/1" in text
+        assert f"Конфликты источников (№36) | {method} | — | 0/1<br><small>Без оценки — 1 из 1." in text
 
 
 def test_partial_unknown_and_unrelated_conditions_stay_distinct():

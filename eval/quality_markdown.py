@@ -1,5 +1,6 @@
 """Produce one anonymized quality table from already scored observations."""
 
+from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
 from html import escape
 from math import isclose
@@ -59,7 +60,7 @@ NOTES = (
 )
 # Only the reviewed display block may cross the export boundary. Instructions
 # outside that block are neither published nor required to remain byte-identical.
-_BLOCK_SHA256 = "2984147dd147686c91bdf490a116617a2d84771784b54813adec1b9cf8b2ee25"
+_BLOCK_SHA256 = "df809863235827e50c388097dfe7ddd16e92b7839095b09f07810b8412d8d671"
 _Mode = Literal["offline", "llm"]
 _COLUMNS: dict[str, tuple[str, _Mode | None]] = {
     "base": ("Исходная версия", None),
@@ -77,6 +78,11 @@ class Cell(Strict):
     total: float | int = Field(ge=0, allow_inf_nan=False)
     count: int = Field(ge=0)
     depth: int | None = None
+    # Aggregate-only callers have no evidence about individual questions.
+    passes: int = Field(default=1, ge=1, le=2)
+    details: tuple[str, ...] = ()
+    limited: str | None = None
+    pass_note: str | None = None
 
     def check(self, number: int) -> None:
         allowed_depths = (1, 3, 10) if number == 33 else (None,)
@@ -105,6 +111,39 @@ class Cell(Strict):
             return f"Глубина {self.depth} — {ratio}"
         return ratio
 
+    @property
+    def rounded(self) -> bool:
+        return self.passes == 2 and bool(int(self.total) % 2 or self.count % 2)
+
+    def ratio(self) -> str:
+        total = int(self.total)
+        if self.rounded:
+            return f"В среднем {(total + 1) // 2} из {(self.count + 1) // 2} · округлено"
+        return f"{total // self.passes}/{self.count // self.passes}"
+
+    def result(self, number: int, label: str, mode: _Mode | None) -> str:
+        value = self.display(number)
+        if (self.details or self.limited or self.passes == 2) and number not in _AVERAGES:
+            total = int(self.total)
+            prefix = f"Глубина {self.depth} · " if self.depth else ""
+            rate = (Decimal(100 * total) / self.count).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            percent = str(rate).replace(".", ",") + "%"
+            ratio = self.ratio()
+            if mode == "offline" and number in (27, 28):
+                value = f"{ratio} · {percent}"
+            else:
+                value = prefix + (ratio if self.rounded else f"{percent} · {ratio}")
+            if number == 5 and self.limited:
+                value = "Подтверждено в общей группе · " + value
+        lines = [f"**{mark_value(number, value, mode)} ({label})**"]
+        if self.passes == 2 and number not in _AVERAGES:
+            lines.append(f"За два прохода {total}/{self.count} · {percent}")
+        lines.extend(_note(item) for item in self.details)
+        note = " ".join(_note(item) for item in (self.limited, self.pass_note) if item)
+        if note:
+            lines.append(f"<small>{note}</small>")
+        return "<br>".join(lines)
+
 
 class Column(Strict):
     mode: _Mode | None = None
@@ -112,9 +151,12 @@ class Column(Strict):
     agent: dict[int, tuple[Cell, ...]] = Field(default_factory=dict)
     times_ns: dict[int, _NS] = Field(default_factory=dict)
     agent_times_ns: dict[int, _NS] = Field(default_factory=dict)
+    explanations: dict[int, tuple[str, ...]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def check_metrics(self) -> Self:
+        if not self.explanations.keys() <= METRICS:
+            raise ValueError("unknown metric explanation")
         for data, times, allowed in (
             (self.code, self.times_ns, METRICS), (self.agent, self.agent_times_ns, PAIRED),
         ):
@@ -160,16 +202,20 @@ def _row(number: int, columns: dict[str, Column]) -> tuple[str, str, list[str]]:
             if not cells:
                 continue
             cells.sort(key=lambda cell: cell.depth or 0)
-            value = ", ".join(cell.display(number) for cell in cells)
-            value = mark_value(number, value, fixed_mode or column.mode)
-            results[key].append(f"**{value} ({label})**")
+            results[key].extend(cell.result(number, label, fixed_mode or column.mode) for cell in cells)
             has_value = True
             if number in durations:
                 suffix = f" ({label})" if number in PAIRED else ""
                 times.append(f"{title} — {_duration(durations[number])}{suffix}")
         if has_value:
             labels.append(label)
-    values = ["<br>".join(parts) or "—" for parts in results.values()]
+    values = []
+    for key, parts in results.items():
+        value = "<br>".join(parts) or "—"
+        if key in columns:
+            for note in columns[key].explanations.get(number, ()):
+                value += f"<br><small>{_note(note)}</small>"
+        values.append(value)
     return "<br>".join(times) or "—", "/".join(labels) or "—", values
 
 
@@ -210,6 +256,11 @@ def render(
     for key, value in notes.items():
         block = block.replace("{{" + key + "}}", _note(value))
 
+    has_llm_average = any(
+        cell.passes == 2 and cell.count
+        for key, column in columns.items() if (_COLUMNS[key][1] or column.mode) == "llm"
+        for data in (column.agent, column.code) for cells in data.values() for cell in cells
+    )
     rows = []
     for line in block.splitlines():
         if match := re.match(r"^\| (\d+) \|", line):
@@ -220,4 +271,6 @@ def render(
             time, method, values = _row(number, columns)
             line = "| " + " | ".join([cols[0], time, cols[2], method, cols[4], *values]) + " |"
         rows.append(line)
+        if line == "### Как читать результаты" and has_llm_average:
+            rows.extend(["", "<small>(Средние значения для 2 проверок с LLM)</small>"])
     return "\n".join(rows) + "\n"

@@ -19,6 +19,7 @@ def report(monkeypatch):
         rows.append(f"| * | * | {title} | * | * | * | * | * | * |")
         for n in sorted(numbers):
             rows.append(f"| {n} | time | {md.NAMES[n]} | method | group | a | b | c | d |")
+    rows.extend(["", "## Примечания", "", "### Как читать результаты", ""])
     rows.extend("{{" + name + "}}" for name in md.NOTES)
     text = "\n".join(rows)
     monkeypatch.setattr(md, "_BLOCK_SHA256", sha256(text.encode()).hexdigest())
@@ -32,6 +33,99 @@ def fields(text, n):
     cols = [col.strip() for col in line.split("|")[1:-1]]
     assert len(cols) == 9
     return cols
+
+
+def test_llm_average_note_only_for_matched_passes(report):
+    from eval.quality import evaluate_quality
+    from eval.quality_report import markdown
+    from tests.test_quality_coverage import _answered, _batch
+
+    _, template, _ = report
+    note = "<small>(Средние значения для 2 проверок с LLM)</small>"
+    first = _answered("llm")
+    second = first.model_copy(update={"cycle": 2})
+    paired = evaluate_quality(_batch("llm", first, second))
+    text = markdown(template, {"llm": paired})
+    assert text.count(note) == 1 and "### Как читать результаты\n\n" + note in text
+    for rows in ((first,), (first, _answered("llm", 2), second)):
+        text = markdown(template, {"llm": evaluate_quality(_batch("llm", *rows))})
+        assert note not in text
+        assert "<small>Неполная пара." in fields(text, 17)[7]
+    offline = evaluate_quality(_batch("offline", _answered("offline")))
+    assert note not in markdown(template, {"offline": offline})
+
+
+def test_partial_correctness_distinguishes_unknown_answers_from_failures(report):
+    from eval.quality import evaluate_quality
+    from eval.quality_inputs import Mark
+    from eval.quality_report import markdown
+    from tests.test_quality_coverage import TEXT, _answered, _batch, _rubric
+
+    _, template, _ = report
+    rows = tuple(
+        _answered("llm", i, TEXT if i <= 2 else "Сведения требуют уточнения.")
+        .model_copy(update={"cycle": cycle})
+        for cycle in (1, 2) for i in range(1, 12)
+    )
+    marks = tuple(Mark(observation=r.digest, refused=False, correct=r.number != 1)
+                  for r in rows if r.number <= 9)
+    scored = evaluate_quality(_batch("llm", *rows), marks=marks,
+                              rubrics=tuple(_rubric(r) for r in rows[:11]))
+    text = markdown(template, {"llm": scored})
+    value = fields(text, 5)[7]
+    notes = re.findall(r"<small>(.*?)</small>", value)
+    assert len(notes) == 2
+    agent, program = notes
+    assert value.index("(Codex)") < value.index(agent) < value.index("(Оценщик)") < value.index(program)
+    assert "18 из 22" in agent and "16 из 18" in agent and "независимой оценки" in agent
+    assert "4 из 22" in program and "Все четыре правильные" in program
+    assert "18" in program and "факт" in program
+    assert "4/4 (100,00%)" in value and "Подтверждено в общей группе · 18,18%" in value
+    assert "2/11" in value and "4/22" in value
+    assert TEXT not in text and "Сведения требуют уточнения" not in text
+
+
+def test_partial_coverage_notes_use_each_pass_and_method_separately(report):
+    from eval.quality import evaluate_quality
+    from eval.quality_inputs import Mark
+    from eval.quality_report import markdown
+    from tests.test_quality_coverage import _answered, _batch, _rubric
+
+    _, template, _ = report
+    rows = tuple(_answered("llm", i).model_copy(update={"cycle": c})
+                 for c in (1, 2) for i in (1, 2, 3))
+    marks = tuple(Mark(observation=r.digest, refused=False, correct=True)
+                  for r in rows if r.cycle == 1 or r.number == 1)
+    scored = evaluate_quality(_batch("llm", *rows), marks=marks,
+                              rubrics=tuple(_rubric(r) for r in rows[:3]))
+    text = markdown(template, {"llm": scored})
+    summary = fields(text, 5)[7]
+    assert "4 из 6" in summary and summary.count("<small>") == 1
+    first, second = text.split("#### Проход 1", 1)[1].split("#### Проход 2", 1)
+    prefix = "| Смысловая правильность ответов (Correctness) (№5) |"
+    first_row = next(line for line in first.splitlines() if line.startswith(prefix))
+    second_row = next(line for line in second.splitlines() if line.startswith(prefix))
+    assert "<small>" not in first_row
+    assert second_row.count("<small>") == 1 and "<small>Codex" in second_row
+    assert "1 из 3" in second_row and "4 из 6" not in second_row
+    assert "независимой оценки" in second_row
+
+
+def test_partial_context_coverage_even_when_every_question_has_a_verdict(report):
+    from eval.quality import evaluate_quality
+    from eval.quality_inputs import Mark
+    from eval.quality_report import markdown
+    from tests.test_quality import batch, example
+
+    _, template, _ = report
+    row = example()
+    mark = Mark(observation=row.digest, useful=(False, None))
+    scored = evaluate_quality(batch(row), marks=(mark,))
+    value = fields(markdown(template, {"offline": scored}), 39)[6]
+    note, = re.findall(r"<small>(.*?)</small>", value)
+    assert value.index("(Codex)") < value.index(note) < value.index("(Оценщик)")
+    assert "1 из 2" in note and "посторонних — 1" in note
+    assert "без оценки — 1" in note and "полезность" in note
 
 
 def test_one_table_preserves_equal_pairs_and_one_sided_results(report):

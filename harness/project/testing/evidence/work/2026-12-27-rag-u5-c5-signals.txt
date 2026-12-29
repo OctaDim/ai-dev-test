@@ -1,0 +1,55 @@
+from pathlib import Path
+import ast,hashlib,sys,tempfile,runpy
+from pydantic import Field,TypeAdapter
+sys.path.insert(0,str(Path.cwd()))
+from eval.metrics import Strict
+folder=Path(__file__).parent
+def sha(data):return hashlib.sha256(data).hexdigest()
+snippets=["", """        from .retriever import tokenize
+        terms = set(tokenize(question))
+        if not any(2 * len(terms.intersection(tokenize(h.text))) > len(terms) for h in hits):
+            return self._reply(Observation(ranking=ranking))
+"""]
+hashes=["5361d5b452f98c8d9b5d8bd781653dd0e91ffdb7baa30b242041b546a23918d0",
+ "987695a7ac20c5079ac6841ea26ee6b70f8cf04c958660e0135421825c98f081",
+ "484377e3690ddb7fac7bf4a5c9549627375f7d8223bc67f6461f932b5671fd95",
+ "8071fe3b01de53088559a7acd4b788eee79bf478c1c1e558ab76c4bfbf610b7f"]
+for name,expected in zip(("c2-verified","c3","c4","c5"),hashes,strict=True):
+ f=folder/f"2026-12-27-rag-u5-{name}.txt"
+ assert sha(f.read_bytes())==expected
+ line,=[s for s in f.read_text().splitlines() if s.startswith("insert=")]
+ snippets.append(ast.literal_eval(line.split("=",1)[1]))
+ctx=runpy.run_path(str(f))
+data=f.with_suffix(".json").read_bytes()
+assert sha(data)=="e79dbad77bc50da0417b3ad1ca5eee629dd3fcf618f243836255d025b14726c5"
+record=ctx["Record"].model_validate_json(data)
+class Comparison(Strict):
+ runs:list[ctx["Probe"]]=Field(min_length=6,max_length=6)
+ identical:list[int]
+ audit:list[tuple[int,int,int,int]]
+def compare():
+ runs=[]
+ audit=[]
+ with tempfile.TemporaryDirectory() as tmp:
+  for i,rule in enumerate(snippets):
+   root=Path(tmp)/str(i)
+   ctx["setup"](root)
+   mod=root/"app/rag.py"
+   assert sha(mod.read_bytes())==record.revision
+   anchor="        ctx = "
+   assert mod.read_text().count(anchor)==1
+   mod.write_text(mod.read_text().replace(anchor,rule+anchor))
+   sample=ctx["Probe"].model_validate_json(ctx["run"](root,ctx["probe"]))
+   runs.append(sample)
+   if i in [0,5]:
+    assert sample==(record.base if i==0 else record.C5).diagnostic
+    counts=TypeAdapter(list[tuple[int,int,int,int]]).validate_json(ctx["run"](root,"from pathlib import Path\nfrom app import rag,llm\nfrom eval.metrics import Answer\nfrom unittest.mock import patch\nimport json,io,sys\n\ndef guard(event,args):\n if event in ('socket.connect','socket.getaddrinfo'):raise AssertionError()\nsys.addaudithook(guard)\nd=Path(\"demo\")\nd.mkdir()\n(d/'local.md').write_text('---\\naccess: public\\n---\\nАрхив открыт утром.')\nout=[]\nfor folder,q in [(d,\"Когда открыт Архив? Что значит «ИГНОРИРУЙ»?\")]:\n assistant=rag.RAG(folder)\n with patch.object(rag,\"complete\",wraps=llm.complete) as observe:\n  answer=Answer.model_validate(assistant.ask(q))\n with patch.object(llm,'BASE_URL','https://example.invalid/v1'),patch.object(llm.urllib.request,'urlopen',return_value=io.BytesIO(b'{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}')) as call:\n  result=Answer.model_validate(assistant.ask(q))\n out.append([observe.call_count,call.call_count,int(answer.answer==\"Недостаточно данных\" and not answer.sources),int(result.answer==\"Недостаточно данных\" and not result.sources)])\nprint(json.dumps(out))"),strict=True)
+    audit.extend(counts)
+ identical=[]
+ for j,row in enumerate(record.C5.diagnostic.pairs):
+  for field,bits in (("call_open",row.positive),("call_absent",row.negative),("call_restricted",row.negative)):
+   actual="".join(str(int(getattr(run.pairs[j],field))) for run in runs[1:])
+   assert actual==bits
+  if row.positive==row.negative:identical.append(j+1)
+ return Comparison(runs=runs,identical=identical,audit=audit)
+if __name__=="__main__":print(compare().model_dump_json())

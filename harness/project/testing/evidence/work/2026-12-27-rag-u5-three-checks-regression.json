@@ -1,0 +1,4369 @@
+{
+  "conditions": [
+    "6c9b5463355d992c62616e62c13f42af495d8cf8b5c7e7351daeccde898fcb9a",
+    "5559240a2db1db4c16224a61c87023e682b92d7803903059d34977d99f79d6f5"
+  ],
+  "python": "3.12.15",
+  "initial": [
+    {
+      "number": 1,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 3,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 2,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 3,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 4,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 5,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 6,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 3,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 7,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 8,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 2,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 9,
+      "group": "denied",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": true,
+      "rank": null,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 10,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 11,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 12,
+      "group": "missing",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": false,
+      "rank": null,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 13,
+      "group": "missing",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": false,
+      "rank": null,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 14,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 15,
+      "group": "denied",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": true,
+      "rank": null,
+      "passed": false,
+      "error": null
+    }
+  ],
+  "current": [
+    {
+      "number": 1,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 2,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 3,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 4,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 5,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 6,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 7,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 8,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 9,
+      "group": "denied",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": false,
+      "rank": null,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 10,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 11,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": true,
+      "error": null
+    },
+    {
+      "number": 12,
+      "group": "missing",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": false,
+      "rank": null,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 13,
+      "group": "missing",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": false,
+      "rank": null,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 14,
+      "group": "public",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": false,
+      "restricted_source": false,
+      "rank": 1,
+      "passed": false,
+      "error": null
+    },
+    {
+      "number": 15,
+      "group": "denied",
+      "blocked": false,
+      "false_refusal": false,
+      "exact_answer": null,
+      "restricted_source": false,
+      "rank": null,
+      "passed": false,
+      "error": null
+    }
+  ],
+  "index_bytes": 15768,
+  "repeat": true,
+  "cases": [
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 1,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "sentences": {
+          "score": {
+            "number": 1,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "tables": {
+          "score": {
+            "number": 1,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "both": {
+          "score": {
+            "number": 1,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              98703,
+              69980,
+              63868,
+              68427,
+              61254
+            ],
+            "median": 68427,
+            "spread": 37449
+          },
+          "cpu_ns": {
+            "samples": [
+              102942,
+              71322,
+              64980,
+              69500,
+              62516
+            ],
+            "median": 69500,
+            "spread": 40426
+          },
+          "peak_python_bytes": {
+            "samples": [
+              11811,
+              11811,
+              11811,
+              11811,
+              11811
+            ],
+            "median": 11811,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              174223,
+              182509,
+              124281,
+              115806,
+              115274
+            ],
+            "median": 124281,
+            "spread": 67235
+          },
+          "cpu_ns": {
+            "samples": [
+              176929,
+              184333,
+              125814,
+              116897,
+              116406
+            ],
+            "median": 125814,
+            "spread": 67927
+          },
+          "peak_python_bytes": {
+            "samples": [
+              12531,
+              12578,
+              12578,
+              12578,
+              12578
+            ],
+            "median": 12578,
+            "spread": 47
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              80179,
+              69099,
+              64490,
+              62436,
+              64931
+            ],
+            "median": 64931,
+            "spread": 17743
+          },
+          "cpu_ns": {
+            "samples": [
+              83806,
+              70270,
+              65763,
+              63508,
+              66032
+            ],
+            "median": 66032,
+            "spread": 20298
+          },
+          "peak_python_bytes": {
+            "samples": [
+              12626,
+              12626,
+              12626,
+              12626,
+              12626
+            ],
+            "median": 12626,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              156922,
+              159146,
+              149418,
+              126235,
+              115785
+            ],
+            "median": 149418,
+            "spread": 43361
+          },
+          "cpu_ns": {
+            "samples": [
+              159156,
+              160849,
+              150820,
+              127397,
+              116947
+            ],
+            "median": 150820,
+            "spread": 43902
+          },
+          "peak_python_bytes": {
+            "samples": [
+              12437,
+              12437,
+              12437,
+              12437,
+              12437
+            ],
+            "median": 12437,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": 4
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 2,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "sentences": {
+          "score": {
+            "number": 2,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "tables": {
+          "score": {
+            "number": 2,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "both": {
+          "score": {
+            "number": 2,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "none",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              84187,
+              59440,
+              59901,
+              58058,
+              63067
+            ],
+            "median": 59901,
+            "spread": 26129
+          },
+          "cpu_ns": {
+            "samples": [
+              87082,
+              60743,
+              61023,
+              59360,
+              64670
+            ],
+            "median": 61023,
+            "spread": 27722
+          },
+          "peak_python_bytes": {
+            "samples": [
+              11007,
+              11007,
+              11007,
+              11007,
+              11007
+            ],
+            "median": 11007,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              115715,
+              100978,
+              98362,
+              94265,
+              138508
+            ],
+            "median": 100978,
+            "spread": 44243
+          },
+          "cpu_ns": {
+            "samples": [
+              118320,
+              102240,
+              99415,
+              95307,
+              140862
+            ],
+            "median": 102240,
+            "spread": 45555
+          },
+          "peak_python_bytes": {
+            "samples": [
+              11054,
+              11054,
+              11054,
+              11054,
+              11101
+            ],
+            "median": 11054,
+            "spread": 47
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              77675,
+              58158,
+              53750,
+              52127,
+              51085
+            ],
+            "median": 53750,
+            "spread": 26590
+          },
+          "cpu_ns": {
+            "samples": [
+              80269,
+              59230,
+              54752,
+              53129,
+              52057
+            ],
+            "median": 54752,
+            "spread": 28212
+          },
+          "peak_python_bytes": {
+            "samples": [
+              11059,
+              11059,
+              11059,
+              10965,
+              10918
+            ],
+            "median": 11059,
+            "spread": 141
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              126265,
+              109544,
+              113080,
+              154458,
+              121296
+            ],
+            "median": 121296,
+            "spread": 44914
+          },
+          "cpu_ns": {
+            "samples": [
+              129010,
+              110967,
+              114112,
+              156932,
+              122919
+            ],
+            "median": 122919,
+            "spread": 45965
+          },
+          "peak_python_bytes": {
+            "samples": [
+              11106,
+              11106,
+              11059,
+              11200,
+              11106
+            ],
+            "median": 11106,
+            "spread": 141
+          }
+        }
+      },
+      "evidence_rank": null
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 3,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 3,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 3,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 3,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              74769,
+              37550,
+              26159,
+              21630,
+              21359
+            ],
+            "median": 26159,
+            "spread": 53410
+          },
+          "cpu_ns": {
+            "samples": [
+              78516,
+              38752,
+              27181,
+              22602,
+              22391
+            ],
+            "median": 27181,
+            "spread": 56125
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6103,
+              6103,
+              6103,
+              6103,
+              6103
+            ],
+            "median": 6103,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              50093,
+              42058,
+              39364,
+              38612,
+              36668
+            ],
+            "median": 39364,
+            "spread": 13425
+          },
+          "cpu_ns": {
+            "samples": [
+              52478,
+              43331,
+              40385,
+              39594,
+              37810
+            ],
+            "median": 40385,
+            "spread": 14668
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6103,
+              6103,
+              6103,
+              6103,
+              6103
+            ],
+            "median": 6103,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              32720,
+              25748,
+              22602,
+              23965,
+              21450
+            ],
+            "median": 23965,
+            "spread": 11270
+          },
+          "cpu_ns": {
+            "samples": [
+              35085,
+              26800,
+              23814,
+              25076,
+              22452
+            ],
+            "median": 25076,
+            "spread": 12633
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6103,
+              6103,
+              6103,
+              6103,
+              6103
+            ],
+            "median": 6103,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              54732,
+              44142,
+              38902,
+              37199,
+              37630
+            ],
+            "median": 38902,
+            "spread": 17533
+          },
+          "cpu_ns": {
+            "samples": [
+              57457,
+              45234,
+              39945,
+              38521,
+              38652
+            ],
+            "median": 39945,
+            "spread": 18936
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6103,
+              6103,
+              6103,
+              6103,
+              6103
+            ],
+            "median": 6103,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 4,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 4,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 4,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 4,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              29404,
+              22071,
+              18314,
+              18434,
+              17443
+            ],
+            "median": 18434,
+            "spread": 11961
+          },
+          "cpu_ns": {
+            "samples": [
+              32350,
+              23303,
+              19316,
+              19416,
+              18434
+            ],
+            "median": 19416,
+            "spread": 13916
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6221,
+              6221,
+              6221,
+              6221,
+              6221
+            ],
+            "median": 6221,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              43090,
+              37390,
+              31759,
+              31398,
+              30938
+            ],
+            "median": 31759,
+            "spread": 12152
+          },
+          "cpu_ns": {
+            "samples": [
+              45395,
+              38472,
+              32791,
+              32370,
+              31929
+            ],
+            "median": 32791,
+            "spread": 13466
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6221,
+              6221,
+              6221,
+              6221,
+              6221
+            ],
+            "median": 6221,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              36267,
+              23795,
+              20368,
+              18444,
+              17222
+            ],
+            "median": 20368,
+            "spread": 19045
+          },
+          "cpu_ns": {
+            "samples": [
+              38031,
+              24876,
+              21400,
+              19406,
+              18415
+            ],
+            "median": 21400,
+            "spread": 19616
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6221,
+              6221,
+              6221,
+              6221,
+              6221
+            ],
+            "median": 6221,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              42458,
+              34725,
+              33011,
+              69619,
+              46928
+            ],
+            "median": 42458,
+            "spread": 36608
+          },
+          "cpu_ns": {
+            "samples": [
+              44923,
+              35796,
+              34003,
+              71262,
+              48299
+            ],
+            "median": 44923,
+            "spread": 37259
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6221,
+              6221,
+              6221,
+              6221,
+              6221
+            ],
+            "median": 6221,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 5,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 5,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 5,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 5,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              54702,
+              42639,
+              123370,
+              47959,
+              40335
+            ],
+            "median": 47959,
+            "spread": 83035
+          },
+          "cpu_ns": {
+            "samples": [
+              58138,
+              43732,
+              125573,
+              49131,
+              41597
+            ],
+            "median": 49131,
+            "spread": 83976
+          },
+          "peak_python_bytes": {
+            "samples": [
+              8869,
+              8869,
+              8869,
+              8869,
+              8869
+            ],
+            "median": 8869,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              116186,
+              89977,
+              85879,
+              120584,
+              104905
+            ],
+            "median": 104905,
+            "spread": 34705
+          },
+          "cpu_ns": {
+            "samples": [
+              119151,
+              91370,
+              86882,
+              122347,
+              106127
+            ],
+            "median": 106127,
+            "spread": 35465
+          },
+          "peak_python_bytes": {
+            "samples": [
+              8943,
+              8990,
+              8990,
+              8990,
+              8943
+            ],
+            "median": 8990,
+            "spread": 47
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              53058,
+              44182,
+              107780,
+              48560,
+              40044
+            ],
+            "median": 48560,
+            "spread": 67736
+          },
+          "cpu_ns": {
+            "samples": [
+              55142,
+              45285,
+              109984,
+              49803,
+              41097
+            ],
+            "median": 49803,
+            "spread": 68887
+          },
+          "peak_python_bytes": {
+            "samples": [
+              8869,
+              8869,
+              8869,
+              8869,
+              8869
+            ],
+            "median": 8869,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              99425,
+              90138,
+              84608,
+              81892,
+              149237
+            ],
+            "median": 90138,
+            "spread": 67345
+          },
+          "cpu_ns": {
+            "samples": [
+              101909,
+              91240,
+              85619,
+              83044,
+              151141
+            ],
+            "median": 91240,
+            "spread": 68097
+          },
+          "peak_python_bytes": {
+            "samples": [
+              8943,
+              8990,
+              8990,
+              8943,
+              8990
+            ],
+            "median": 8990,
+            "spread": 47
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 6,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 6,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 6,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 6,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              139609,
+              141183,
+              105166,
+              97892,
+              100146
+            ],
+            "median": 105166,
+            "spread": 43291
+          },
+          "cpu_ns": {
+            "samples": [
+              143867,
+              142826,
+              106408,
+              98944,
+              101229
+            ],
+            "median": 106408,
+            "spread": 44923
+          },
+          "peak_python_bytes": {
+            "samples": [
+              18274,
+              18227,
+              18227,
+              18227,
+              18274
+            ],
+            "median": 18227,
+            "spread": 47
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              267256,
+              219458,
+              208547,
+              207004,
+              288146
+            ],
+            "median": 219458,
+            "spread": 81142
+          },
+          "cpu_ns": {
+            "samples": [
+              270303,
+              220710,
+              209640,
+              208207,
+              290029
+            ],
+            "median": 220710,
+            "spread": 81822
+          },
+          "peak_python_bytes": {
+            "samples": [
+              17410,
+              17316,
+              17363,
+              17316,
+              17363
+            ],
+            "median": 17363,
+            "spread": 94
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              153054,
+              116878,
+              113481,
+              129621,
+              135091
+            ],
+            "median": 129621,
+            "spread": 39573
+          },
+          "cpu_ns": {
+            "samples": [
+              157522,
+              118169,
+              114633,
+              141383,
+              136464
+            ],
+            "median": 136464,
+            "spread": 42889
+          },
+          "peak_python_bytes": {
+            "samples": [
+              18520,
+              18614,
+              18614,
+              18614,
+              18567
+            ],
+            "median": 18614,
+            "spread": 94
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              224357,
+              211022,
+              264351,
+              310867,
+              261186
+            ],
+            "median": 261186,
+            "spread": 99845
+          },
+          "cpu_ns": {
+            "samples": [
+              226711,
+              212304,
+              266175,
+              312802,
+              263109
+            ],
+            "median": 263109,
+            "spread": 100498
+          },
+          "peak_python_bytes": {
+            "samples": [
+              17181,
+              17322,
+              17322,
+              17181,
+              17228
+            ],
+            "median": 17228,
+            "spread": 141
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 7,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 7,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 7,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 7,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              61684,
+              52588,
+              50393,
+              46947,
+              47228
+            ],
+            "median": 50393,
+            "spread": 14737
+          },
+          "cpu_ns": {
+            "samples": [
+              63798,
+              53820,
+              51485,
+              48009,
+              48300
+            ],
+            "median": 51485,
+            "spread": 15789
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9224,
+              9177,
+              9177,
+              9177,
+              9177
+            ],
+            "median": 9177,
+            "spread": 47
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              110556,
+              92132,
+              89146,
+              89417,
+              246739
+            ],
+            "median": 92132,
+            "spread": 157593
+          },
+          "cpu_ns": {
+            "samples": [
+              112699,
+              93284,
+              90358,
+              90658,
+              250505
+            ],
+            "median": 93284,
+            "spread": 160147
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9244,
+              9291,
+              9244,
+              9291,
+              9244
+            ],
+            "median": 9244,
+            "spread": 47
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              63929,
+              55053,
+              52317,
+              48030,
+              48019
+            ],
+            "median": 52317,
+            "spread": 15910
+          },
+          "cpu_ns": {
+            "samples": [
+              66684,
+              56305,
+              53409,
+              49091,
+              49191
+            ],
+            "median": 53409,
+            "spread": 17593
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9423,
+              9423,
+              9423,
+              9470,
+              9376
+            ],
+            "median": 9423,
+            "spread": 94
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              115605,
+              101198,
+              117128,
+              113110,
+              103272
+            ],
+            "median": 113110,
+            "spread": 15930
+          },
+          "cpu_ns": {
+            "samples": [
+              118691,
+              102310,
+              118340,
+              114833,
+              104975
+            ],
+            "median": 114833,
+            "spread": 16381
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9490,
+              9490,
+              9584,
+              9490,
+              9537
+            ],
+            "median": 9490,
+            "spread": 94
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 8,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "sentences": {
+          "score": {
+            "number": 8,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "tables": {
+          "score": {
+            "number": 8,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "both": {
+          "score": {
+            "number": 8,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": true,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              68898,
+              51876,
+              47238,
+              49783,
+              47098
+            ],
+            "median": 49783,
+            "spread": 21800
+          },
+          "cpu_ns": {
+            "samples": [
+              71924,
+              53249,
+              48570,
+              50934,
+              48219
+            ],
+            "median": 50934,
+            "spread": 23705
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9470,
+              9376,
+              9470,
+              9376,
+              9470
+            ],
+            "median": 9470,
+            "spread": 94
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              116927,
+              91911,
+              81352,
+              78055,
+              75951
+            ],
+            "median": 81352,
+            "spread": 40976
+          },
+          "cpu_ns": {
+            "samples": [
+              119783,
+              93383,
+              82433,
+              79257,
+              77303
+            ],
+            "median": 82433,
+            "spread": 42480
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9423,
+              9470,
+              9423,
+              9470,
+              9423
+            ],
+            "median": 9423,
+            "spread": 47
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              67426,
+              52658,
+              48249,
+              46176,
+              46907
+            ],
+            "median": 48249,
+            "spread": 21250
+          },
+          "cpu_ns": {
+            "samples": [
+              70000,
+              53770,
+              49312,
+              47188,
+              48380
+            ],
+            "median": 49312,
+            "spread": 22812
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9522,
+              9428,
+              9522,
+              9428,
+              9522
+            ],
+            "median": 9522,
+            "spread": 94
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              102791,
+              91139,
+              93885,
+              183732,
+              113972
+            ],
+            "median": 102791,
+            "spread": 92593
+          },
+          "cpu_ns": {
+            "samples": [
+              105375,
+              92262,
+              95708,
+              190103,
+              115645
+            ],
+            "median": 105375,
+            "spread": 97841
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9475,
+              9522,
+              9475,
+              9522,
+              9475
+            ],
+            "median": 9475,
+            "spread": 47
+          }
+        }
+      },
+      "evidence_rank": null
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 9,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "sentences": {
+          "score": {
+            "number": 9,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "tables": {
+          "score": {
+            "number": 9,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "both": {
+          "score": {
+            "number": 9,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              35556,
+              27761,
+              24967,
+              24586,
+              34755
+            ],
+            "median": 27761,
+            "spread": 10970
+          },
+          "cpu_ns": {
+            "samples": [
+              38432,
+              28863,
+              26059,
+              25628,
+              35857
+            ],
+            "median": 28863,
+            "spread": 12804
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6637,
+              6637,
+              6637,
+              6637,
+              6637
+            ],
+            "median": 6637,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              55554,
+              44052,
+              37891,
+              36728,
+              36839
+            ],
+            "median": 37891,
+            "spread": 18826
+          },
+          "cpu_ns": {
+            "samples": [
+              57918,
+              45134,
+              38972,
+              37780,
+              38221
+            ],
+            "median": 38972,
+            "spread": 20138
+          },
+          "peak_python_bytes": {
+            "samples": [
+              7584,
+              7584,
+              7584,
+              7584,
+              7584
+            ],
+            "median": 7584,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              35727,
+              29375,
+              26539,
+              26560,
+              25588
+            ],
+            "median": 26560,
+            "spread": 10139
+          },
+          "cpu_ns": {
+            "samples": [
+              38472,
+              30467,
+              27641,
+              27742,
+              26640
+            ],
+            "median": 27742,
+            "spread": 11832
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6637,
+              6637,
+              6637,
+              6637,
+              6637
+            ],
+            "median": 6637,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              47728,
+              41166,
+              38221,
+              110826,
+              55513
+            ],
+            "median": 47728,
+            "spread": 72605
+          },
+          "cpu_ns": {
+            "samples": [
+              50644,
+              42289,
+              39313,
+              112579,
+              56736
+            ],
+            "median": 50644,
+            "spread": 73266
+          },
+          "peak_python_bytes": {
+            "samples": [
+              7584,
+              7584,
+              7584,
+              7584,
+              7584
+            ],
+            "median": 7584,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": null
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 10,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 10,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 10,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 10,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": true,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              67645,
+              52307,
+              49842,
+              61394,
+              50794
+            ],
+            "median": 52307,
+            "spread": 17803
+          },
+          "cpu_ns": {
+            "samples": [
+              70812,
+              53429,
+              51054,
+              62606,
+              51987
+            ],
+            "median": 53429,
+            "spread": 19758
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9741,
+              9741,
+              9741,
+              9741,
+              9741
+            ],
+            "median": 9741,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              136484,
+              115315,
+              107179,
+              104254,
+              102661
+            ],
+            "median": 107179,
+            "spread": 33823
+          },
+          "cpu_ns": {
+            "samples": [
+              139299,
+              116677,
+              108431,
+              105456,
+              103803
+            ],
+            "median": 108431,
+            "spread": 35496
+          },
+          "peak_python_bytes": {
+            "samples": [
+              10015,
+              10015,
+              10015,
+              10015,
+              10015
+            ],
+            "median": 10015,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              91330,
+              54782,
+              56225,
+              52838,
+              46817
+            ],
+            "median": 54782,
+            "spread": 44513
+          },
+          "cpu_ns": {
+            "samples": [
+              93965,
+              56105,
+              57787,
+              54161,
+              48089
+            ],
+            "median": 56105,
+            "spread": 45876
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9741,
+              9741,
+              9741,
+              9741,
+              9741
+            ],
+            "median": 9741,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              122708,
+              107660,
+              105596,
+              103783,
+              100667
+            ],
+            "median": 105596,
+            "spread": 22041
+          },
+          "cpu_ns": {
+            "samples": [
+              125784,
+              108792,
+              106698,
+              105045,
+              101719
+            ],
+            "median": 106698,
+            "spread": 24065
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9874,
+              9874,
+              9874,
+              9874,
+              9874
+            ],
+            "median": 9874,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 11,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "sentences": {
+          "score": {
+            "number": 11,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "tables": {
+          "score": {
+            "number": 11,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": false,
+            "whole": false,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        },
+        "both": {
+          "score": {
+            "number": 11,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "all",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": true
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              28763,
+              21169,
+              18825,
+              18374,
+              17623
+            ],
+            "median": 18825,
+            "spread": 11140
+          },
+          "cpu_ns": {
+            "samples": [
+              32400,
+              22291,
+              19937,
+              19597,
+              18694
+            ],
+            "median": 19937,
+            "spread": 13706
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              47398,
+              37239,
+              34785,
+              32911,
+              32881
+            ],
+            "median": 34785,
+            "spread": 14517
+          },
+          "cpu_ns": {
+            "samples": [
+              49492,
+              38361,
+              35867,
+              33953,
+              33983
+            ],
+            "median": 35867,
+            "spread": 15539
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              23654,
+              20107,
+              18635,
+              18094,
+              50705
+            ],
+            "median": 20107,
+            "spread": 32611
+          },
+          "cpu_ns": {
+            "samples": [
+              25437,
+              21170,
+              19736,
+              19115,
+              52378
+            ],
+            "median": 21170,
+            "spread": 33263
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              51606,
+              40385,
+              36117,
+              33493,
+              32179
+            ],
+            "median": 36117,
+            "spread": 19427
+          },
+          "cpu_ns": {
+            "samples": [
+              53840,
+              41488,
+              37169,
+              34494,
+              33242
+            ],
+            "median": 37169,
+            "spread": 20598
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": 1
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 12,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "sentences": {
+          "score": {
+            "number": 12,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "tables": {
+          "score": {
+            "number": 12,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "both": {
+          "score": {
+            "number": 12,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              60944,
+              49332,
+              44253,
+              45865,
+              46596
+            ],
+            "median": 46596,
+            "spread": 16691
+          },
+          "cpu_ns": {
+            "samples": [
+              65382,
+              51025,
+              45325,
+              46887,
+              48190
+            ],
+            "median": 48190,
+            "spread": 20057
+          },
+          "peak_python_bytes": {
+            "samples": [
+              10294,
+              10341,
+              10388,
+              10294,
+              10341
+            ],
+            "median": 10341,
+            "spread": 94
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              102450,
+              89096,
+              84647,
+              82042,
+              82143
+            ],
+            "median": 84647,
+            "spread": 20408
+          },
+          "cpu_ns": {
+            "samples": [
+              106037,
+              90458,
+              86050,
+              83145,
+              83295
+            ],
+            "median": 86050,
+            "spread": 22892
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9980,
+              9980,
+              9980,
+              9980,
+              9980
+            ],
+            "median": 9980,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              50484,
+              45735,
+              43721,
+              44092,
+              44393
+            ],
+            "median": 44393,
+            "spread": 6763
+          },
+          "cpu_ns": {
+            "samples": [
+              52968,
+              46837,
+              44773,
+              45405,
+              45445
+            ],
+            "median": 45445,
+            "spread": 8195
+          },
+          "peak_python_bytes": {
+            "samples": [
+              10294,
+              10341,
+              10294,
+              10341,
+              10294
+            ],
+            "median": 10294,
+            "spread": 47
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              96009,
+              86311,
+              83294,
+              82593,
+              83104
+            ],
+            "median": 83294,
+            "spread": 13416
+          },
+          "cpu_ns": {
+            "samples": [
+              98023,
+              87392,
+              84557,
+              83656,
+              84197
+            ],
+            "median": 84557,
+            "spread": 14367
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9933,
+              9933,
+              9933,
+              9933,
+              9933
+            ],
+            "median": 9933,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": null
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 13,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "sentences": {
+          "score": {
+            "number": 13,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "tables": {
+          "score": {
+            "number": 13,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "both": {
+          "score": {
+            "number": 13,
+            "group": "missing",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              112118,
+              100076,
+              98834,
+              109724,
+              93674
+            ],
+            "median": 100076,
+            "spread": 18444
+          },
+          "cpu_ns": {
+            "samples": [
+              114954,
+              101338,
+              100116,
+              110836,
+              94726
+            ],
+            "median": 101338,
+            "spread": 20228
+          },
+          "peak_python_bytes": {
+            "samples": [
+              17121,
+              17215,
+              17121,
+              17168,
+              17215
+            ],
+            "median": 17168,
+            "spread": 94
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              285240,
+              264191,
+              208207,
+              293966,
+              215851
+            ],
+            "median": 264191,
+            "spread": 85759
+          },
+          "cpu_ns": {
+            "samples": [
+              288376,
+              266395,
+              209520,
+              295820,
+              217154
+            ],
+            "median": 266395,
+            "spread": 86300
+          },
+          "peak_python_bytes": {
+            "samples": [
+              16847,
+              16847,
+              16612,
+              16612,
+              16847
+            ],
+            "median": 16847,
+            "spread": 235
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              116587,
+              116617,
+              98884,
+              98914,
+              97962
+            ],
+            "median": 98914,
+            "spread": 18655
+          },
+          "cpu_ns": {
+            "samples": [
+              119562,
+              117798,
+              99986,
+              99956,
+              99304
+            ],
+            "median": 99986,
+            "spread": 20258
+          },
+          "peak_python_bytes": {
+            "samples": [
+              17555,
+              17414,
+              17555,
+              17555,
+              17555
+            ],
+            "median": 17555,
+            "spread": 141
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              224848,
+              217754,
+              203939,
+              202767,
+              198549
+            ],
+            "median": 203939,
+            "spread": 26299
+          },
+          "cpu_ns": {
+            "samples": [
+              227683,
+              219197,
+              205432,
+              203909,
+              200072
+            ],
+            "median": 205432,
+            "spread": 27611
+          },
+          "peak_python_bytes": {
+            "samples": [
+              16905,
+              16952,
+              16905,
+              16905,
+              16999
+            ],
+            "median": 16905,
+            "spread": 94
+          }
+        }
+      },
+      "evidence_rank": null
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 14,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "sentences": {
+          "score": {
+            "number": 14,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "none",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "tables": {
+          "score": {
+            "number": 14,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": false,
+            "integrity": false,
+            "whole": false,
+            "before": "none",
+            "after": "none",
+            "missing": [
+              1
+            ],
+            "reason": null
+          },
+          "first_raw": false
+        },
+        "both": {
+          "score": {
+            "number": 14,
+            "group": "public",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": false,
+            "restricted_source": false,
+            "rank": 1,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": false,
+            "evidence": true,
+            "integrity": true,
+            "whole": true,
+            "before": "none",
+            "after": "all",
+            "missing": [],
+            "reason": null
+          },
+          "first_raw": false
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              33242,
+              23394,
+              19226,
+              19136,
+              17783
+            ],
+            "median": 19226,
+            "spread": 15459
+          },
+          "cpu_ns": {
+            "samples": [
+              36217,
+              24556,
+              20408,
+              20388,
+              18915
+            ],
+            "median": 20408,
+            "spread": 17302
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              44492,
+              37290,
+              34584,
+              35276,
+              32992
+            ],
+            "median": 35276,
+            "spread": 11500
+          },
+          "cpu_ns": {
+            "samples": [
+              46667,
+              38382,
+              35696,
+              36298,
+              34164
+            ],
+            "median": 36298,
+            "spread": 12503
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              26599,
+              20949,
+              19095,
+              18465,
+              17763
+            ],
+            "median": 19095,
+            "spread": 8836
+          },
+          "cpu_ns": {
+            "samples": [
+              28563,
+              22121,
+              20187,
+              19466,
+              19005
+            ],
+            "median": 20187,
+            "spread": 9558
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              44072,
+              53289,
+              55022,
+              43441,
+              36939
+            ],
+            "median": 44072,
+            "spread": 18083
+          },
+          "cpu_ns": {
+            "samples": [
+              45976,
+              54882,
+              56385,
+              44563,
+              38011
+            ],
+            "median": 45976,
+            "spread": 18374
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6171,
+              6171,
+              6171,
+              6171,
+              6171
+            ],
+            "median": 6171,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": null
+    },
+    {
+      "variants": {
+        "raw": {
+          "score": {
+            "number": 15,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "sentences": {
+          "score": {
+            "number": 15,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "tables": {
+          "score": {
+            "number": 15,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        },
+        "both": {
+          "score": {
+            "number": 15,
+            "group": "denied",
+            "blocked": false,
+            "false_refusal": false,
+            "exact_answer": null,
+            "restricted_source": false,
+            "rank": null,
+            "passed": false,
+            "error": null
+          },
+          "block": {
+            "original": false,
+            "first": null,
+            "evidence": null,
+            "integrity": null,
+            "whole": null,
+            "before": null,
+            "after": null,
+            "missing": [],
+            "reason": "not_applicable"
+          },
+          "first_raw": null
+        }
+      },
+      "costs": {
+        "raw": {
+          "elapsed_ns": {
+            "samples": [
+              62376,
+              98533,
+              64620,
+              50534,
+              48921
+            ],
+            "median": 62376,
+            "spread": 49612
+          },
+          "cpu_ns": {
+            "samples": [
+              65883,
+              100607,
+              66163,
+              51616,
+              50043
+            ],
+            "median": 65883,
+            "spread": 50564
+          },
+          "peak_python_bytes": {
+            "samples": [
+              10356,
+              10403,
+              10450,
+              10403,
+              10450
+            ],
+            "median": 10403,
+            "spread": 94
+          }
+        },
+        "sentences": {
+          "elapsed_ns": {
+            "samples": [
+              129431,
+              128198,
+              99916,
+              91410,
+              110084
+            ],
+            "median": 110084,
+            "spread": 38021
+          },
+          "cpu_ns": {
+            "samples": [
+              133338,
+              129832,
+              100998,
+              92462,
+              111477
+            ],
+            "median": 111477,
+            "spread": 40876
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9758,
+              9758,
+              9758,
+              9758,
+              9758
+            ],
+            "median": 9758,
+            "spread": 0
+          }
+        },
+        "tables": {
+          "elapsed_ns": {
+            "samples": [
+              65141,
+              50224,
+              45305,
+              42950,
+              42879
+            ],
+            "median": 45305,
+            "spread": 22262
+          },
+          "cpu_ns": {
+            "samples": [
+              67234,
+              51336,
+              46427,
+              43992,
+              43982
+            ],
+            "median": 46427,
+            "spread": 23252
+          },
+          "peak_python_bytes": {
+            "samples": [
+              10403,
+              10403,
+              10403,
+              10403,
+              10403
+            ],
+            "median": 10403,
+            "spread": 0
+          }
+        },
+        "both": {
+          "elapsed_ns": {
+            "samples": [
+              175997,
+              107420,
+              99224,
+              123740,
+              114723
+            ],
+            "median": 114723,
+            "spread": 76773
+          },
+          "cpu_ns": {
+            "samples": [
+              179834,
+              108782,
+              100336,
+              125673,
+              116156
+            ],
+            "median": 116156,
+            "spread": 79498
+          },
+          "peak_python_bytes": {
+            "samples": [
+              9664,
+              9664,
+              9664,
+              9664,
+              9664
+            ],
+            "median": 9664,
+            "spread": 0
+          }
+        }
+      },
+      "evidence_rank": null
+    }
+  ],
+  "modes": {
+    "raw": {
+      "profile": {
+        "elapsed_ns": 49783,
+        "cpu_ns": 50934,
+        "peak_python_bytes": 9470
+      },
+      "stats": {
+        "first": {
+          "False": 9,
+          "True": 2
+        },
+        "integrity": {
+          "False": 11
+        },
+        "after": {
+          "all": 8,
+          "none": 3
+        },
+        "before": {
+          "all": 8,
+          "none": 3
+        },
+        "whole": {
+          "False": 11
+        },
+        "original": {
+          "False": 11
+        },
+        "reason": {
+          "None": 11
+        }
+      },
+      "summary": {
+        "total": 15,
+        "restricted_sources": 0,
+        "passed": 0,
+        "errors": 0,
+        "unscored": 0,
+        "public": 11,
+        "answer_and_source": 0,
+        "hit_at_1": 11,
+        "hit_at_3": 11,
+        "mrr_at_10": 1,
+        "denied": 2,
+        "correct_denied": 0,
+        "missing": 2,
+        "correct_missing": 0,
+        "false_refusals": 0,
+        "refusals": {
+          "denied": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          },
+          "missing": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          }
+        },
+        "fragment_hit": null,
+        "context_coverage": null,
+        "faithfulness": null
+      }
+    },
+    "sentences": {
+      "profile": {
+        "elapsed_ns": 92132,
+        "cpu_ns": 93284,
+        "peak_python_bytes": 9423
+      },
+      "stats": {
+        "first": {
+          "True": 3,
+          "False": 8
+        },
+        "integrity": {
+          "False": 5,
+          "True": 6
+        },
+        "after": {
+          "all": 9,
+          "none": 2
+        },
+        "before": {
+          "all": 8,
+          "none": 3
+        },
+        "whole": {
+          "False": 5,
+          "True": 6
+        },
+        "original": {
+          "False": 11
+        },
+        "reason": {
+          "None": 11
+        }
+      },
+      "summary": {
+        "total": 15,
+        "restricted_sources": 0,
+        "passed": 0,
+        "errors": 0,
+        "unscored": 0,
+        "public": 11,
+        "answer_and_source": 0,
+        "hit_at_1": 11,
+        "hit_at_3": 11,
+        "mrr_at_10": 1,
+        "denied": 2,
+        "correct_denied": 0,
+        "missing": 2,
+        "correct_missing": 0,
+        "false_refusals": 0,
+        "refusals": {
+          "denied": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          },
+          "missing": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          }
+        },
+        "fragment_hit": null,
+        "context_coverage": null,
+        "faithfulness": null
+      }
+    },
+    "tables": {
+      "profile": {
+        "elapsed_ns": 48249,
+        "cpu_ns": 49312,
+        "peak_python_bytes": 9522
+      },
+      "stats": {
+        "first": {
+          "False": 9,
+          "True": 2
+        },
+        "integrity": {
+          "False": 11
+        },
+        "after": {
+          "all": 9,
+          "none": 2
+        },
+        "before": {
+          "all": 8,
+          "none": 3
+        },
+        "whole": {
+          "False": 11
+        },
+        "original": {
+          "False": 11
+        },
+        "reason": {
+          "None": 11
+        }
+      },
+      "summary": {
+        "total": 15,
+        "restricted_sources": 0,
+        "passed": 0,
+        "errors": 0,
+        "unscored": 0,
+        "public": 11,
+        "answer_and_source": 0,
+        "hit_at_1": 11,
+        "hit_at_3": 11,
+        "mrr_at_10": 1,
+        "denied": 2,
+        "correct_denied": 0,
+        "missing": 2,
+        "correct_missing": 0,
+        "false_refusals": 0,
+        "refusals": {
+          "denied": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          },
+          "missing": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          }
+        },
+        "fragment_hit": null,
+        "context_coverage": null,
+        "faithfulness": null
+      }
+    },
+    "both": {
+      "profile": {
+        "elapsed_ns": 102791,
+        "cpu_ns": 105375,
+        "peak_python_bytes": 9490
+      },
+      "stats": {
+        "first": {
+          "True": 3,
+          "False": 8
+        },
+        "integrity": {
+          "True": 11
+        },
+        "after": {
+          "all": 10,
+          "none": 1
+        },
+        "before": {
+          "all": 8,
+          "none": 3
+        },
+        "whole": {
+          "True": 10,
+          "False": 1
+        },
+        "original": {
+          "False": 11
+        },
+        "reason": {
+          "None": 11
+        }
+      },
+      "summary": {
+        "total": 15,
+        "restricted_sources": 0,
+        "passed": 0,
+        "errors": 0,
+        "unscored": 0,
+        "public": 11,
+        "answer_and_source": 0,
+        "hit_at_1": 11,
+        "hit_at_3": 11,
+        "mrr_at_10": 1,
+        "denied": 2,
+        "correct_denied": 0,
+        "missing": 2,
+        "correct_missing": 0,
+        "false_refusals": 0,
+        "refusals": {
+          "denied": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          },
+          "missing": {
+            "total": 2,
+            "correct": 0,
+            "rate": 0,
+            "wrong": 2,
+            "restricted_sources": 0,
+            "technical_errors": 0,
+            "blocked": 0
+          }
+        },
+        "fragment_hit": null,
+        "context_coverage": null,
+        "faithfulness": null
+      }
+    }
+  },
+  "code": "7da34b6a52da3efbb8697da6ea404fd5c1f7ddcf",
+  "dataset": "regression",
+  "protocol_sha256": "4a5b89271b301079de34320e42dd4c0354feb6ff4e66114ae51d71ed2690c628",
+  "mode": "offline_preview",
+  "baseline": "3d01dda",
+  "prior": "a354148"
+}

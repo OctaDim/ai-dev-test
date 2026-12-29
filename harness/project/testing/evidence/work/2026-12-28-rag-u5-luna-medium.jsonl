@@ -1,0 +1,1 @@
+{"case": "answer", "pass": 1, "gen_calls": 1, "judge_calls": 0, "released": false, "fault": "HTTPError", "http": 400, "categories": ["invalid_request"], "outcome": "stopped", "stopped_at": "processing", "pair_ms": 1621, "cpu_ms": 4, "rss_kib": 1228536, "usage": []}

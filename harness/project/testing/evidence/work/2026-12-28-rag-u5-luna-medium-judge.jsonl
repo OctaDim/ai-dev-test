@@ -1,0 +1,1 @@
+{"case": "answer", "source": "synthetic_candidate", "gen_calls": 0, "released": false, "http": 400, "categories": ["invalid", "request", "model", "provider", "access", "authentication", "gpt-6-luna", "proxy", "badrequesterror", "invalid_request_error", "failed", "invalid_request"], "judge_calls": 1, "judge_ms": 36, "usage": []}

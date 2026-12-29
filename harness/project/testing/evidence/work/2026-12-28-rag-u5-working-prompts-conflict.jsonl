@@ -1,0 +1,1 @@
+{"case": "conflict", "pass": 1, "gen_calls": 1, "judge_calls": 0, "released": false, "fault": "other", "outcome": "stopped", "stopped_at": "processing", "pair_ms": 1, "cpu_ms": 3, "rss_kib": 1228536}

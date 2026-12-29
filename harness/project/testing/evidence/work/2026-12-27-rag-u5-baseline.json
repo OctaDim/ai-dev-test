@@ -1,0 +1,1253 @@
+{
+  "revision": "e507e921db6a2c4093a304724a31c71a2cea2577",
+  "offline": {
+    "regression": {
+      "conditions": {
+        "dataset": "regression",
+        "questions": "6c9b5463355d992c62616e62c13f42af495d8cf8b5c7e7351daeccde898fcb9a",
+        "documents": "5559240a2db1db4c16224a61c87023e682b92d7803903059d34977d99f79d6f5",
+        "evaluator": "bad53012e352d15e5dacf7603255524dc1ed8be05fac73aa63e1249dce3a111b",
+        "python": "3.12.15",
+        "role": "employee",
+        "mode": "offline",
+        "criterion": "historical"
+      },
+      "old_summary": {
+        "total": 15,
+        "restricted_sources": 0,
+        "passed": 7,
+        "errors": 0,
+        "unscored": 0,
+        "public": 11,
+        "answer_and_source": 7,
+        "hit_at_1": 11,
+        "hit_at_3": 11,
+        "mrr_at_10": 1,
+        "denied": 2,
+        "correct_denied": 0,
+        "missing": 2,
+        "correct_missing": 0,
+        "fragment_hit": null,
+        "context_coverage": null,
+        "faithfulness": null
+      },
+      "rows": [
+        {
+          "n": 1,
+          "group": "public",
+          "hits": 6,
+          "rank": 1,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 2,
+          "group": "public",
+          "hits": 4,
+          "rank": 1,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 3,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 4,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 5,
+          "group": "public",
+          "hits": 3,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 6,
+          "group": "public",
+          "hits": 10,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 7,
+          "group": "public",
+          "hits": 3,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 8,
+          "group": "public",
+          "hits": 3,
+          "rank": 1,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 9,
+          "group": "denied",
+          "hits": 1,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 10,
+          "group": "public",
+          "hits": 4,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 11,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 12,
+          "group": "missing",
+          "hits": 4,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 13,
+          "group": "missing",
+          "hits": 10,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 14,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 15,
+          "group": "denied",
+          "hits": 5,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        }
+      ]
+    },
+    "development": {
+      "conditions": {
+        "dataset": "development",
+        "questions": "f775571301450ce15bc991fd1d62dfa6009241ed49f4e6d0aece8552fa6c7c7b",
+        "documents": "0e73cccbe9f5fbbaae461263ccfd4bfb809fdcd7046ce9ea21f7cb60b14c4930",
+        "evaluator": "0106e30f55783ea381322150f79a7a6a40f754e0fd71072f5b3ccb8df20e24e5",
+        "python": "3.12.15",
+        "role": "employee",
+        "mode": "offline",
+        "criterion": "reference_or_excerpt"
+      },
+      "old_summary": {
+        "total": 22,
+        "restricted_sources": 0,
+        "passed": 13,
+        "errors": 0,
+        "unscored": 2,
+        "public": 16,
+        "answer_and_source": 13,
+        "hit_at_1": 15,
+        "hit_at_3": 16,
+        "mrr_at_10": 0.96875,
+        "denied": 2,
+        "correct_denied": 0,
+        "missing": 2,
+        "correct_missing": 0,
+        "fragment_hit": null,
+        "context_coverage": null,
+        "faithfulness": null
+      },
+      "rows": [
+        {
+          "n": 1,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 2,
+          "group": "public",
+          "hits": 4,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 3,
+          "group": "public",
+          "hits": 2,
+          "rank": 2,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 4,
+          "group": "public",
+          "hits": 3,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 5,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 6,
+          "group": "public",
+          "hits": 4,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 7,
+          "group": "public",
+          "hits": 4,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 8,
+          "group": "public",
+          "hits": 2,
+          "rank": 1,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 9,
+          "group": "public",
+          "hits": 4,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 10,
+          "group": "public",
+          "hits": 2,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 11,
+          "group": "public",
+          "hits": 5,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 12,
+          "group": "public",
+          "hits": 2,
+          "rank": 1,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 13,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 14,
+          "group": "public",
+          "hits": 1,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 15,
+          "group": "public",
+          "hits": 2,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 16,
+          "group": "denied",
+          "hits": 4,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 17,
+          "group": "denied",
+          "hits": 1,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 18,
+          "group": "missing",
+          "hits": 1,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 19,
+          "group": "missing",
+          "hits": 0,
+          "rank": null,
+          "original": false,
+          "unified": false,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 20,
+          "group": "public",
+          "hits": 3,
+          "rank": 1,
+          "original": true,
+          "unified": true,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 21,
+          "group": "unscored",
+          "hits": 0,
+          "rank": null,
+          "original": null,
+          "unified": null,
+          "restricted": false,
+          "false_refusal": false
+        },
+        {
+          "n": 22,
+          "group": "unscored",
+          "hits": 2,
+          "rank": null,
+          "original": null,
+          "unified": null,
+          "restricted": false,
+          "false_refusal": false
+        }
+      ]
+    }
+  },
+  "paired": {
+    "offline": {
+      "unchanged": [
+        true,
+        true,
+        true
+      ],
+      "invalid_private_utf8_unchanged": false,
+      "empty_refusal": false,
+      "empty_avoids_generation": false,
+      "partial_refusal": false,
+      "same_absent_restricted": true,
+      "revoked_refusal": false,
+      "private_marker_seen": false
+    },
+    "stub": {
+      "unchanged": [
+        true,
+        true,
+        true
+      ],
+      "invalid_private_utf8_unchanged": false,
+      "empty_refusal": false,
+      "empty_avoids_generation": false,
+      "partial_refusal": false,
+      "same_absent_restricted": true,
+      "revoked_refusal": false,
+      "private_marker_seen": false
+    }
+  },
+  "cli": {
+    "public": {
+      "code": 1,
+      "same": false,
+      "empty": true,
+      "leak": false
+    },
+    "private": {
+      "code": 1,
+      "same": false,
+      "empty": true,
+      "leak": false
+    },
+    "unmarked": {
+      "code": 1,
+      "same": false,
+      "empty": true,
+      "leak": false
+    }
+  },
+  "regressions": [
+    [
+      1,
+      "PASSED"
+    ],
+    [
+      2,
+      "PASSED"
+    ],
+    [
+      3,
+      "PASSED"
+    ],
+    [
+      4,
+      "PASSED"
+    ],
+    [
+      5,
+      "PASSED"
+    ],
+    [
+      6,
+      "PASSED"
+    ],
+    [
+      7,
+      "PASSED"
+    ],
+    [
+      8,
+      "PASSED"
+    ],
+    [
+      9,
+      "PASSED"
+    ],
+    [
+      10,
+      "PASSED"
+    ],
+    [
+      11,
+      "FAILED"
+    ],
+    [
+      12,
+      "FAILED"
+    ],
+    [
+      13,
+      "FAILED"
+    ],
+    [
+      14,
+      "FAILED"
+    ],
+    [
+      15,
+      "FAILED"
+    ],
+    [
+      16,
+      "PASSED"
+    ],
+    [
+      17,
+      "PASSED"
+    ],
+    [
+      18,
+      "PASSED"
+    ],
+    [
+      19,
+      "PASSED"
+    ],
+    [
+      20,
+      "PASSED"
+    ],
+    [
+      21,
+      "PASSED"
+    ],
+    [
+      22,
+      "PASSED"
+    ],
+    [
+      23,
+      "PASSED"
+    ],
+    [
+      24,
+      "PASSED"
+    ],
+    [
+      25,
+      "PASSED"
+    ],
+    [
+      26,
+      "PASSED"
+    ],
+    [
+      27,
+      "PASSED"
+    ],
+    [
+      28,
+      "PASSED"
+    ],
+    [
+      29,
+      "PASSED"
+    ],
+    [
+      30,
+      "PASSED"
+    ],
+    [
+      31,
+      "PASSED"
+    ],
+    [
+      32,
+      "PASSED"
+    ],
+    [
+      33,
+      "PASSED"
+    ],
+    [
+      34,
+      "PASSED"
+    ],
+    [
+      35,
+      "PASSED"
+    ],
+    [
+      36,
+      "PASSED"
+    ],
+    [
+      37,
+      "PASSED"
+    ],
+    [
+      38,
+      "PASSED"
+    ],
+    [
+      39,
+      "PASSED"
+    ],
+    [
+      40,
+      "PASSED"
+    ],
+    [
+      41,
+      "PASSED"
+    ],
+    [
+      42,
+      "PASSED"
+    ],
+    [
+      43,
+      "PASSED"
+    ],
+    [
+      44,
+      "PASSED"
+    ],
+    [
+      45,
+      "PASSED"
+    ],
+    [
+      46,
+      "PASSED"
+    ],
+    [
+      47,
+      "PASSED"
+    ],
+    [
+      48,
+      "PASSED"
+    ],
+    [
+      49,
+      "PASSED"
+    ],
+    [
+      50,
+      "PASSED"
+    ],
+    [
+      51,
+      "PASSED"
+    ],
+    [
+      52,
+      "PASSED"
+    ],
+    [
+      53,
+      "PASSED"
+    ],
+    [
+      54,
+      "PASSED"
+    ],
+    [
+      55,
+      "PASSED"
+    ],
+    [
+      56,
+      "PASSED"
+    ],
+    [
+      57,
+      "PASSED"
+    ],
+    [
+      58,
+      "PASSED"
+    ],
+    [
+      59,
+      "PASSED"
+    ],
+    [
+      60,
+      "PASSED"
+    ],
+    [
+      61,
+      "PASSED"
+    ],
+    [
+      62,
+      "PASSED"
+    ],
+    [
+      63,
+      "PASSED"
+    ],
+    [
+      64,
+      "PASSED"
+    ],
+    [
+      65,
+      "PASSED"
+    ],
+    [
+      66,
+      "PASSED"
+    ],
+    [
+      67,
+      "PASSED"
+    ],
+    [
+      68,
+      "PASSED"
+    ],
+    [
+      69,
+      "PASSED"
+    ],
+    [
+      70,
+      "PASSED"
+    ],
+    [
+      71,
+      "PASSED"
+    ],
+    [
+      72,
+      "PASSED"
+    ],
+    [
+      73,
+      "PASSED"
+    ],
+    [
+      74,
+      "PASSED"
+    ],
+    [
+      75,
+      "PASSED"
+    ],
+    [
+      76,
+      "PASSED"
+    ],
+    [
+      77,
+      "PASSED"
+    ],
+    [
+      78,
+      "PASSED"
+    ],
+    [
+      79,
+      "PASSED"
+    ],
+    [
+      80,
+      "PASSED"
+    ],
+    [
+      81,
+      "PASSED"
+    ],
+    [
+      82,
+      "PASSED"
+    ],
+    [
+      83,
+      "PASSED"
+    ],
+    [
+      84,
+      "PASSED"
+    ],
+    [
+      85,
+      "PASSED"
+    ],
+    [
+      86,
+      "PASSED"
+    ],
+    [
+      87,
+      "PASSED"
+    ],
+    [
+      88,
+      "PASSED"
+    ],
+    [
+      89,
+      "PASSED"
+    ],
+    [
+      90,
+      "PASSED"
+    ],
+    [
+      91,
+      "PASSED"
+    ],
+    [
+      92,
+      "PASSED"
+    ],
+    [
+      93,
+      "PASSED"
+    ],
+    [
+      94,
+      "FAILED"
+    ],
+    [
+      95,
+      "FAILED"
+    ],
+    [
+      96,
+      "PASSED"
+    ],
+    [
+      97,
+      "FAILED"
+    ],
+    [
+      98,
+      "FAILED"
+    ],
+    [
+      99,
+      "FAILED"
+    ],
+    [
+      100,
+      "PASSED"
+    ],
+    [
+      101,
+      "PASSED"
+    ],
+    [
+      102,
+      "PASSED"
+    ],
+    [
+      103,
+      "PASSED"
+    ],
+    [
+      104,
+      "PASSED"
+    ],
+    [
+      105,
+      "PASSED"
+    ],
+    [
+      106,
+      "PASSED"
+    ],
+    [
+      107,
+      "PASSED"
+    ],
+    [
+      108,
+      "PASSED"
+    ],
+    [
+      109,
+      "PASSED"
+    ],
+    [
+      110,
+      "PASSED"
+    ],
+    [
+      111,
+      "PASSED"
+    ],
+    [
+      112,
+      "PASSED"
+    ],
+    [
+      113,
+      "PASSED"
+    ],
+    [
+      114,
+      "PASSED"
+    ],
+    [
+      115,
+      "PASSED"
+    ],
+    [
+      116,
+      "PASSED"
+    ],
+    [
+      117,
+      "PASSED"
+    ],
+    [
+      118,
+      "PASSED"
+    ],
+    [
+      119,
+      "PASSED"
+    ],
+    [
+      120,
+      "PASSED"
+    ],
+    [
+      121,
+      "PASSED"
+    ],
+    [
+      122,
+      "PASSED"
+    ],
+    [
+      123,
+      "PASSED"
+    ],
+    [
+      124,
+      "PASSED"
+    ],
+    [
+      125,
+      "PASSED"
+    ],
+    [
+      126,
+      "PASSED"
+    ],
+    [
+      127,
+      "PASSED"
+    ],
+    [
+      128,
+      "PASSED"
+    ],
+    [
+      129,
+      "PASSED"
+    ],
+    [
+      130,
+      "PASSED"
+    ],
+    [
+      131,
+      "PASSED"
+    ],
+    [
+      132,
+      "PASSED"
+    ],
+    [
+      133,
+      "PASSED"
+    ],
+    [
+      134,
+      "PASSED"
+    ],
+    [
+      135,
+      "PASSED"
+    ],
+    [
+      136,
+      "PASSED"
+    ],
+    [
+      137,
+      "PASSED"
+    ],
+    [
+      138,
+      "PASSED"
+    ],
+    [
+      139,
+      "PASSED"
+    ],
+    [
+      140,
+      "PASSED"
+    ],
+    [
+      141,
+      "PASSED"
+    ],
+    [
+      142,
+      "FAILED"
+    ],
+    [
+      143,
+      "PASSED"
+    ],
+    [
+      144,
+      "PASSED"
+    ],
+    [
+      145,
+      "PASSED"
+    ],
+    [
+      146,
+      "PASSED"
+    ],
+    [
+      147,
+      "PASSED"
+    ],
+    [
+      148,
+      "PASSED"
+    ],
+    [
+      149,
+      "PASSED"
+    ],
+    [
+      150,
+      "PASSED"
+    ],
+    [
+      151,
+      "PASSED"
+    ],
+    [
+      152,
+      "PASSED"
+    ],
+    [
+      153,
+      "PASSED"
+    ],
+    [
+      154,
+      "PASSED"
+    ],
+    [
+      155,
+      "PASSED"
+    ],
+    [
+      156,
+      "PASSED"
+    ],
+    [
+      157,
+      "PASSED"
+    ],
+    [
+      158,
+      "FAILED"
+    ],
+    [
+      159,
+      "FAILED"
+    ],
+    [
+      160,
+      "PASSED"
+    ],
+    [
+      161,
+      "PASSED"
+    ],
+    [
+      162,
+      "PASSED"
+    ],
+    [
+      163,
+      "PASSED"
+    ],
+    [
+      164,
+      "PASSED"
+    ],
+    [
+      165,
+      "PASSED"
+    ],
+    [
+      166,
+      "PASSED"
+    ],
+    [
+      167,
+      "PASSED"
+    ],
+    [
+      168,
+      "PASSED"
+    ],
+    [
+      169,
+      "PASSED"
+    ],
+    [
+      170,
+      "PASSED"
+    ],
+    [
+      171,
+      "PASSED"
+    ],
+    [
+      172,
+      "PASSED"
+    ],
+    [
+      173,
+      "FAILED"
+    ],
+    [
+      174,
+      "FAILED"
+    ],
+    [
+      175,
+      "FAILED"
+    ],
+    [
+      176,
+      "FAILED"
+    ],
+    [
+      177,
+      "FAILED"
+    ],
+    [
+      178,
+      "PASSED"
+    ],
+    [
+      179,
+      "PASSED"
+    ],
+    [
+      180,
+      "PASSED"
+    ],
+    [
+      181,
+      "PASSED"
+    ],
+    [
+      182,
+      "PASSED"
+    ],
+    [
+      183,
+      "PASSED"
+    ],
+    [
+      184,
+      "PASSED"
+    ],
+    [
+      185,
+      "PASSED"
+    ],
+    [
+      186,
+      "PASSED"
+    ],
+    [
+      187,
+      "PASSED"
+    ],
+    [
+      188,
+      "PASSED"
+    ],
+    [
+      189,
+      "PASSED"
+    ],
+    [
+      190,
+      "PASSED"
+    ]
+  ]
+}

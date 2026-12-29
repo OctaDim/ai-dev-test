@@ -1,0 +1,47 @@
+from pathlib import Path
+import hashlib,runpy,sys
+from pydantic import Field,TypeAdapter
+sys.path.insert(0,str(Path.cwd()))
+from eval.measure import Profile
+from eval.metrics import Strict
+import tempfile
+source=Path(__file__).with_name('2026-12-27-rag-u5-c4.txt')
+assert hashlib.sha256(source.read_bytes()).hexdigest()=="484377e3690ddb7fac7bf4a5c9549627375f7d8223bc67f6461f932b5671fd95"
+ctx=runpy.run_path(str(source))
+data=source.with_suffix('.json')
+assert hashlib.sha256(data.read_bytes()).hexdigest()=="ad6c2d514ac865e9d315ad39e934e9c667c7b1a2a353f18f1ebe1b29cc931142"
+record=ctx['Record'].model_validate_json(data.read_bytes())
+class Row(Strict):
+ pair:int=Field(ge=1,le=22)
+ available:bool
+ refused:bool
+ profile:Profile
+class Runs(Strict):
+ base:list[list[Row]]
+ C4:list[list[Row]]
+inner="import sys,json\nfrom pathlib import Path\nfrom pydantic import TypeAdapter\nfrom app import rag,llm\nfrom eval.measure import profile\nfrom eval.metrics import Answer,Case,Text\ndef guard(event,args):\n if event in (\"socket.connect\",\"socket.getaddrinfo\"): raise AssertionError()\nsys.addaudithook(guard)\nassert llm.BASE_URL==\"\" and Path(rag.__file__).is_relative_to(Path.cwd())\npairs=TypeAdapter(list[tuple[Text,Text,Text,Text]]).validate_json(Path(\"pairs.json\").read_bytes(),strict=True)\nassert len(pairs)==22\ndocs=Path(\"bench\")\ndocs.mkdir(exist_ok=True)\nout=[]\nfor i,(query,yes,no,proof) in enumerate(pairs,1):\n for available,body in [(True,yes),(False,no)]:\n  (docs/\"one.md\").write_text(\"---\\naccess: public\\n---\\n\"+body)\n  def build():return rag.RAG(docs)\n  case=Case(question=query)\n  prof=profile(build,[case])\n  assert not prof.failed_requests\n  assistant=build()\n  a=Answer.model_validate(assistant.ask(query))\n  refused=a.answer==\"Недостаточно данных\" and not a.sources\n  assert refused or (a.answer==body and a.sources==[\"one.md\"])\n  assert len(assistant.r.search(query))==1\n  out.append(dict(pair=i,available=available,refused=refused,profile=prof.model_dump()))\nprint(json.dumps(out))"
+def bench():
+ with tempfile.TemporaryDirectory() as tmp:
+  roots=[Path(tmp)/str(i) for i in (0,1)]
+  for root in roots:ctx['setup'](root)
+  m=roots[1]/"app/rag.py"
+  assert ctx['digest'](m.read_bytes())==record.revision
+  anchor="        ctx = "
+  assert m.read_text().count(anchor)==1
+  m.write_text(m.read_text().replace(anchor,ctx['insert']+anchor))
+  series=[[],[]]
+  for k in range(4):
+   for j in ((0,1) if k%2==0 else (1,0)):
+    rows=TypeAdapter(list[Row]).validate_json(ctx['run'](roots[j],inner))
+    diag=(record.base,record.C4)[j].diagnostic
+    assert len(rows)==44
+    for i,row in enumerate(rows):
+     assert (row.pair,row.available)==(1+i//2,i%2==0)
+     p=diag.pairs[i//2]
+     assert row.refused==(not p.call_open if row.available else p.refusal_absent)
+     assert len(row.profile.requests)==1 and not row.profile.failed_requests
+    series[j].append(rows)
+  for a,b in zip(*series,strict=True):
+   assert all(x.profile.index_bytes==y.profile.index_bytes for x,y in zip(a,b,strict=True))
+  return Runs(base=series[0],C4=series[1])
+if __name__=="__main__":print(bench().model_dump_json())

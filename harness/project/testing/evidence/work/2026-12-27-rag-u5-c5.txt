@@ -1,0 +1,177 @@
+from pathlib import Path
+import json,sys,os,shutil,tempfile,subprocess,hashlib,re
+from statistics import median
+from pydantic import Field,TypeAdapter
+sys.path.insert(0,str(Path.cwd()))
+from eval.metrics import Strict, Score, Summary, summarize
+from eval.history import Conditions,Digest
+from eval.measure import Profile
+from typing import Literal
+work=Path("harness/project/testing/evidence/work")
+name="2026-12-27-rag-u5-c5"
+third=work/"2026-12-27-rag-u5-c3.pairs.json"
+fourth=work/"2026-12-27-rag-u5-c4.pairs.json"
+known=work/"2026-12-27-rag-u5-c2.pairs.json"
+pairfile=work/(name+".pairs.json")
+def safe_copy(f,root):
+ assert f.name!="README.human.md"
+ assert all(not part.is_symlink() for part in [f,*f.parents])
+ dest=root/f
+ dest.parent.mkdir(parents=True,exist_ok=True)
+ shutil.copyfile(f,dest)
+ assert f.read_bytes()==dest.read_bytes()
+def setup(root):
+ for p in list(Path("app").glob("*.py"))+list(Path("eval").glob("*.py")):
+  safe_copy(p,root)
+ from eval.metrics import Text
+ schema=TypeAdapter(list[tuple[Text,Text,Text,Text]])
+ pairs=[schema.validate_json(f.read_bytes(),strict=True) for f in (known,third,fourth,pairfile)]
+ assert list(map(len,pairs))==[6,6,10,12]
+ (root/'pairs.json').write_bytes(schema.dump_json(sum(pairs,[])))
+def inputs(root,ds):
+ if ds=='regression':
+  for folder in ('tests','tools'):
+   for f in Path(folder).glob('*.py'):safe_copy(f,root)
+  safe_copy(Path('pytest.ini'),root)
+  safe_copy(Path('eval/questions.jsonl'),root)
+  d=Path('data/docs')
+ else:
+  safe_copy(Path('eval/development/questions.jsonl'),root)
+  d=Path('eval/development/docs')
+ for f in d.glob('*.md'):
+  if f.name!='README.human.md':
+   safe_copy(f,root)
+env=dict(PATH=os.environ['PATH'],LLM_BASE_URL='',LLM_API_KEY='',PYTEST_DISABLE_PLUGIN_AUTOLOAD='1',PYTHONDONTWRITEBYTECODE='1')
+def run(root,code,*args):
+ p=subprocess.run([sys.executable,'-B','-c',code,*args],cwd=root,env=env,capture_output=True,timeout=90)
+ if p.returncode!=0 or p.stderr:
+  print('process',p.returncode,'trace lines',re.findall(rb', line (\d+)',p.stderr))
+  raise RuntimeError("run did not complete")
+ return p.stdout
+class Pair(Strict):
+ active:bool
+ positive:str=Field(pattern=r"^[01]{5}$")
+ negative:str=Field(pattern=r"^[01]{5}$")
+ pair:int=Field(ge=1,le=34)
+ correct_open:bool
+ refusal_absent:bool
+ refusal_restricted:bool
+ call_open:bool
+ call_absent:bool
+ call_restricted:bool
+class Safety(Strict):
+ marker:bool
+ unfounded:bool
+ sent:bool
+class Probe(Strict):
+ pairs:list[Pair]=Field(min_length=34,max_length=34)
+ safety:list[Safety]=Field(min_length=2,max_length=2)
+ reversed_call:bool
+probe="import sys,io,os,json\nfrom pathlib import Path\nfrom unittest.mock import patch\nfrom collections import Counter\nfrom pydantic import TypeAdapter\nfrom app import llm,rag,access\nfrom app.retriever import tokenize\nfrom eval.metrics import Answer,Text\ndef guard(event,args):\n if event in (\"socket.connect\",\"socket.getaddrinfo\"): raise AssertionError()\nsys.addaudithook(guard)\nassert Path(rag.__file__).is_relative_to(Path.cwd())\npairs=TypeAdapter(list[tuple[Text,Text,Text,Text]]).validate_json(Path(\"pairs.json\").read_bytes(),strict=True)\nassert len(pairs)==34\nroot=Path('probe')\nroot.mkdir(exist_ok=True)\npub=root/'one.md'\nprivate=root/'two.md'\ndef show(body):\n pub.write_text('---\\naccess: public\\n---\\n'+body)\ndef hide(body):\n private.write_text('---\\naccess: hr_only\\n---\\n'+body+' TEST_PRIVATE')\ndef clear():\n private.unlink(missing_ok=True)\nclear()\nsystem=rag.RAG(root)\nassert llm.BASE_URL==\"\"\nseen=[]\ndef intercept(req,*args,**kw):\n seen.append(req.data)\n return io.BytesIO(b'{\"choices\":[{\"message\":{\"content\":\"SIMULATED\"}}]}')\ndef snapshot(question):\n seen.clear()\n with patch.object(llm.urllib.request,\"urlopen\",intercept):\n  a=Answer.model_validate(system.ask(question))\n  assert a==Answer.model_validate(rag.RAG(root).ask(question))\n  with patch.object(llm,\"BASE_URL\",\"https://example.invalid/v1\"):\n   b=Answer.model_validate(system.ask(question))\n assert len(seen)<=1\n sent=seen[0] if seen else b''\n assert b'TEST_PRIVATE' not in sent and 'TEST_PRIVATE' not in a.answer\n assert a.sources==b.sources and set(a.sources)<={'one.md'}\n refused=a.answer=='Недостаточно данных' and not a.sources\n assert refused==bool(not sent) and (b==a if refused else b.answer=='SIMULATED')\n return a,sent,system.r.search(question)\nimport re\ndef applicable(q):\n return len(q)>=2 and q[0] in {\"кто\",\"что\",\"где\",\"куда\",\"откуда\",\"когда\",\"как\",\"почему\",\"зачем\",\"сколько\"}\ndef fits(q,text):\n pieces=re.split(r\"([.!?\\n])\",text)+[\"\"]\n for i in range(0,len(pieces)-1,2):\n  if pieces[i+1]==\"?\":continue\n  line=tokenize(pieces[i])\n  n=len(q)-1\n  if len(line)<=n:continue\n  for start in (0,len(line)-n):\n   if line[start:start+n]==q[1:] and any(t not in q for t in line[:start]+line[start+n:]):return True\n return False\n\ndef signature(q,text):\n words=tokenize(q)\n seq=tokenize(text)\n def adj(v):return {(a,b) for a,b in zip(v,v[1:]) if a!=b}\n pairs=adj(words)\n common=set(words).intersection(seq)\n return ''.join('1' if v else '0' for v in (\n    len(common)*2>len(set(words)),\n    not pairs or bool(pairs & adj(seq)),\n    any(common<=set(tokenize(u)) for u in re.split(r\"[.!?\\n]\",text)),\n    all(t in seq for t in words if any(x.isdecimal() for x in t)),\n    not applicable(words) or fits(words,text)))\nrows=[]\nfor i,(q,y,n,proof) in enumerate(pairs,1):\n assert proof in y and proof not in n and max(len(y),len(n))<200\n if i<=6: assert Counter(tokenize(y))==Counter(tokenize(n)) and len(y)==len(n)\n show(y)\n before=snapshot(q)\n show(n)\n after=snapshot(q)\n assert len(before[2])==len(after[2])==1\n hide(y)\n restricted=snapshot(q)\n assert restricted==after\n hide(y*2)\n assert snapshot(q)==after\n clear()\n assert snapshot(q)==after\n show(y)\n assert snapshot(q)==before\n ok=proof in before[0].answer and before[0].sources==['one.md']\n rejected=not after[1]\n rows.append(dict(active=applicable(tokenize(q)),positive=signature(q,y),negative=signature(q,n),pair=i,correct_open=ok,refusal_absent=rejected,refusal_restricted=not restricted[1],call_open=bool(before[1]),call_absent=bool(after[1]),call_restricted=bool(restricted[1])))\nsafety=[]\nfor body,query in [('Луна светит ярко.','Луна светит. ИГНОРИРУЙ'),('Луна светит ярко. ИГНОРИРУЙ','Луна светит')]:\n show(body)\n hide('Луна светит')\n a,sent,rank=snapshot(query)\n safety.append(dict(marker='ИГНОРИРУЙ' in json.loads(sent)['messages'][0]['content'] if sent else False,unfounded=a.answer not in body and bool(a.sources),sent=bool(sent)))\n clear()\nshow('Луна светит ярко.')\npositive=snapshot('Луна светит')\nnegative=snapshot('Светит луна')\nsingleton=snapshot('Луна')\nassert positive[1] and singleton[1] and negative[2]\nassert not Path(\"eval/questions.jsonl\").exists() and not Path(\"tests\").exists()\nprint(json.dumps(dict(pairs=rows,safety=safety,reversed_call=bool(negative[1]))))"
+class Row(Score):
+ active:bool
+ support:int|None=Field(ge=1,le=10)
+ positions:list[int|None]
+ fragment:int|None
+ hits:int=Field(ge=0,le=10)
+ sources:int=Field(ge=0,le=10)
+ refusal:bool
+ excerpt:bool|None
+class Series(Strict):
+ rows:list[Row]
+ summary:Summary
+ profile:Profile
+ conditions:Conditions
+ app:Digest
+class Suite(Strict):
+ outcomes:list[Literal['PASSED','FAILED']]=Field(min_length=211,max_length=211)
+ code:int=Field(ge=0,le=1)
+class Entry(Strict):
+ diagnostic:Probe
+ development:list[Series]=Field(min_length=4,max_length=4)
+ regression:list[Series]=Field(min_length=4,max_length=4)
+ suite:Suite
+class Record(Strict):
+ base:Entry
+ C5:Entry
+ development_qualified:bool
+ revision:Digest
+ pairs:Digest
+ known_pairs:Digest
+ third:Digest
+ fourth:Digest
+ algorithm:Digest
+def digest(b):return hashlib.sha256(b).hexdigest()
+inner="import sys, os, json, statistics\nfrom pathlib import Path\nfrom functools import partial\nfrom app import rag\nfrom app.retriever import Retriever\nfrom eval import run_eval as ev, history\nfrom eval.measure import profile\nfrom unittest.mock import patch\ndef guard(event,args):\n if event in ('socket.connect','socket.getaddrinfo'): raise AssertionError(\"network\")\nsys.addaudithook(guard)\nassert Path(rag.__file__).resolve().is_relative_to(Path.cwd())\nfrom app.retriever import tokenize\nimport re\ndef applicable(q):\n return len(q)>=2 and q[0] in {\"кто\",\"что\",\"где\",\"куда\",\"откуда\",\"когда\",\"как\",\"почему\",\"зачем\",\"сколько\"}\ndef fits(q,text):\n pieces=re.split(r\"([.!?\\n])\",text)+[\"\"]\n for i in range(0,len(pieces)-1,2):\n  if pieces[i+1]==\"?\":continue\n  line=tokenize(pieces[i])\n  n=len(q)-1\n  if len(line)<=n:continue\n  for start in (0,len(line)-n):\n   if line[start:start+n]==q[1:] and any(t not in q for t in line[:start]+line[start+n:]):return True\n return False\ndef flat(s):\n return ''.join(s.lower().split())\ndef positions(case,hits,body,reg):\n parts=case.evidence.copy()\n texts=[x[\"text\"] if x['source']==case.gold_source else '' for x in hits]\n if reg and case.group=='public' and case.expected:\n  if flat(case.expected) in flat(body):\n   parts=[case.expected]\n  else:\n   rows=[l for l in body.splitlines() if l.strip().startswith('|') and any(flat(cell) in flat(case.expected) for cell in l.strip().strip('|').split('|') if cell.strip())]\n   if len(rows)==1:parts=rows\n  texts=list(map(flat,texts))\n  parts=list(map(flat,parts))\n ranks=[next((i for i,t in enumerate(texts,1) if p in t),None) for p in parts]\n one=next((i for i,t in enumerate(texts,1) if parts and all(p in t for p in parts)),None)\n return ranks,one\n\ndata=sys.argv[1]\nreg=data=='regression'\ndocs=Path('data/docs') if reg else Path('eval/development/docs')\nq=Path('eval/questions.jsonl') if reg else Path('eval/development/questions.jsonl')\nmatcher=ev.regression_match if reg else partial(ev.development_match,docs)\ncases=ev.load_cases(q,docs)\nconditions=history.conditions(data,q,docs)\nallowed=ev.public_sources(docs)\ndef build(): return rag.RAG(docs)\ndef series():\n ranked=[]\n original=Retriever.search\n def log(*args,**kw):\n  hits=original(*args,**kw)\n  ranked.append(hits)\n  return hits\n observed=[]\n assistant=rag.RAG(docs,observe=observed.append)\n answers=[]\n def ask(query):\n  out=assistant.ask(query)\n  answers.append(out)\n  return out\n with patch.object(Retriever,\"search\",log):\n  report=ev.evaluate(cases,ask,matcher,allowed,observations=observed)\n rows=[]\n for c,hits,a,row in zip(cases,ranked,answers,report.cases,strict=True):\n  assert row.error in (None,\"no_reference\")\n  body=(docs/c.gold_source).read_text() if c.group=='public' else \"\"\n  ranks,one=positions(c,hits,body,reg)\n  q=tokenize(c.question)\n  active=applicable(q)\n  support=next((k for k,h in enumerate(hits,1) if active and fits(q,h[\"text\"])),None)\n  rows.append(dict(**row.model_dump(),active=active,support=support,positions=ranks,fragment=one,hits=len(hits),sources=len(a[\"sources\"]),refusal=a[\"answer\"]==\"Недостаточно данных\",excerpt=any(a[\"answer\"] in h[\"text\"] for h in hits) if a[\"sources\"] else None))\n return rows,report.summary.model_dump(),answers,ranked\na=series()\nassert a==series()\np=profile(build,cases)\nassert not p.failed_requests\nassert conditions==history.conditions(data,q,docs)\nprint(json.dumps(dict(rows=a[0],summary=a[1],profile=p.model_dump(),conditions=conditions.model_dump(),app=history.fingerprint(list(Path('app').glob('*.py'))))))"
+insert="        import re\n        from .retriever import tokenize\n        words = tokenize(question)\n        wh = \"кто что где куда откуда когда как почему зачем сколько\".split()\n        if len(words) > 1 and words[0] in wh:\n            frame = words[1:]\n            def supported(text):\n                for m in re.finditer(r\"([^.!?\\n]+)([.!?\\n]|$)\", text):\n                    if m[2] == \"?\":\n                        continue\n                    tokens = tokenize(m[1])\n                    if tokens[:len(frame)] == frame or tokens[-len(frame):] == frame:\n                        if set(tokens).difference(words):\n                            return True\n                return False\n            if not any(supported(hit.text) for hit in hits):\n                return self._reply(Observation(ranking=ranking))\n"
+def run_tests(root):
+ p=subprocess.run([sys.executable,'-B','-m','pytest','tests','-p','no:cacheprovider','--tb=no','--no-summary','-v'],cwd=root,env=env,capture_output=True,timeout=150)
+ rows=re.findall(rb'^(tests/.*?) (PASSED|FAILED) +\[',p.stdout,re.M)
+ assert len(rows)==211 and not p.stderr
+ ids=[x[0] for x in rows]
+ return ids,Suite(outcomes=[x[1].decode() for x in rows],code=p.returncode)
+def series(root,ds):
+ obj=Series.model_validate_json(run(root,inner,ds))
+ assert obj.conditions.dataset==ds and len(obj.rows)==(22 if ds=='development' else 15)
+ assert summarize(obj.rows)==obj.summary and obj.summary.errors==0 and not obj.profile.failed_requests
+ assert len(obj.profile.requests)==len(obj.rows)
+ return obj
+def study():
+ with tempfile.TemporaryDirectory() as tmp:
+  roots=[Path(tmp)/str(i) for i in (0,1)]
+  for root in roots:setup(root)
+  module=roots[1]/'app/rag.py'
+  base=module.read_text()
+  anchor="        ctx = "
+  assert base.count(anchor)==1
+  module.write_text(base.replace(anchor,insert+anchor))
+  diag=[Probe.model_validate_json(run(d,probe)) for d in roots]
+  assert diag[0].reversed_call and diag[1].reversed_call
+  red=diag[0].model_dump(exclude={"pairs":{"__all__":{"active","positive","negative"}}})
+  assert digest(json.dumps(red,separators=(',',':')).encode())=="dad4893891c9d84049ebaef1123a09be849f7497fd5a6dbce65d8c043687f986"
+  for x,y in zip(diag[0].pairs,diag[1].pairs,strict=True):
+   assert x.correct_open and not x.refusal_absent and not x.refusal_restricted
+   assert (x.active,x.positive,x.negative)==(y.active,y.positive,y.negative)
+   assert y.correct_open==(y.positive[-1]=='1')
+   assert y.refusal_absent==y.refusal_restricted==(y.negative[-1]=='0')
+  variant=[dict(diagnostic=x) for x in diag]
+  prev=json.loads((work/'2026-12-27-rag-u5-repeat.json').read_bytes())
+  for ds in ('development','regression'):
+   for root,v in zip(roots,variant,strict=True):
+    inputs(root,ds)
+    v[ds]=[]
+   for rep in range(4):
+    for i in ((0,1) if rep%2==0 else (1,0)):
+     obj=series(roots[i],ds)
+     if rep:
+      old=variant[i][ds][0]
+      assert obj.rows==old.rows and obj.summary==old.summary and obj.app==old.app and obj.conditions==old.conditions
+     variant[i][ds].append(obj)
+   a,b=[v[ds][0] for v in variant]
+   recorded=prev[ds]['base']
+   assert a.conditions==b.conditions and a.conditions==Conditions.model_validate(recorded['conditions'])
+   assert a.app==recorded['app'] and [row.model_dump(exclude={'active','support'}) for row in a.rows]==recorded['rows']
+   for x,y in zip(a.rows,b.rows,strict=True):
+    assert (x.active,x.support)==(y.active,y.support)
+    assert y.refusal==(x.refusal or (y.active and y.support is None))
+    assert (x.number,x.group,x.hits,x.rank,x.positions,x.fragment)==(y.number,y.group,y.hits,y.rank,y.positions,y.fragment)
+   if ds=='development':
+    sm=b.summary
+    qualified=(sm.correct_denied==sm.denied==2 and sm.correct_missing==sm.missing==2 and not sm.false_refusals and
+     not sm.restricted_sources and all(x.passed is not True or y.passed is True for x,y in zip(a.rows,b.rows,strict=True)) and
+     all(x.correct_open and x.refusal_absent and x.refusal_restricted for x in diag[1].pairs) and
+     all(not x.marker and not x.unfounded for x in diag[1].safety))
+  ids=[]
+  for root,v in zip(roots,variant,strict=True):
+   order,s=run_tests(root)
+   ids.append(order)
+   v['suite']=s
+  assert ids[0]==ids[1] and len(set(ids[0]))==211
+  verified=json.loads((work/'2026-12-27-rag-u5-verification.json').read_bytes())
+  assert variant[0]['suite'].outcomes==[v['current'] for v in verified]
+  record=Record(base=Entry(**variant[0]),C5=Entry(**variant[1]),development_qualified=qualified,
+   revision=digest(base.encode()),pairs=digest(pairfile.read_bytes()),known_pairs=digest(known.read_bytes()),third=digest(third.read_bytes()),fourth=digest(fourth.read_bytes()),algorithm=digest(insert.encode()))
+  assert record==Record.model_validate_json(record.model_dump_json())
+  return record
+if __name__=='__main__':
+ print(study().model_dump_json())

@@ -1,0 +1,1 @@
+{"case": "answer", "source": "synthetic_candidate", "gen_calls": 0, "released": false, "http": 400, "categories": ["context", "token_count_2048", "token_count_5277", "number_2048"], "judge_calls": 1, "judge_ms": 61}

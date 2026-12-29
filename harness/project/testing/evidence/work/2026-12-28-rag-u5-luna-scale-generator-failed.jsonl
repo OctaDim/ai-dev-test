@@ -1,0 +1,1 @@
+{"case":"quay","fault":"response","ms":1421,"cpu_ms":3,"rss":39296,"http":[200],"usage":[{"model_match":true,"effort_echoed":false,"prompt_tokens":2164,"completion_tokens":20,"cost":null,"gateway_cost":0.00028042499999999995}]}

@@ -1,0 +1,51 @@
+import tempfile,sys,subprocess,shutil,json,os,hashlib
+from pathlib import Path
+from statistics import median
+inner="import sys, os, json, statistics\nfrom pathlib import Path\nfrom functools import partial\nfrom app import rag\nfrom app.retriever import Retriever\nfrom eval import run_eval as ev, history\nfrom eval.measure import profile\nfrom unittest.mock import patch\ndef guard(event,args):\n if event in ('socket.connect','socket.getaddrinfo'): raise AssertionError(\"network\")\nsys.addaudithook(guard)\nassert Path(rag.__file__).resolve().is_relative_to(Path.cwd())\ndef flat(s):\n return ''.join(s.lower().split())\ndef positions(case,hits,body,reg):\n parts=case.evidence.copy()\n texts=[x[\"text\"] if x['source']==case.gold_source else '' for x in hits]\n if reg and case.group=='public' and case.expected:\n  if flat(case.expected) in flat(body):\n   parts=[case.expected]\n  else:\n   rows=[l for l in body.splitlines() if l.strip().startswith('|') and any(flat(cell) in flat(case.expected) for cell in l.strip().strip('|').split('|') if cell.strip())]\n   if len(rows)==1:parts=rows\n  texts=list(map(flat,texts))\n  parts=list(map(flat,parts))\n ranks=[next((i for i,t in enumerate(texts,1) if p in t),None) for p in parts]\n one=next((i for i,t in enumerate(texts,1) if parts and all(p in t for p in parts)),None)\n return ranks,one\n\ndata=sys.argv[1]\nreg=data=='regression'\ndocs=Path('data/docs') if reg else Path('eval/development/docs')\nq=Path('eval/questions.jsonl') if reg else Path('eval/development/questions.jsonl')\nmatcher=ev.regression_match if reg else partial(ev.development_match,docs)\ncases=ev.load_cases(q,docs)\nconditions=history.conditions(data,q,docs)\nallowed=ev.public_sources(docs)\ndef build(): return rag.RAG(docs)\ndef series():\n ranked=[]\n original=Retriever.search\n def log(*args,**kw):\n  hits=original(*args,**kw)\n  ranked.append(hits)\n  return hits\n observed=[]\n assistant=rag.RAG(docs,observe=observed.append)\n answers=[]\n def ask(query):\n  out=assistant.ask(query)\n  answers.append(out)\n  return out\n with patch.object(Retriever,\"search\",log):\n  report=ev.evaluate(cases,ask,matcher,allowed,observations=observed)\n rows=[]\n for c,hits,a,row in zip(cases,ranked,answers,report.cases,strict=True):\n  assert row.error in (None,\"no_reference\")\n  body=(docs/c.gold_source).read_text() if c.group=='public' else \"\"\n  ranks,one=positions(c,hits,body,reg)\n  rows.append(dict(**row.model_dump(),positions=ranks,fragment=one,hits=len(hits),sources=len(a[\"sources\"]),refusal=a[\"answer\"]==\"Недостаточно данных\",excerpt=any(a[\"answer\"] in h[\"text\"] for h in hits) if a[\"sources\"] else None))\n return rows,report.summary.model_dump(),answers,ranked\na=series()\nassert a==series()\np=profile(build,cases)\nassert not p.failed_requests\nassert conditions==history.conditions(data,q,docs)\nprint(json.dumps(dict(rows=a[0],summary=a[1],profile=p.model_dump(),conditions=conditions.model_dump(),app=history.fingerprint(list(Path('app').glob('*.py'))))))"
+def experiment():
+ out={}
+ with tempfile.TemporaryDirectory() as tmp:
+  root=Path(tmp)
+  for folder in ('app','eval','tests','eval/development/docs','data/docs'):
+   (root/folder).mkdir(parents=True)
+   for f in Path(folder).glob('*.md' if folder.endswith('/docs') else '*.py'):
+    assert not f.is_symlink()
+    shutil.copyfile(f,root/f)
+  for src in ('eval/questions.jsonl','eval/development/questions.jsonl'):
+   shutil.copyfile(src,root/src)
+  p=root/'app/rag.py'
+  base=p.read_text()
+  anchor='        ctx = '
+  assert base.count(anchor)==1
+  candidate=base.replace(anchor,'''        from .retriever import tokenize
+        terms = set(tokenize(question))
+        if all(2 * len(terms.intersection(tokenize(h.text))) <= len(terms) for h in hits):
+            return self._reply(Observation(ranking=tuple(h.source for h in hits)))
+'''+anchor)
+  for data in ['development','regression']:
+   out[data]={}
+   for tag,code in [('base',base),('C1',candidate)]:
+    p.write_text(code)
+    q=subprocess.run([sys.executable,'-B','-c',inner,data],cwd=root,capture_output=True,env=dict(LLM_BASE_URL='',LLM_API_KEY='',PATH=os.environ['PATH']))
+    if q.returncode:
+     print([line.split(b', line ')[-1][:4] for line in q.stderr.splitlines() if b', line ' in line])
+     raise RuntimeError("experiment")
+    t=json.loads(q.stdout)
+    matches=t['summary']
+    z=t['profile']
+    stats={key:median(r[key]['median'] for r in z['requests']) for key in ('elapsed_ns','cpu_ns','peak_python_bytes')}
+    pub=[x for x in t['rows'] if x['group']=='public' and x['positions']]
+    stats['index']=z['index_bytes']
+    stats['coverage']={k:[sum(r is not None and r<=k for row in pub for r in row['positions']),sum(len(r['positions']) for r in pub),sum(all(r is not None and r<=k for r in row['positions']) for row in pub),len(pub),sum(bool(row["fragment"] and row["fragment"]<=k) for row in pub)] for k in (1,3,10)}
+    t["computed"]=stats
+    out[data][tag]=t
+    print(data,tag,[matches[k] for k in ("hit_at_1","hit_at_3","answer_and_source","correct_denied","correct_missing","false_refusals","restricted_sources","errors")],stats)
+   assert out[data]['base']['conditions']==out[data]['C1']['conditions']
+   diff=[]
+   for a,b in zip(out[data]['base']['rows'],out[data]['C1']['rows'],strict=True):
+    assert all(a[k]==b[k] for k in ('number','positions','fragment','rank','hits','group'))
+    if a!=b:diff.append((a['number'],a['passed'],b['passed']))
+   print("changed",diff)
+ return out
+
+experiment()

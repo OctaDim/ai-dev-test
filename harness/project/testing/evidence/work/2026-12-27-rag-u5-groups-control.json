@@ -1,0 +1,2451 @@
+{
+  "dataset": "control",
+  "cases": [
+    {
+      "separate": {
+        "size": 61,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              17262,
+              12914,
+              12633,
+              11441,
+              11411
+            ],
+            "median": 12633,
+            "spread": 5851
+          },
+          "cpu_ns": {
+            "samples": [
+              19727,
+              14006,
+              13625,
+              12413,
+              12403
+            ],
+            "median": 13625,
+            "spread": 7324
+          },
+          "peak_python_bytes": {
+            "samples": [
+              4867,
+              4867,
+              4867,
+              4867,
+              4867
+            ],
+            "median": 4867,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 61,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              16140,
+              13515,
+              12303,
+              12283,
+              65442
+            ],
+            "median": 13515,
+            "spread": 53159
+          },
+          "cpu_ns": {
+            "samples": [
+              17563,
+              14587,
+              13365,
+              13325,
+              67034
+            ],
+            "median": 14587,
+            "spread": 53709
+          },
+          "peak_python_bytes": {
+            "samples": [
+              4867,
+              4867,
+              4867,
+              4867,
+              4867
+            ],
+            "median": 4867,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 61,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              29305,
+              24956,
+              22542,
+              19977,
+              64430
+            ],
+            "median": 24956,
+            "spread": 44453
+          },
+          "cpu_ns": {
+            "samples": [
+              31158,
+              27270,
+              23533,
+              21060,
+              66193
+            ],
+            "median": 27270,
+            "spread": 45133
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6187,
+              6187,
+              6187,
+              6187,
+              6187
+            ],
+            "median": 6187,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 61,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              26129,
+              20267,
+              20748,
+              19236,
+              18775
+            ],
+            "median": 20267,
+            "spread": 7354
+          },
+          "cpu_ns": {
+            "samples": [
+              28263,
+              21550,
+              21771,
+              20227,
+              19867
+            ],
+            "median": 21550,
+            "spread": 8396
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6187,
+              6187,
+              6187,
+              6187,
+              6187
+            ],
+            "median": 6187,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              18985,
+              16421,
+              14096,
+              12914,
+              13556
+            ],
+            "median": 14096,
+            "spread": 6071
+          },
+          "cpu_ns": {
+            "samples": [
+              22341,
+              17602,
+              15288,
+              13876,
+              14677
+            ],
+            "median": 15288,
+            "spread": 8465
+          },
+          "peak_python_bytes": {
+            "samples": [
+              4867,
+              4867,
+              4867,
+              4867,
+              4867
+            ],
+            "median": 4867,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              15730,
+              14196,
+              13235,
+              13415,
+              12693
+            ],
+            "median": 13415,
+            "spread": 3037
+          },
+          "cpu_ns": {
+            "samples": [
+              17542,
+              15279,
+              14267,
+              14437,
+              13816
+            ],
+            "median": 14437,
+            "spread": 3726
+          },
+          "peak_python_bytes": {
+            "samples": [
+              4867,
+              4867,
+              4867,
+              4867,
+              4867
+            ],
+            "median": 4867,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              27842,
+              23043,
+              20588,
+              20298,
+              21339
+            ],
+            "median": 21339,
+            "spread": 7544
+          },
+          "cpu_ns": {
+            "samples": [
+              29565,
+              24276,
+              21690,
+              21280,
+              22442
+            ],
+            "median": 22442,
+            "spread": 8285
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6187,
+              6187,
+              6187,
+              6187,
+              6187
+            ],
+            "median": 6187,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              28864,
+              24205,
+              21490,
+              21450,
+              23494
+            ],
+            "median": 23494,
+            "spread": 7414
+          },
+          "cpu_ns": {
+            "samples": [
+              30818,
+              25698,
+              22592,
+              22462,
+              24596
+            ],
+            "median": 24596,
+            "spread": 8356
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6187,
+              6187,
+              6187,
+              6187,
+              6187
+            ],
+            "median": 6187,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 261,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              30597,
+              25698,
+              25447,
+              24746,
+              26279
+            ],
+            "median": 25698,
+            "spread": 5851
+          },
+          "cpu_ns": {
+            "samples": [
+              33793,
+              26770,
+              26459,
+              25828,
+              27321
+            ],
+            "median": 26770,
+            "spread": 7965
+          },
+          "peak_python_bytes": {
+            "samples": [
+              4867,
+              4867,
+              4867,
+              4867,
+              4867
+            ],
+            "median": 4867,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 261,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              64951,
+              42089,
+              33943,
+              33853,
+              67326
+            ],
+            "median": 42089,
+            "spread": 33473
+          },
+          "cpu_ns": {
+            "samples": [
+              67826,
+              43380,
+              35035,
+              35176,
+              69369
+            ],
+            "median": 43380,
+            "spread": 34334
+          },
+          "peak_python_bytes": {
+            "samples": [
+              4867,
+              4867,
+              4867,
+              4867,
+              4867
+            ],
+            "median": 4867,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 261,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              38382,
+              36047,
+              36127,
+              42118,
+              33672
+            ],
+            "median": 36127,
+            "spread": 8446
+          },
+          "cpu_ns": {
+            "samples": [
+              40926,
+              37109,
+              37229,
+              43772,
+              34814
+            ],
+            "median": 37229,
+            "spread": 8958
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6187,
+              6187,
+              6187,
+              6187,
+              6187
+            ],
+            "median": 6187,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 261,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              81692,
+              55323,
+              37820,
+              35526,
+              36037
+            ],
+            "median": 37820,
+            "spread": 46166
+          },
+          "cpu_ns": {
+            "samples": [
+              86631,
+              56435,
+              38892,
+              37430,
+              37049
+            ],
+            "median": 38892,
+            "spread": 49582
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6187,
+              6187,
+              6187,
+              6187,
+              6187
+            ],
+            "median": 6187,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              18795,
+              16611,
+              14347,
+              13846,
+              13365
+            ],
+            "median": 14347,
+            "spread": 5430
+          },
+          "cpu_ns": {
+            "samples": [
+              21681,
+              17703,
+              15328,
+              14818,
+              14377
+            ],
+            "median": 15328,
+            "spread": 7304
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5665,
+              5665,
+              5665,
+              5665,
+              5665
+            ],
+            "median": 5665,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              24335,
+              17853,
+              15930,
+              17513,
+              16070
+            ],
+            "median": 17513,
+            "spread": 8405
+          },
+          "cpu_ns": {
+            "samples": [
+              26449,
+              19035,
+              17132,
+              18694,
+              17101
+            ],
+            "median": 18694,
+            "spread": 9348
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5665,
+              5665,
+              5665,
+              5665,
+              5665
+            ],
+            "median": 5665,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              43231,
+              34504,
+              29895,
+              25998,
+              48961
+            ],
+            "median": 34504,
+            "spread": 22963
+          },
+          "cpu_ns": {
+            "samples": [
+              46396,
+              36047,
+              30928,
+              27361,
+              49973
+            ],
+            "median": 36047,
+            "spread": 22612
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6985,
+              6985,
+              6985,
+              6985,
+              6985
+            ],
+            "median": 6985,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              99595,
+              74919,
+              83936,
+              70742,
+              44884
+            ],
+            "median": 74919,
+            "spread": 54711
+          },
+          "cpu_ns": {
+            "samples": [
+              104485,
+              77074,
+              86561,
+              72434,
+              46186
+            ],
+            "median": 77074,
+            "spread": 58299
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6985,
+              6985,
+              6985,
+              6985,
+              6985
+            ],
+            "median": 6985,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              57166,
+              63198,
+              72755,
+              118310,
+              62396
+            ],
+            "median": 63198,
+            "spread": 61144
+          },
+          "cpu_ns": {
+            "samples": [
+              61404,
+              65783,
+              74829,
+              121145,
+              63929
+            ],
+            "median": 65783,
+            "spread": 59741
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5665,
+              5665,
+              5665,
+              5665,
+              5665
+            ],
+            "median": 5665,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              53920,
+              53589,
+              55693,
+              56785,
+              123259
+            ],
+            "median": 55693,
+            "spread": 69670
+          },
+          "cpu_ns": {
+            "samples": [
+              57267,
+              56114,
+              57918,
+              59391,
+              125624
+            ],
+            "median": 57918,
+            "spread": 69510
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5665,
+              5665,
+              5665,
+              5665,
+              5665
+            ],
+            "median": 5665,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              35917,
+              27782,
+              26239,
+              25227,
+              22391
+            ],
+            "median": 26239,
+            "spread": 13526
+          },
+          "cpu_ns": {
+            "samples": [
+              39003,
+              29064,
+              27281,
+              26239,
+              23614
+            ],
+            "median": 27281,
+            "spread": 15389
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6985,
+              6985,
+              6985,
+              6985,
+              6985
+            ],
+            "median": 6985,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 77,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              35115,
+              26239,
+              24496,
+              26159,
+              57227
+            ],
+            "median": 26239,
+            "spread": 32731
+          },
+          "cpu_ns": {
+            "samples": [
+              37760,
+              27592,
+              25587,
+              27241,
+              60122
+            ],
+            "median": 27592,
+            "spread": 34535
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6985,
+              6985,
+              6985,
+              6985,
+              6985
+            ],
+            "median": 6985,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 284,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              72464,
+              48169,
+              36168,
+              56294,
+              32941
+            ],
+            "median": 48169,
+            "spread": 39523
+          },
+          "cpu_ns": {
+            "samples": [
+              78386,
+              50093,
+              37329,
+              57597,
+              34274
+            ],
+            "median": 50093,
+            "spread": 44112
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6729,
+              6729,
+              6729,
+              6729,
+              6729
+            ],
+            "median": 6729,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 284,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              50414,
+              31198,
+              27782,
+              28613,
+              27251
+            ],
+            "median": 28613,
+            "spread": 23163
+          },
+          "cpu_ns": {
+            "samples": [
+              55353,
+              32651,
+              29004,
+              29775,
+              28453
+            ],
+            "median": 29775,
+            "spread": 26900
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6729,
+              6729,
+              6729,
+              6729,
+              6729
+            ],
+            "median": 6729,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 284,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              48400,
+              40606,
+              40476,
+              37570,
+              33482
+            ],
+            "median": 40476,
+            "spread": 14918
+          },
+          "cpu_ns": {
+            "samples": [
+              52959,
+              42519,
+              42038,
+              38993,
+              34915
+            ],
+            "median": 42038,
+            "spread": 18044
+          },
+          "peak_python_bytes": {
+            "samples": [
+              8049,
+              8049,
+              8049,
+              8049,
+              8049
+            ],
+            "median": 8049,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 284,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              101649,
+              147244,
+              80299,
+              49632,
+              332607
+            ],
+            "median": 101649,
+            "spread": 282975
+          },
+          "cpu_ns": {
+            "samples": [
+              107069,
+              152975,
+              81922,
+              51365,
+              338549
+            ],
+            "median": 107069,
+            "spread": 287184
+          },
+          "peak_python_bytes": {
+            "samples": [
+              8049,
+              8049,
+              8049,
+              8049,
+              8049
+            ],
+            "median": 8049,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              22822,
+              17853,
+              15008,
+              13816,
+              13815
+            ],
+            "median": 15008,
+            "spread": 9007
+          },
+          "cpu_ns": {
+            "samples": [
+              27451,
+              19306,
+              16040,
+              14898,
+              14888
+            ],
+            "median": 16040,
+            "spread": 12563
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5027,
+              5027,
+              5027,
+              5027,
+              5027
+            ],
+            "median": 5027,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              20408,
+              16801,
+              15399,
+              16150,
+              14828
+            ],
+            "median": 16150,
+            "spread": 5580
+          },
+          "cpu_ns": {
+            "samples": [
+              22111,
+              18274,
+              16531,
+              17302,
+              15850
+            ],
+            "median": 17302,
+            "spread": 6261
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5027,
+              5027,
+              5027,
+              5027,
+              5027
+            ],
+            "median": 5027,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              83475,
+              111687,
+              26880,
+              26550,
+              26369
+            ],
+            "median": 26880,
+            "spread": 85318
+          },
+          "cpu_ns": {
+            "samples": [
+              95758,
+              113120,
+              28062,
+              27952,
+              28453
+            ],
+            "median": 28453,
+            "spread": 85168
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6347,
+              6347,
+              6347,
+              6347,
+              6347
+            ],
+            "median": 6347,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              30888,
+              24416,
+              23624,
+              22552,
+              21981
+            ],
+            "median": 23624,
+            "spread": 8907
+          },
+          "cpu_ns": {
+            "samples": [
+              35166,
+              25537,
+              24877,
+              23513,
+              23183
+            ],
+            "median": 24877,
+            "spread": 11983
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6347,
+              6347,
+              6347,
+              6347,
+              6347
+            ],
+            "median": 6347,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 74,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              46707,
+              52227,
+              34303,
+              29715,
+              28804
+            ],
+            "median": 34303,
+            "spread": 23423
+          },
+          "cpu_ns": {
+            "samples": [
+              52688,
+              75169,
+              36027,
+              31228,
+              30026
+            ],
+            "median": 36027,
+            "spread": 45143
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5921,
+              5921,
+              5921,
+              5921,
+              5921
+            ],
+            "median": 5921,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 74,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              31067,
+              24936,
+              24836,
+              22081,
+              38962
+            ],
+            "median": 24936,
+            "spread": 16881
+          },
+          "cpu_ns": {
+            "samples": [
+              34965,
+              26389,
+              26078,
+              23463,
+              40826
+            ],
+            "median": 26389,
+            "spread": 17363
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5921,
+              5921,
+              5921,
+              5921,
+              5921
+            ],
+            "median": 5921,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 74,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              74829,
+              63017,
+              48611,
+              40916,
+              38762
+            ],
+            "median": 48611,
+            "spread": 36067
+          },
+          "cpu_ns": {
+            "samples": [
+              79909,
+              65181,
+              50193,
+              42449,
+              40014
+            ],
+            "median": 50193,
+            "spread": 39895
+          },
+          "peak_python_bytes": {
+            "samples": [
+              7241,
+              7241,
+              7241,
+              7241,
+              7241
+            ],
+            "median": 7241,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 74,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              45735,
+              38231,
+              36909,
+              34665,
+              32901
+            ],
+            "median": 36909,
+            "spread": 12834
+          },
+          "cpu_ns": {
+            "samples": [
+              50003,
+              39714,
+              38031,
+              35777,
+              34333
+            ],
+            "median": 38031,
+            "spread": 15670
+          },
+          "peak_python_bytes": {
+            "samples": [
+              7241,
+              7241,
+              7241,
+              7241,
+              7241
+            ],
+            "median": 7241,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1813,
+              1362,
+              1112,
+              1142,
+              1192
+            ],
+            "median": 1192,
+            "spread": 701
+          },
+          "cpu_ns": {
+            "samples": [
+              7615,
+              2605,
+              2214,
+              2234,
+              2525
+            ],
+            "median": 2525,
+            "spread": 5401
+          },
+          "peak_python_bytes": {
+            "samples": [
+              768,
+              768,
+              768,
+              768,
+              768
+            ],
+            "median": 768,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1603,
+              1463,
+              1843,
+              1573,
+              1743
+            ],
+            "median": 1603,
+            "spread": 380
+          },
+          "cpu_ns": {
+            "samples": [
+              3297,
+              2796,
+              2846,
+              2705,
+              3025
+            ],
+            "median": 2846,
+            "spread": 592
+          },
+          "peak_python_bytes": {
+            "samples": [
+              864,
+              864,
+              864,
+              864,
+              864
+            ],
+            "median": 864,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              10810,
+              9819,
+              9999,
+              10289,
+              10600
+            ],
+            "median": 10289,
+            "spread": 991
+          },
+          "cpu_ns": {
+            "samples": [
+              12594,
+              11141,
+              11181,
+              11511,
+              11712
+            ],
+            "median": 11511,
+            "spread": 1453
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              11071,
+              10229,
+              10259,
+              9427,
+              8807
+            ],
+            "median": 10229,
+            "spread": 2264
+          },
+          "cpu_ns": {
+            "samples": [
+              13515,
+              11641,
+              11621,
+              10730,
+              10119
+            ],
+            "median": 11621,
+            "spread": 3396
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1312,
+              1102,
+              861,
+              762,
+              841
+            ],
+            "median": 861,
+            "spread": 550
+          },
+          "cpu_ns": {
+            "samples": [
+              4559,
+              2455,
+              1853,
+              1923,
+              2114
+            ],
+            "median": 2114,
+            "spread": 2706
+          },
+          "peak_python_bytes": {
+            "samples": [
+              768,
+              768,
+              768,
+              768,
+              768
+            ],
+            "median": 768,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1774,
+              1593,
+              1283,
+              1193,
+              1313
+            ],
+            "median": 1313,
+            "spread": 581
+          },
+          "cpu_ns": {
+            "samples": [
+              3296,
+              2655,
+              2265,
+              2194,
+              2365
+            ],
+            "median": 2365,
+            "spread": 1102
+          },
+          "peak_python_bytes": {
+            "samples": [
+              864,
+              864,
+              864,
+              864,
+              864
+            ],
+            "median": 864,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              7804,
+              7564,
+              7534,
+              6803,
+              6943
+            ],
+            "median": 7534,
+            "spread": 1001
+          },
+          "cpu_ns": {
+            "samples": [
+              9327,
+              8576,
+              8606,
+              7875,
+              7975
+            ],
+            "median": 8576,
+            "spread": 1452
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              7604,
+              6823,
+              6412,
+              7073,
+              6712
+            ],
+            "median": 6823,
+            "spread": 1192
+          },
+          "cpu_ns": {
+            "samples": [
+              9357,
+              7875,
+              7544,
+              8105,
+              7764
+            ],
+            "median": 7875,
+            "spread": 1813
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1462,
+              1212,
+              1062,
+              942,
+              711
+            ],
+            "median": 1062,
+            "spread": 751
+          },
+          "cpu_ns": {
+            "samples": [
+              4969,
+              2284,
+              2064,
+              1903,
+              1753
+            ],
+            "median": 2064,
+            "spread": 3216
+          },
+          "peak_python_bytes": {
+            "samples": [
+              768,
+              768,
+              768,
+              768,
+              768
+            ],
+            "median": 768,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1483,
+              1202,
+              1202,
+              1163,
+              1332
+            ],
+            "median": 1202,
+            "spread": 320
+          },
+          "cpu_ns": {
+            "samples": [
+              3046,
+              2264,
+              2204,
+              2103,
+              2304
+            ],
+            "median": 2264,
+            "spread": 943
+          },
+          "peak_python_bytes": {
+            "samples": [
+              864,
+              864,
+              864,
+              864,
+              864
+            ],
+            "median": 864,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              7333,
+              7394,
+              6582,
+              6872,
+              6302
+            ],
+            "median": 6872,
+            "spread": 1092
+          },
+          "cpu_ns": {
+            "samples": [
+              8716,
+              8446,
+              7694,
+              7854,
+              7394
+            ],
+            "median": 7854,
+            "spread": 1322
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              7394,
+              7413,
+              6612,
+              6913,
+              6572
+            ],
+            "median": 6913,
+            "spread": 841
+          },
+          "cpu_ns": {
+            "samples": [
+              9368,
+              8415,
+              7624,
+              7855,
+              7675
+            ],
+            "median": 7855,
+            "spread": 1744
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1343,
+              1122,
+              852,
+              771,
+              802
+            ],
+            "median": 852,
+            "spread": 572
+          },
+          "cpu_ns": {
+            "samples": [
+              5260,
+              2184,
+              1853,
+              1783,
+              1883
+            ],
+            "median": 1883,
+            "spread": 3477
+          },
+          "peak_python_bytes": {
+            "samples": [
+              768,
+              768,
+              768,
+              768,
+              768
+            ],
+            "median": 768,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              1663,
+              1353,
+              1343,
+              1653,
+              1223
+            ],
+            "median": 1353,
+            "spread": 440
+          },
+          "cpu_ns": {
+            "samples": [
+              2986,
+              2364,
+              2344,
+              2725,
+              2304
+            ],
+            "median": 2364,
+            "spread": 682
+          },
+          "peak_python_bytes": {
+            "samples": [
+              864,
+              864,
+              864,
+              864,
+              864
+            ],
+            "median": 864,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              8205,
+              6723,
+              6843,
+              6793,
+              7254
+            ],
+            "median": 6843,
+            "spread": 1482
+          },
+          "cpu_ns": {
+            "samples": [
+              9508,
+              7874,
+              7845,
+              7794,
+              8255
+            ],
+            "median": 7874,
+            "spread": 1714
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 0,
+        "excerpts": 0,
+        "groups": 0,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              7154,
+              6833,
+              6873,
+              6722,
+              6392
+            ],
+            "median": 6833,
+            "spread": 762
+          },
+          "cpu_ns": {
+            "samples": [
+              8596,
+              7814,
+              7854,
+              7665,
+              7474
+            ],
+            "median": 7814,
+            "spread": 1122
+          },
+          "peak_python_bytes": {
+            "samples": [
+              1768,
+              1768,
+              1768,
+              1768,
+              1768
+            ],
+            "median": 1768,
+            "spread": 0
+          }
+        }
+      }
+    },
+    {
+      "separate": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              17533,
+              14337,
+              12793,
+              11923,
+              12252
+            ],
+            "median": 12793,
+            "spread": 5610
+          },
+          "cpu_ns": {
+            "samples": [
+              21009,
+              15479,
+              13796,
+              13104,
+              13285
+            ],
+            "median": 13796,
+            "spread": 7905
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5027,
+              5027,
+              5027,
+              5027,
+              5027
+            ],
+            "median": 5027,
+            "spread": 0
+          }
+        }
+      },
+      "group": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              21249,
+              16731,
+              14527,
+              15669,
+              13936
+            ],
+            "median": 15669,
+            "spread": 7313
+          },
+          "cpu_ns": {
+            "samples": [
+              23563,
+              17893,
+              15579,
+              17042,
+              15589
+            ],
+            "median": 17042,
+            "spread": 7984
+          },
+          "peak_python_bytes": {
+            "samples": [
+              5027,
+              5027,
+              5027,
+              5027,
+              5027
+            ],
+            "median": 5027,
+            "spread": 0
+          }
+        }
+      },
+      "merge": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              24175,
+              22852,
+              22151,
+              22311,
+              20989
+            ],
+            "median": 22311,
+            "spread": 3186
+          },
+          "cpu_ns": {
+            "samples": [
+              26519,
+              23864,
+              23183,
+              23503,
+              22051
+            ],
+            "median": 23503,
+            "spread": 4468
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6347,
+              6347,
+              6347,
+              6347,
+              6347
+            ],
+            "median": 6347,
+            "spread": 0
+          }
+        }
+      },
+      "both": {
+        "size": 71,
+        "excerpts": 1,
+        "groups": 1,
+        "same_offsets": true,
+        "same_lines": true,
+        "same_facts": true,
+        "same_first_order": true,
+        "same_within": true,
+        "time": {
+          "elapsed_ns": {
+            "samples": [
+              26118,
+              23243,
+              21460,
+              21159,
+              20438
+            ],
+            "median": 21460,
+            "spread": 5680
+          },
+          "cpu_ns": {
+            "samples": [
+              28403,
+              24355,
+              22592,
+              22212,
+              21581
+            ],
+            "median": 22592,
+            "spread": 6822
+          },
+          "peak_python_bytes": {
+            "samples": [
+              6347,
+              6347,
+              6347,
+              6347,
+              6347
+            ],
+            "median": 6347,
+            "spread": 0
+          }
+        }
+      }
+    }
+  ],
+  "position_check": [
+    {
+      "case": 1,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 2,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 3,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 4,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 5,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 6,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 7,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 8,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 9,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 10,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 11,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 12,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    },
+    {
+      "case": 13,
+      "resolved": true,
+      "removed": 0,
+      "added": 0
+    }
+  ]
+}

@@ -3,9 +3,10 @@ from dataclasses import dataclass
 from collections.abc import Iterable
 import re
 
+from app.access import Document
 from app.errors import INSUFFICIENT
 from app.context import _tables
-from app.sources import SourceBlock, _HEADING, _table_caption, checked_block, source_block
+from app.sources import SourceBlock, _HEADING, _table_caption, checked_block, display_documents, source_block
 
 from .quality_facts import Fact, Parts
 from .quality_inputs import Observation, Rubric
@@ -27,41 +28,14 @@ def _passages(parts: Iterable[str]) -> Parts:
     return tuple(result)
 
 
-def _visible(block: SourceBlock) -> Parts:
-    # Keep document headings, but never score filenames, display numbers or labels.
-    groups = iter(block.names)
+def _visible(block: SourceBlock, documents: tuple[Document, ...]) -> Parts:
+    """Use only the verified display, retaining the source of each visible passage."""
+    docs = {doc.source: doc for doc in documents}
     chunks = []
-    lines = block.text.splitlines()
-    start = 2
-    for n, name in enumerate(groups, 1):
-        label = f"{n}. "
-        if not lines[start].startswith(label):
-            raise ValueError("unrecognised source display")
-        heading = lines[start].removeprefix(label)
-        if heading != name:
-            chunks.append((name, heading))
-            start += 1
-        start += 1
-        for part in block.excerpts:
-            if part.source != name:
-                continue
-            body = part.text
-            if heading != name and body.startswith("# " + heading):
-                body = body.removeprefix("# " + heading).lstrip()
-            if not body:
-                continue
-            # Locate intact excerpts in order. Standalone captions preceding them
-            # are also visible but not contiguous with adjacent ranked passages.
-            region = "\n".join(lines[start:])
-            prefix, found, _ = region.partition(body)
-            if not found:
-                raise ValueError("missing excerpt")
-            if prefix.strip():
-                chunks.append((name, prefix.strip()))
-            chunks.append((name, body))
-            start += (prefix + body).count("\n") + 1
-        while start < len(lines) and not lines[start]:
-            start += 1
+    for name, title, passages in display_documents(docs, block.excerpts):
+        if title:
+            chunks.append((name, title))
+        chunks.extend((name, passage) for passage in passages)
     return tuple(chunks)
 
 
@@ -184,8 +158,8 @@ def view(row: Observation, generated: bool, rubric: Rubric | None) -> View:
             if generated and row.candidate and (
                     reply.answer == row.candidate or reply.answer.startswith(prefix)):
                 answer = (("", row.candidate),)
-            elif not generated and expected and reply.answer == expected.text:
-                answer = _visible(expected)
+            elif not generated and expected and snap and reply.answer == expected.text:
+                answer = _visible(expected, snap.documents)
 
     return View(row, generated, labels, docs, restored, context, answer, integrity,
                 private_hit, private_input, leak, refusal, expected)

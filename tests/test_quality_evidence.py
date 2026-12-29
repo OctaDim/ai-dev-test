@@ -102,3 +102,43 @@ def test_contiguous_table_rows_support_a_single_pinned_quote():
     row, labels = sample(text, ((text.index(rows), len(text)),), rows, pins=(text.index(rows),))
     v = evidence.view(row, False, labels)
     assert evidence.stage_facts(v, v.restored) == (1,)
+
+
+@pytest.mark.parametrize("heading_only", [False, True])
+def test_offline_evidence_keeps_a_repeated_heading_once_and_never_borrows_an_excerpt(heading_only):
+    heading = "## Залы"
+    early = "Зал открыт."
+    late = "Перерыв отменён."
+    text = f"# Центр\n\n{heading}\n\n{early}\n\n{late}"
+    first = Document(source="one.md", acl="public", text=text)
+    second = Document(source="two.md", acl="public", text=f"{heading}\n\n{early}")
+
+    def hit(doc, body):
+        return LocatedFragment(source=doc.source, acl=doc.acl, text=body, start=doc.text.index(body))
+
+    snap = Snapshot(documents=(first, second), selected=(
+        hit(first, late), hit(first, heading if heading_only else second.text), hit(second, second.text),
+    ))
+    block = source_block(snap)
+    row = Observation(
+        number=1, case=Case(question="Что с перерывом?", expected=late,
+                            gold_source=first.source, acl="public"),
+        snapshot=snap, prepared=block, result=Answer(answer=block.text, sources=list(block.names)),
+    )
+    expected = [(first.source, "Центр"), (first.source, heading), (first.source, late)]
+    if not heading_only:
+        expected.append((first.source, early))
+    expected.append((second.source, second.text))
+    v = evidence.view(row, False, None)
+    assert v.integrity and v.answer == tuple(expected)
+    # A matching quotation in another document cannot satisfy a fact in the first.
+    cross = Fact(id=1, source=first.source, evidence=(second.text,))
+    assert not evidence.found((cross,), v.answer)
+
+
+@pytest.mark.parametrize("title,visible", [("# hall.md", ()), ("#   Павильон", ("Павильон",))])
+def test_visible_title_excludes_filename_and_layout(title, visible):
+    text = title + "\n\nОткрыто ежедневно."
+    row, labels = sample(text, ((0, len(text)),), "ежедневно", capture=True)
+    v = evidence.view(row, False, labels)
+    assert v.integrity and v.answer == tuple(("hall.md", s) for s in (*visible, "Открыто ежедневно."))

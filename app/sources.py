@@ -137,13 +137,12 @@ def _omit_repeated_headings(body: str, headings: list[str]) -> str:
     return body[start:]
 
 
-def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
+def _display_parts(doc: Document, parts: list[Excerpt]) -> tuple[str | None, list[str]]:
+    """Visible title and ordered passages, without file labels or numbering."""
     title = _HEADING.match(doc.text.lstrip())
     heading = title[0].strip() if title and title[1] == "#" else None
-    label = f"{number}. {doc.source}"
-    if heading and title and title[2].strip() != doc.source:
-        label = f"{number}. {title[2].strip()}\nФайл: {doc.source}"
-    lines = [label]
+    name = title[2].strip() if heading and title else None
+    lines: list[str] = []
     last_path: list[str] = []
     first = len(doc.text) - len(doc.text.lstrip())
     for part in parts:
@@ -172,7 +171,7 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
         last_path = path
         if part.table:
             caption = _table_caption(doc, part)
-            if caption and lines[-1].splitlines()[-1].strip() != caption:
+            if caption and (not lines or lines[-1].splitlines()[-1].strip() != caption):
                 lines.append(caption)
         if body:
             lines.append(body)
@@ -181,7 +180,7 @@ def _render_document(number: int, doc: Document, parts: list[Excerpt]) -> str:
             last_path = _heading_path(doc.text, part.start + len(part.text))
             if heading and last_path[:1] == [heading]:
                 last_path = last_path[1:]
-    return "\n\n".join(lines)
+    return name if name != doc.source else None, lines
 
 
 def _selection(
@@ -210,12 +209,22 @@ def source_block(
     return _render(docs, excerpts)
 
 
+def display_documents(
+    docs: dict[str, Document], excerpts: tuple[Excerpt, ...],
+) -> Iterator[tuple[str, str | None, list[str]]]:
+    """Keep each source attached to its title and passages through display and evaluation."""
+    for name, group in groupby(excerpts, key=lambda item: item.source):
+        title, passages = _display_parts(docs[name], list(group))
+        yield name, title, passages
+
+
 def _render(docs: dict[str, Document], excerpts: tuple[Excerpt, ...]) -> SourceBlock:
     names = []
-    lines = []
-    for name, group in groupby(excerpts, key=lambda item: item.source):
+    lines: list[str] = []
+    for name, title, passages in display_documents(docs, excerpts):
         names.append(name)
-        lines.append(_render_document(len(names), docs[name], list(group)))
+        label = f"{title}\nФайл: {name}" if title is not None else name
+        lines.extend((f"{len(names)}. {label}", *passages))
     if lines:
         lines.insert(0, "Найденные источники")
     fragments = tuple(

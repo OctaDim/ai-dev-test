@@ -115,13 +115,27 @@ def test_explicit_inbox_target_remains_available(tmp_path, project_active, targe
 
 
 @pytest.mark.parametrize('project_active', [False, True], ids=['common', 'combined'])
-def test_mixed_selection_is_not_strict_archive_exclusion(tmp_path, project_active):
-    root, active, _ = fixture_project(tmp_path, project_active)
-    result, events = execute(root, ['.', 'harness/common/inbox/request/candidate-v1'], label=f'mixed-{project_active}')
-    assert result.returncode == 0, result.stdout + result.stderr
-    ran = {e['case'] for e in events if e['kind'] == 'run'}
-    assert 'common-candidate-1' in ran
-    assert 'environment' not in ran
+@pytest.mark.parametrize('order', ['root-first', 'target-first'])
+def test_mixed_selection_is_not_strict_archive_exclusion(tmp_path, project_active, order):
+    def targets(path):
+        return ['.', path] if order == 'root-first' else [path, '.']
+
+    # Overlapping paths select only the nested target in pytest 8 or only
+    # the root in pytest 9. Probe this pytest independently of the harness.
+    control = tmp_path / 'control'
+    write(control / 'pytest.ini', '[pytest]\n')
+    write_test_module(control, 'test_active.py', 'active')
+    write_test_module(control, 'archive/target/test_selected.py', 'selected')
+    result, events = execute(control, ['--ignore=archive', *targets('archive/target')],
+                             label=f'control-{order}-{project_active}')
+    target_selected = any(e['kind'] == 'run' and e['case'] == 'selected' for e in events)
+    assert_full(result, events, {'selected'} if target_selected else {'active'})
+
+    root, active, archived = fixture_project(tmp_path, project_active)
+    candidate = 'common-candidate-1'
+    target = str(Path(archived[candidate]).parent)
+    result, events = execute(root, targets(target), label=f'mixed-{order}-{project_active}')
+    assert_full(result, events, {candidate} if target_selected else active)
 
 
 @pytest.mark.parametrize('project_active', [False, True], ids=['common', 'combined'])

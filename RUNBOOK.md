@@ -42,10 +42,10 @@ LLM_BASE_URL="" python -m app.cli "Сколько дней хранятся бэ
 
 ## 4. Укажите URL и ключ API
 
-**URL и параметры моделей тестовые.** Подставьте базовый URL своего сервиса, совместимого с OpenAI API (Chat Completions), без `/chat/completions`. Ключ введите по запросу.
+**URL и параметры моделей тестовые.** Пример для локальной Qwen (`qwen2.5:7b`). По запросу введите значение `API_KEY` из файла подключения. Для другого сервиса, совместимого с OpenAI API (Chat Completions), подставьте его URL без `/chat/completions` и используйте его ключ.
 
 ```bash
-export LLM_BASE_URL="https://llm.example.org/v1"
+export LLM_BASE_URL="http://localhost:11434/v1"
 export LLM_API_KEY
 read -rsp "Ключ API: " LLM_API_KEY; echo
 ```

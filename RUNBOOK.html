@@ -80,11 +80,11 @@ uv pip install -r requirements.txt
 </div>
 <p class="check"><strong>Проверьте</strong>, что в разделе «Найденные источники» указан срок хранения бэкапов БД — <strong>14 дней</strong>.</p>
 <h2><span>4</span> Укажите URL и ключ API</h2>
-<p class="note"><strong>URL и параметры моделей тестовые.</strong> Подставьте базовый URL своего сервиса, совместимого с OpenAI API (Chat Completions), без <code>/chat/completions</code>. Ключ введите по запросу.</p>
+<p class="note"><strong>URL и параметры моделей тестовые.</strong> Пример для локальной Qwen (<code>qwen2.5:7b</code>). По запросу введите значение <code>API_KEY</code> из файла подключения. Для другого сервиса, совместимого с OpenAI API (Chat Completions), подставьте его URL без <code>/chat/completions</code> и используйте его ключ.</p>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
-<pre><code>export LLM_BASE_URL="https://llm.example.org/v1"
+<pre><code>export LLM_BASE_URL="http://localhost:11434/v1"
 export LLM_API_KEY
 read -rsp "Ключ API: " LLM_API_KEY; echo
 </code></pre>

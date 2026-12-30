@@ -79,30 +79,23 @@ uv pip install -r requirements.txt
 </code></pre>
 </div>
 <p class="check"><strong>Проверьте</strong>, что в разделе «Найденные источники» указан срок хранения бэкапов БД — <strong>14 дней</strong>.</p>
-<h2><span>4</span> Укажите URL и ключ API</h2>
-<p class="note"><strong>URL и параметры моделей тестовые.</strong> Пример для локальной Qwen (<code>qwen2.5:7b</code>). По запросу введите значение <code>API_KEY</code> из файла подключения. Для другого сервиса, совместимого с OpenAI API (Chat Completions), подставьте его URL без <code>/chat/completions</code> и используйте его ключ.</p>
+<h2><span>4</span> Укажите URL, имя модели и ключ API</h2>
+<p class="note"><strong>URL и параметры моделей тестовые.</strong> Ниже приведён пример для локальной Qwen. Для своего сервиса, совместимого с OpenAI API (Chat Completions), укажите базовый URL без <code>/chat/completions</code> и имя модели. Ключ введите по запросу.</p>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
 <pre><code>export LLM_BASE_URL="http://localhost:11434/v1"
+export LLM_MODEL="qwen2.5:7b"
 export LLM_API_KEY
 read -rsp "Ключ API: " LLM_API_KEY; echo
 </code></pre>
 </div>
+<p>Для Luna через LiteLLM укажите URL шлюза, <code>LLM_MODEL=&quot;openai/gpt-6-luna&quot;</code> и ключ шлюза.</p>
 <h2><span>5</span> Запустите с моделью</h2>
-<p>Выполните одну команду для своей модели.</p>
-<p><strong>Qwen</strong> (<code>qwen2.5:7b</code> по умолчанию)</p>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
 <pre><code>python -m app.cli "Сколько дней хранятся бэкапы БД?"
-</code></pre>
-</div>
-<p><strong>Luna</strong> или другая модель — подставьте её имя в команду.</p>
-<div class="terminal">
-<div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
-<button type="button" hidden>Копировать</button></div>
-<pre><code>LLM_MODEL="openai/gpt-6-luna" python -m app.cli "Сколько дней хранятся бэкапы БД?"
 </code></pre>
 </div>
 <p class="check"><strong>Проверьте</strong>, что перед источниками появился ответ модели со сроком хранения <strong>14 дней</strong>.</p>

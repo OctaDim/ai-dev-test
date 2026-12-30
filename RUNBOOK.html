@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="ru" class="nojs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Запуск ИИ-ассистента по внутренней базе знаний · ai-dev-test</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ color-scheme:light;--paper:#fff;--ink:#172835;--text:#344855;--muted:#586d78;--rule:#dae3e5;
+ --light:#f5f8f9;--soft:#eaf6f2;--accent:#006951;--border:#9dd2be;--warn:#a55c00;
+ --cream:#fff7e6;--caution:#673c0b;--bar:68px;
+ --mono:"SFMono-Regular",Consolas,"Liberation Mono","DejaVu Sans Mono",monospace
+}
+html[data-theme="night"]{
+ color-scheme:dark;--paper:#101b23;--ink:#edf5f7;--text:#d4e2ea;--muted:#a2bac7;--rule:#2d414e;
+ --light:#192934;--soft:#123a35;--accent:#71e4c1;--border:#286957;--warn:#f4b95d;--cream:#32291f;--caution:#ffdaa7
+}
+body{margin:0;background:var(--paper);color:var(--text);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Ubuntu",sans-serif}
+html{scroll-padding-top:calc(var(--bar) + 22px)}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+button{font:inherit;cursor:pointer;color:inherit;border:0;background:none;padding:0}
+button:focus-visible,a:focus-visible,[tabindex="0"]:focus-visible{outline:3px solid #1389d6;outline-offset:3px}
+svg{display:inline-block;vertical-align:middle;flex:none}
+h1,h2,h3,strong,th{color:var(--ink)}
+h1,h2,h3{line-height:1.2;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(32px,3.55vw,48px);margin:0 0 18px;line-height:1.12}
+h2{margin:0 0 20px;display:flex;align-items:baseline;gap:14px;font-size:clamp(24px,2.15vw,31px)}
+h2 .n{font:600 .65em/1.25 var(--mono);color:var(--accent);letter-spacing:-.04em;flex:none}
+h3{font-size:22px;margin:34px 0 15px;letter-spacing:-.022em}
+p{margin:14px 0;overflow-wrap:anywhere}
+p,li{max-width:80ch}
+p.lead{font-size:18px;line-height:1.55;color:var(--muted);margin-top:0;max-width:75ch}
+code{font: .89em/1.42 var(--mono);overflow-wrap:anywhere;background:var(--light);border:1px solid var(--rule);padding:.06em .27em;border-radius:4px;color:var(--ink)}
+strong code{font-weight:600}
+.shell{max-width:1212px;margin:auto;padding-inline:42px}
+header{background:var(--paper);position:sticky;top:0;border-bottom:1px solid var(--rule);z-index:10}
+.top,.brand,.actions,.tool,.side a,.label,.codebar,.copy,.back{display:flex;align-items:center}
+.top{justify-content:space-between;gap:12px;height:var(--bar)}
+.brand{font-size:17px;text-decoration:none;gap:11px;letter-spacing:-.02em;color:var(--ink);font-weight:700}
+.mark{display:grid;place-items:center;width:33px;height:33px;background:#006951;color:#fff;border-radius:8px}
+.brand span+span{margin-left:4px;padding-left:15px;border-left:1px solid var(--rule);font-size:14px;font-weight:500;color:var(--muted)}
+.actions{gap:7px}
+.tool,.copy{gap:8px;border:1px solid var(--rule);border-radius:7px;font-weight:500;font-size:14px;padding:6px 11px;line-height:21px}
+.tool:hover{background:var(--light);color:var(--accent)}
+.tool.square{padding:8px}
+.page{display:grid;grid-template-columns:232px minmax(0,1fr);gap:clamp(40px,5.6vw,84px);padding-top:46px}
+.side{align-self:start;position:sticky;top:calc(var(--bar) + 39px);max-height:calc(100vh - var(--bar) - 55px);overflow-y:auto;padding:7px 4px 16px}
+.label,.navtitle{font-size:12px;letter-spacing:.115em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.navtitle{padding:0 10px 14px}
+.side a{color:var(--muted);text-decoration:none;font-size:14.5px;line-height:1.4;padding:10px 10px;gap:11px;border-radius:7px}
+.side a .id{font:13px var(--mono);width:21px;color:inherit;flex:none;text-align:center}
+.side a.sub{padding:6px 8px 6px 42px;font-size:13.5px;position:relative}
+.side a.sub:before{content:"";position:absolute;left:20px;height:100%;border-left:1px solid var(--rule)}
+.side a:hover{color:var(--ink);background:var(--light)}
+.side a[aria-current]{background:var(--soft);color:var(--accent);font-weight:650}
+.side a[aria-current].sub:before{border-color:var(--accent)}
+.side hr{height:1px;border:0;background:var(--rule);margin:16px 10px}
+main{min-width:0}
+.intro{padding-bottom:26px}
+section{padding:40px 0 25px;border-top:1px solid var(--rule)}
+.label{color:var(--accent);gap:8px;margin:3px 0 16px}
+.label:before{content:"";width:23px;height:2px;background:currentColor}
+.callout{display:grid;grid-template-columns:21px minmax(0,1fr);gap:12px;background:var(--cream);color:var(--caution);border-left:3px solid var(--warn);padding:16px 19px;border-radius:0 8px 8px 0;margin:24px 0;font-size:15px;line-height:1.58}
+.callout svg{color:var(--warn);margin-top:2px}
+.callout p{margin:0;max-width:none}
+.callout strong{color:inherit}
+.callout code{background:var(--paper)}
+.callout.root,.callout.done{background:var(--light);border-color:var(--rule);color:var(--text)}
+.callout.root strong{font-weight:500}
+.callout.root svg{color:var(--muted)}
+.callout.done{background:var(--soft);border-color:var(--border)}
+.callout.done svg{color:var(--accent)}
+.table-wrap{margin:22px 0;max-width:100%;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.5}
+th,td{padding:13px 15px;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+th{background:var(--light);font-size:13.5px;font-weight:650}
+td{border-top:1px solid var(--rule)}
+td:first-child{color:var(--ink);font-weight:550}
+td code{font-size:13px}
+.route a{text-decoration:none;font-weight:600;display:inline-block;min-width:1.15em;text-align:center}
+.route a:hover{text-decoration:underline}
+.route td:nth-child(2){color:var(--muted);white-space:nowrap}
+.codebox{background:#152631;color:#e9f1f5;margin:15px 0 23px;border-radius:10px;overflow:hidden;break-inside:avoid}
+.codebar{border-bottom:1px solid #30434d;justify-content:space-between;padding:8px 13px 8px 18px;color:#c0d4db;font:12px var(--mono)}
+.codebar span{display:flex;align-items:center;gap:8px}
+.copy{border:1px solid transparent;color:#dde9ed;font:13px/19px "Segoe UI",Arial,sans-serif;padding:3px 7px}
+.copy:hover,.copy:focus-visible{border-color:#4d656e;background:#263d49}
+.copy.ok{color:#86ebc8}
+pre{margin:0;padding:17px 19px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+pre code{font:14px/1.65 var(--mono);padding:0;border:0;background:none;color:inherit}
+pre .s{color:#b4ecbd}pre .kw{color:#8fdbfa}pre .v{color:#f5c788}
+footer{border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:15px;padding:24px 0 42px;font-size:14px;color:var(--muted)}
+.back{gap:6px;text-decoration:none}
+.skip{position:fixed;left:10px;top:-100px;padding:10px;z-index:20;background:var(--paper)}
+.skip:focus{top:8px}
+#menu,.nojs .actions,.nojs .copy{display:none}
+.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(max-width:1030px){
+ .shell{padding-inline:26px}.page{grid-template-columns:202px minmax(0,1fr);gap:30px}
+ .side a{font-size:14px;padding-left:5px}.side a.sub{padding-left:36px}.side a.sub:before{left:15px}
+ th,td{padding:11px}
+}
+@media(max-width:840px){
+ :root{--bar:59px}.shell{padding-inline:22px}.page{display:block;padding-top:27px}
+ #menu{display:flex}.brand span+span{display:none}
+ .side{position:static;max-height:none;padding:0 0 24px}
+ .js .side{display:none;position:fixed;left:0;right:0;top:var(--bar);background:var(--paper);padding:18px 22px 24px;z-index:6;border-bottom:1px solid var(--rule);max-height:calc(100dvh - var(--bar));box-shadow:0 12px 20px #132b411f}
+ .js .side.open{display:block}
+}
+@media(max-width:620px){
+ body{font-size:15.5px}.shell{padding-inline:16px}.brand{font-size:15px;gap:8px}
+ .tool.print span{display:none}.tool.print{padding:8px}.actions{gap:5px}
+ .callout{padding:14px 12px;gap:9px;font-size:14.5px;margin:18px 0}
+ .lead,p.lead{font-size:16.5px}.intro{padding-bottom:14px}
+ section{padding:28px 0 16px}h2{gap:9px}h3{font-size:20px}
+ pre{padding:13px}pre code{font-size:13px}.codebar{padding:6px 8px 6px 13px}
+ table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ td{padding:4px 13px;border:0}
+ td:first-child{padding-block:10px;background:var(--light);margin-bottom:6px;font-weight:650}
+ tr+tr{border-top:1px solid var(--rule)}
+ td:last-child{padding-bottom:13px}
+ td:not(:first-child)::before{content:attr(data-label);display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:1px}
+ .route td:nth-child(2){white-space:normal}
+ .route a{padding-inline:3px}
+ footer{flex-wrap:wrap}
+}
+@media(max-width:370px){.brand .logo-name{display:none}}
+@media print{
+ :root,html[data-theme]{color-scheme:light;--paper:white;--ink:#000;--text:#222;--muted:#394354;--light:#f1f1f1;--rule:#aaa;--accent:#063b30;--cream:#fff9ed;--caution:#302306;--soft:#eef8f4;--bar:0px}
+ body{font-size:10.5pt;line-height:1.4}
+ header,.side,.copy,.skip,footer,.codebar{display:none!important}
+ .shell{padding:0;max-width:none}.page{display:block}
+ h1{font-size:24pt}h2{font-size:17pt}h3{font-size:14pt}
+ h1,h2,h3{break-after:avoid}
+ .callout,.table-wrap,.codebox{break-inside:avoid}
+ .table-wrap,.codebox{overflow:visible}
+ .callout,table,td code,th,p.lead{font-size:10pt}
+ td,th{padding:6px}
+ .codebox{border:1px solid #bbb;color:black;background:#fff}
+ pre{overflow:visible;padding:9px}pre code{font-size:9.5pt}pre span{color:black!important}
+ section{padding:20px 0 10px}a{color:inherit}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#start">К инструкции</a>
+<header>
+  <div class="shell top">
+    <a class="brand" href="#start" aria-label="ai-dev-test, к началу"><span class="mark"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg></span><b class="logo-name">ai-dev-test</b><span class="sr"></span><span>Руководство по запуску</span></a>
+    <div class="actions">
+      <button type="button" id="menu" class="tool" aria-controls="contents" aria-expanded="false"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Разделы</button>
+      <button class="tool square" type="button" id="theme" aria-pressed="false" aria-label="Тёмная тема" title="Тёмная тема"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M12 2v20 M15 6v12M18 8v8"/></svg></button>
+      <button type="button" class="tool print" aria-label="Печать" title="Распечатать или сохранить в PDF"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 8V3h12v5 M6 17H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z M18 11h.1"/></svg><span>Печать</span></button>
+    </div>
+  </div>
+</header>
+<div class="shell page">
+<nav class="side" id="contents" aria-label="Разделы руководства">
+<div class="navtitle">Содержание</div>
+<a href="#start"><span class="id" aria-hidden="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7Z"/></svg></span>Обзор</a>
+<a href="#clone"><span class="id" aria-hidden="true">01</span>Клонирование</a>
+<a href="#setup"><span class="id" aria-hidden="true">02</span>Окружение</a>
+<a href="#pip" class="sub">Через pip</a>
+<a href="#uv" class="sub">Через uv</a>
+<a href="#offline"><span class="id" aria-hidden="true">03</span>Без модели</a>
+<a href="#models"><span class="id" aria-hidden="true">04</span>Подключение LLM</a>
+<a href="#luna" class="sub">Luna · LiteLLM</a>
+<a href="#qwen" class="sub">Qwen · llama.cpp</a>
+<a href="#ask"><span class="id" aria-hidden="true">05</span>Ответ модели</a>
+<a href="#again"><span class="id" aria-hidden="true">06</span>Повторный запуск</a>
+<a href="#issues"><span class="id" aria-hidden="true">07</span>Диагностика</a>
+<hr><a href="#results"><span class="id" aria-hidden="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12l5 5L20 6"/></svg></span>Итоги проверки</a>
+</nav>
+<main>
+<div class="intro" id="start"><div class="label">Runbook</div><h1>Запуск ИИ-ассистента по внутренней базе знаний</h1>
+<p class="lead">Инструкция для Bash в WSL 2 с Ubuntu 24.04 и Python 3.12. Сначала проверьте
+автономный поиск, затем задайте тот же вопрос с подключённой моделью.
+Каждая команда обрабатывает один вопрос.</p>
+<div class="callout"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M12 11v5 M12 7v.5"/></svg>
+<p><strong>Для подключения модели используйте свои настройки.</strong> URL и параметры
+моделей в этом руководстве приведены для тестовой установки. Подставьте
+базовый URL своего сервиса, имя доступной модели и свой ключ, если он нужен.
+Сервис должен поддерживать интерфейс OpenAI API Chat Completions.
+Для автономного поиска эти настройки не нужны.</p>
+</div>
+<div class="table-wrap route"><table>
+<thead>
+<tr>
+<th>Что хотите проверить</th>
+<th>Какие шаги выполнить</th>
+<th>Что должно появиться</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Что хотите проверить">Автономный поиск</td>
+<td data-label="Какие шаги выполнить"><a href="#clone">1</a> → <a href="#setup">2</a> → <a href="#offline">3</a></td>
+<td data-label="Что должно появиться">Выдержки из базы знаний</td>
+</tr>
+<tr>
+<td data-label="Что хотите проверить">GPT-6 Luna через LiteLLM</td>
+<td data-label="Какие шаги выполнить"><a href="#clone">1</a> → <a href="#setup">2</a> → <a href="#offline">3</a> → <a href="#luna">4А</a> → <a href="#ask">5</a></td>
+<td data-label="Что должно появиться">Ответ модели и выдержки</td>
+</tr>
+<tr>
+<td data-label="Что хотите проверить">Qwen 2.5 7B через llama.cpp</td>
+<td data-label="Какие шаги выполнить"><a href="#clone">1</a> → <a href="#setup">2</a> → <a href="#offline">3</a> → <a href="#qwen">4Б</a> → <a href="#ask">5</a></td>
+<td data-label="Что должно появиться">Ответ модели и выдержки</td>
+</tr>
+</tbody>
+</table></div>
+<p>Окружение устанавливают один раз. Для проверки второй модели повторите
+только её настройку и шаг 5. Можно использовать и другой совместимый сервис.</p>
+</div>
+<section id="clone"><h2><span class="n">01</span>Клонировать проект</h2>
+<p>Откройте терминал Ubuntu. Понадобятся доступ к
+<a href="https://github.com/OctaDim/ai-dev-test">репозиторию на GitHub</a> и Git.
+Если Git отсутствует, установите его в Ubuntu.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>sudo apt update
+sudo apt install git
+</code></pre>
+</div>
+<p>Клонирование выполняйте <strong>из родительского каталога</strong>. В примере это
+<code>~/assistant-check</code>. Если в нём уже есть копия <code>ai-dev-test</code>, выберите
+другой пустой каталог. Не удаляйте существующую копию.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>mkdir -p <span class="s">"</span><span class="v">$HOME</span><span class="s">/assistant-check</span><span class="s">"</span> &amp;&amp;
+<span class="kw">cd</span> <span class="s">"</span><span class="v">$HOME</span><span class="s">/assistant-check</span><span class="s">"</span> &amp;&amp;
+git clone https://github.com/OctaDim/ai-dev-test &amp;&amp;
+<span class="kw">cd</span> ai-dev-test
+</code></pre>
+</div>
+<div class="callout root"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 18V6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M2 10h20"/></svg><p><strong>Все приведённые ниже команды необходимо выполнять из корневой директории проекта, в которой находятся файлы <code>README.md</code> и <code>requirements.txt</code>.</strong></p></div>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code><span class="kw">pwd</span>
+ls README.md requirements.txt app/cli.py app/rag.py
+</code></pre>
+</div>
+<p>В примере путь заканчивается на <code>/assistant-check/ai-dev-test</code>. Должны быть
+видны все четыре файла. Если команда завершилась с ошибкой, устраните её
+перед следующим шагом.</p>
+</section>
+<section id="setup"><h2><span class="n">02</span>Создать окружение и установить зависимости</h2>
+<p>Выберите <strong>один</strong> способ. Оба создают <code>.venv</code> в корне проекта и используют
+один <a href="https://github.com/OctaDim/ai-dev-test/blob/1752fb1856673f32ef1350130da2bb3d26f37b76/requirements.txt">requirements.txt</a>. Выполняйте команды в одном
+терминале. Для создания окружения и установки пакетов Python <code>sudo</code> не нужен.</p>
+<h3 id="pip">2А. Через pip</h3>
+<p>Если в Ubuntu нет Python 3.12 или модуля для создания виртуальных окружений,
+установите системные пакеты Python 3.12 и venv.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>sudo apt update
+sudo apt install python3.12 python3.12-venv
+</code></pre>
+</div>
+<p>Создайте и <a href="https://docs.python.org/3.12/library/venv.html">активируйте окружение</a>.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>python3.12 -m venv .venv
+<span class="kw">source</span> .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip check
+</code></pre>
+</div>
+<p>Если проверка не выявила конфликтов, переходите к шагу 3.</p>
+<h3 id="uv">2Б. Через uv</h3>
+<p>Если <code>uv</code> ещё не установлен, воспользуйтесь
+<a href="https://docs.astral.sh/uv/getting-started/installation/">установщиком Astral</a>.
+Если нет <code>curl</code>, сначала выполните <code>sudo apt update &amp;&amp; sudo apt install curl</code>.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh
+<span class="kw">export</span> <span class="v">PATH</span>=<span class="s">"</span><span class="v">$HOME</span><span class="s">/.local/bin:</span><span class="v">$PATH</span><span class="s">"</span>
+uv --version
+</code></pre>
+</div>
+<p>Создайте <a href="https://docs.astral.sh/uv/pip/environments/">окружение с Python 3.12</a>
+и установите зависимости.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>uv venv --python 3.12 .venv
+<span class="kw">source</span> .venv/bin/activate
+uv pip install -r requirements.txt
+uv pip check
+</code></pre>
+</div>
+</section>
+<section id="offline"><h2><span class="n">03</span>Проверить запуск без модели</h2>
+<div class="callout root"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 18V6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M2 10h20"/></svg><p><strong>Все приведённые ниже команды необходимо выполнять из корневой директории проекта, в которой находятся файлы <code>README.md</code> и <code>requirements.txt</code>.</strong></p></div>
+<p>Проверьте, что используется Python 3.12 из <code>.venv/bin/python</code>. Для контрольного
+запуска задайте стандартный размер фрагмента и отключите дополнительную
+модель проверки ответа. Пустой адрес отключает обращения к обеим моделям,
+даже если в локальном <code>.env</code> сохранены адреса.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code><span class="kw">source</span> .venv/bin/activate
+<span class="kw">command</span> -v python
+python --version
+<span class="kw">export</span> <span class="v">CHUNK_SIZE</span>=200 <span class="v">JUDGE_ENABLED</span>=<span class="kw">false</span>
+<span class="kw">export</span> <span class="v">LLM_BASE_URL</span>=<span class="s">""</span> <span class="v">LLM_API_KEY</span>=<span class="s">""</span> <span class="v">LLM_MODEL</span>=<span class="s">""</span>
+</code></pre>
+</div>
+<p><strong>Через консоль</strong></p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>python -m app.cli <span class="s">"Сколько дней хранятся бэкапы БД?"</span>
+</code></pre>
+</div>
+<p><strong>Через Python</strong> — блок целиком выполняется в Bash.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>python - <span class="s">&lt;&lt;'PY'
+from app.rag import RAG
+
+print(RAG().ask("Сколько дней хранятся бэкапы БД?")["answer"])
+PY</span>
+</code></pre>
+</div>
+<div class="callout done"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12l5 5L20 6"/></svg><p><strong>Критерий успеха.</strong> Обе команды выводят «Найденные источники». В выдержке
+из политики резервного копирования указан срок <strong>14 дней</strong> для баз данных.
+В этом режиме отдельного ответа перед источниками нет. Для работы без модели
+на этом можно закончить.</p></div>
+</section>
+<section id="models"><h2><span class="n">04</span>Выбрать модель и передать настройки</h2>
+<p>Для генерации нужен запущенный сервис, доступный из WSL. Клонирование
+ассистента не запускает LiteLLM или llama.cpp. Проверьте наличие
+<a href="https://github.com/OctaDim/ai-dev-test/blob/1752fb1856673f32ef1350130da2bb3d26f37b76/prompts/generator.md">инструкции генератора</a>.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code><span class="kw">test</span> -s prompts/generator.md &amp;&amp; <span class="kw">echo</span> <span class="s">"Инструкция генератора найдена"</span>
+</code></pre>
+</div>
+<p>Этот файл входит в проверенную версию. Если сообщения нет, проверьте каталог
+и версию проекта. В копии без инструкции подготовьте её по
+<a href="https://github.com/OctaDim/ai-dev-test/blob/1752fb1856673f32ef1350130da2bb3d26f37b76/prompts/generator.example.md">generator.example.md</a>. Существующий файл
+сохраните, поскольку шаблон содержит только пример.</p>
+<p><strong>Что получает сервис.</strong> Ассистент передаёт инструкцию, вопрос и найденные
+выдержки. Используйте доверенный адрес, для удалённого сервиса — HTTPS.
+Локальный шлюз может пересылать запросы провайдеру. Каждый запуск с генерацией
+может расходовать квоту.</p>
+<div class="callout"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M12 11v5 M12 7v.5"/></svg>
+<p><strong>URL и параметры обеих моделей тестовые.</strong> Используйте данные своего
+сервиса с поддержкой OpenAI API Chat Completions. Ассистент добавляет
+<code>/chat/completions</code> к базовому URL и отправляет запрос методом <code>POST</code>.
+Например, для адреса <code>https://llm.example.org/v1/chat/completions</code>
+введите только <code>https://llm.example.org/v1</code>. Путь <code>/v1</code> зависит от сервиса.</p>
+</div>
+<p>Переменные в первом столбце читает приложение. В двух других столбцах
+показано, откуда взять значения в тестовых файлах подключения. Для своего
+сервиса используйте данные его администратора или провайдера.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Переменная приложения</th>
+<th>GPT-6 Luna через LiteLLM</th>
+<th>Qwen 2.5 7B через llama.cpp</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Переменная приложения">Адрес API (<code>LLM_BASE_URL</code>)</td>
+<td data-label="GPT-6 Luna через LiteLLM"><code>LITELLM_BASE_URL</code></td>
+<td data-label="Qwen 2.5 7B через llama.cpp"><code>BASE_URL</code></td>
+</tr>
+<tr>
+<td data-label="Переменная приложения">Имя модели (<code>LLM_MODEL</code>)</td>
+<td data-label="GPT-6 Luna через LiteLLM"><code>MODEL</code>, пример <code>openai/gpt-6-luna</code></td>
+<td data-label="Qwen 2.5 7B через llama.cpp"><code>MODEL</code>, пример <code>qwen2.5:7b</code></td>
+</tr>
+<tr>
+<td data-label="Переменная приложения">Ключ (<code>LLM_API_KEY</code>)</td>
+<td data-label="GPT-6 Luna через LiteLLM"><code>LITELLM_API_KEY</code></td>
+<td data-label="Qwen 2.5 7B через llama.cpp"><code>API_KEY</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Если записи имеют вид <code>ИМЯ: значение</code>, копируйте текст после <strong>первого</strong>
+двоеточия. Сохраните двоеточия в URL, порте и имени модели. Не выполняйте
+файлы подключения через <code>source</code> и не копируйте их в проект.</p>
+<p>Выполните <strong>один</strong> блок целиком в текущем терминале. Для другого совместимого
+сервиса подойдёт блок 4А. Введите свои значения по запросу. Ключ вводится
+скрыто. Если сервер работает без авторизации, на запрос ключа нажмите Enter.
+При смене сервиса заменяйте все три настройки вместе.</p>
+<h3 id="luna">4А. GPT-6 Luna через LiteLLM</h3>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>{
+  <span class="kw">set</span> +x
+  <span class="kw">export</span> <span class="v">LLM_BASE_URL</span>=<span class="s">""</span> <span class="v">LLM_MODEL</span>=<span class="s">""</span> <span class="v">LLM_API_KEY</span>=<span class="s">""</span> <span class="v">JUDGE_ENABLED</span>=<span class="kw">false</span>
+  <span class="v">IFS</span>= <span class="kw">read</span> -r -p <span class="s">"Базовый URL вашего API: "</span> LLM_BASE_URL
+  <span class="v">IFS</span>= <span class="kw">read</span> -r -p <span class="s">"Имя модели на вашем сервисе: "</span> LLM_MODEL
+  <span class="v">IFS</span>= <span class="kw">read</span> -r -s -p <span class="s">"Ключ API (если требуется): "</span> LLM_API_KEY
+  <span class="kw">printf</span> <span class="s">'\n'</span>
+}
+</code></pre>
+</div>
+<p>Перейдите к шагу 5.</p>
+<h3 id="qwen">4Б. Qwen 2.5 7B через llama.cpp</h3>
+<p><strong>Проверьте размер контекста на сервере модели.</strong> При лимите 2048 токенов
+llama.cpp возвращал HTTP 400. Два варианта вопроса потребовали 3133 и 3350
+входных токенов, ещё часть окна нужна для ответа. С окном <strong>8192 токена</strong>
+ассистент успешно ответил через консоль и Python.</p>
+<p>Если контекст слишком мал, администратор может изменить
+<a href="https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md">размер контекста</a>
+в команде запуска <code>llama-server</code> и перезапустить сервис. В тестовой установке
+использовали <code>--ctx-size 8192</code>. Подберите значение с учётом модели и доступной
+памяти. Проверьте размер окна на один запрос. Код ассистента менять не нужно.</p>
+<p>В терминале ассистента выполните следующий блок.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>{
+  <span class="kw">set</span> +x
+  <span class="kw">export</span> <span class="v">LLM_BASE_URL</span>=<span class="s">""</span> <span class="v">LLM_MODEL</span>=<span class="s">""</span> <span class="v">LLM_API_KEY</span>=<span class="s">""</span> <span class="v">JUDGE_ENABLED</span>=<span class="kw">false</span>
+  <span class="v">IFS</span>= <span class="kw">read</span> -r -p <span class="s">"Базовый URL llama.cpp (BASE_URL): "</span> LLM_BASE_URL
+  <span class="v">IFS</span>= <span class="kw">read</span> -r -p <span class="s">"Имя модели на сервере (MODEL): "</span> LLM_MODEL
+  <span class="v">IFS</span>= <span class="kw">read</span> -r -s -p <span class="s">"Ключ сервера (API_KEY, если требуется): "</span> LLM_API_KEY
+  <span class="kw">printf</span> <span class="s">'\n'</span>
+}
+</code></pre>
+</div>
+</section>
+<section id="ask"><h2><span class="n">05</span>Получить ответ выбранной модели</h2>
+<div class="callout root"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 18V6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M2 10h20"/></svg><p><strong>Все приведённые ниже команды необходимо выполнять из корневой директории проекта, в которой находятся файлы <code>README.md</code> и <code>requirements.txt</code>.</strong></p></div>
+<p>Проверьте настройки без вывода ключа. Этот блок проверяет заполнение полей.
+Если адрес или имя модели заданы неверно либо сервис требует ключ, а вы
+его не ввели, повторите выбранный блок шага 4.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code><span class="kw">if</span> [[ <span class="v">$LLM_BASE_URL</span> != http://?* &amp;&amp; <span class="v">$LLM_BASE_URL</span> != https://?* ]] ||
+   [[ <span class="s">${</span><span class="v">LLM_BASE_URL</span>%/<span class="s">}</span> == */chat/completions || -z <span class="v">$LLM_MODEL</span> ]]; <span class="kw">then</span>
+  <span class="kw">echo</span> <span class="s">"Проверьте базовый URL и имя модели на шаге 4"</span>
+<span class="kw">elif</span> [[ -n <span class="v">$LLM_API_KEY</span> ]]; <span class="kw">then</span>
+  <span class="kw">echo</span> <span class="s">"Адрес, модель и ключ заданы"</span>
+<span class="kw">else</span>
+  <span class="kw">echo</span> <span class="s">"Адрес и модель заданы. Запрос будет отправлен без ключа"</span>
+<span class="kw">fi</span>
+</code></pre>
+</div>
+<p><strong>Через консоль</strong></p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>python -m app.cli <span class="s">"Сколько дней хранятся бэкапы БД?"</span>
+</code></pre>
+</div>
+<p><strong>Через Python</strong></p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>python - <span class="s">&lt;&lt;'PY'
+from app.rag import RAG
+
+print(RAG().ask("Сколько дней хранятся бэкапы БД?")["answer"])
+PY</span>
+</code></pre>
+</div>
+<div class="callout done"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12l5 5L20 6"/></svg><p><strong>Критерий успеха.</strong> В обоих случаях перед блоком «Найденные источники»
+есть отдельный ответ модели со сроком <strong>14 дней</strong>. Формулировка может
+различаться. Один лишь код выхода <code>0</code> не подтверждает правильность ответа.
+Для проверки второго подключения выполните другой блок шага 4 и повторите
+обе команды шага 5.</p></div>
+</section>
+<section id="again"><h2><span class="n">06</span>Повторный запуск и завершение работы</h2>
+<p>В новом терминале сначала вернитесь в корень клона. Подставьте свой путь,
+если выбрали другой каталог на шаге 1.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code><span class="kw">cd</span> <span class="s">"</span><span class="v">$HOME</span><span class="s">/assistant-check/ai-dev-test</span><span class="s">"</span> &amp;&amp; <span class="kw">source</span> .venv/bin/activate
+</code></pre>
+</div>
+<p>Для автономного поиска повторите шаг 3. Для генерации выполните шаги 4 и 5.
+Переустанавливать зависимости при каждом открытии терминала не требуется.</p>
+<p>Файл <code>.env</code> необязателен. Если он нужен, используйте формат
+<a href="https://github.com/OctaDim/ai-dev-test/blob/1752fb1856673f32ef1350130da2bb3d26f37b76/.env.example">.env.example</a> с записями <code>ИМЯ=значение</code>. Каждая переменная
+окружения, включая пустую, переопределяет только одноимённое поле файла.
+Приложение читает настройки один раз при запуске процесса. После смены
+настроек перезапустите команду или интерактивный сеанс Python.</p>
+<p>По окончании работы очистите переменные и выйдите из окружения.
+Если хотите продолжить с настройками из <code>.env</code>, выполните только строку
+<code>unset</code>. После этого адрес из файла снова разрешит отправку запросов.
+Для гарантированного автономного режима используйте шаг 3.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code><span class="kw">unset</span> LLM_BASE_URL LLM_MODEL LLM_API_KEY JUDGE_ENABLED CHUNK_SIZE
+deactivate
+</code></pre>
+</div>
+</section>
+<section id="issues"><h2><span class="n">07</span>Если что-то пошло не так</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Симптом</th>
+<th>Что проверить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Симптом">Нет <code>.venv/bin/activate</code></td>
+<td data-label="Что проверить">Проверьте каталог командой <code>pwd</code>. В новом клоне сначала выполните шаг 2.</td>
+</tr>
+<tr>
+<td data-label="Симптом">Ошибка <code>ensurepip</code></td>
+<td data-label="Что проверить">Для способа с pip установите <code>python3.12-venv</code> и повторите шаг 2А.</td>
+</tr>
+<tr>
+<td data-label="Симптом"><code>No module named app</code></td>
+<td data-label="Что проверить">Вернитесь в каталог с <code>README.md</code> и <code>requirements.txt</code>. Запускайте <code>python -m app.cli</code>.</td>
+</tr>
+<tr>
+<td data-label="Симптом">Нет <code>pydantic</code> или <code>pymorphy3</code></td>
+<td data-label="Что проверить">Проверьте <code>command -v python</code>, активацию <code>.venv</code> и установку зависимостей выбранным способом.</td>
+</tr>
+<tr>
+<td data-label="Симптом">Появились только источники</td>
+<td data-label="Что проверить">Проверьте, что адрес задан в том же терминале. После автономного запуска он остаётся пустым до шага 4.</td>
+</tr>
+<tr>
+<td data-label="Симптом">«Недостаточно данных»</td>
+<td data-label="Что проверить">Повторите вопрос из шага 3 со словом «дней». Вариант «Сколько хранятся бэкапы БД?» при проверке пропустил нужную выдержку.</td>
+</tr>
+<tr>
+<td data-label="Симптом">«Техническая ошибка обработки запроса» или <code>response preparation failed</code></td>
+<td data-label="Что проверить">Проверьте инструкцию генератора, адрес, модель и доступность сервиса из WSL. Сверьте код ответа сервера по таблице ниже.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Если у сервиса доступен список моделей, проверьте соединение после шага 4,
+пока переменные заданы. Команда показывает HTTP-статус без тела ответа
+и не отправляет документы. Для неё нужен <code>curl</code>.</p>
+<div class="codebox">
+<div class="codebar"><span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6l6 6-6 6 M12 18h8"/></svg>Bash</span><button class="copy" type="button" aria-label="Копировать команды"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M16 8h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h6Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Копировать</span></button></div>
+<pre><code>{
+  <span class="kw">if</span> [[ -n <span class="v">$LLM_API_KEY</span> ]]; <span class="kw">then</span>
+    <span class="kw">printf</span> <span class="s">'Authorization: Bearer %s\n'</span> <span class="s">"</span><span class="v">$LLM_API_KEY</span><span class="s">"</span>
+  <span class="kw">fi</span>
+} |
+  curl -q --silent --show-error --max-time 15 --noproxy <span class="s">'*'</span> <span class="s">\
+</span>    --header @- --output /dev/null --write-out <span class="s">'HTTP %{http_code}\n'</span> <span class="s">\
+</span>    <span class="s">"</span><span class="s">${</span><span class="v">LLM_BASE_URL</span>%/<span class="s">}</span><span class="s">/models</span><span class="s">"</span>
+</code></pre>
+</div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Результат</th>
+<th>Следующее действие</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Результат">HTTP 200 при получении списка моделей</td>
+<td data-label="Следующее действие">Сервис доступен. Проверьте генерацию на шаге 5.</td>
+</tr>
+<tr>
+<td data-label="Результат">HTTP 400 при генерации</td>
+<td data-label="Следующее действие">Уточните причину на сервере. При превышении контекста вернитесь к шагу 4Б.</td>
+</tr>
+<tr>
+<td data-label="Результат">HTTP 401 или 403</td>
+<td data-label="Следующее действие">Сверьте пару «адрес и ключ» и права на выбранную модель.</td>
+</tr>
+<tr>
+<td data-label="Результат">HTTP 404</td>
+<td data-label="Следующее действие">Сверьте базовый путь API и имя модели. Сервер может не поддерживать список моделей.</td>
+</tr>
+<tr>
+<td data-label="Результат">Ошибка соединения или тайм-аут</td>
+<td data-label="Следующее действие">Проверьте, что сервис запущен и его порт доступен из Ubuntu. Адрес <code>localhost</code> должен вести к нужному сервису из WSL.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="results">Результаты проверки на версии приложения <code>1752fb1</code></h3>
+<p>В чистом клоне под WSL Ubuntu 24.04 использовали Python 3.12 и окружение,
+созданное через uv. Проверка относится к вопросу со словом «дней».</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Сценарий</th>
+<th>Консоль</th>
+<th>Python</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Сценарий">Без модели</td>
+<td data-label="Консоль">Найдена нужная выдержка</td>
+<td data-label="Python">Найдена нужная выдержка</td>
+</tr>
+<tr>
+<td data-label="Сценарий">GPT-6 Luna через LiteLLM</td>
+<td data-label="Консоль">Получен верный ответ</td>
+<td data-label="Python">Получен верный ответ</td>
+</tr>
+<tr>
+<td data-label="Сценарий">Qwen 2.5 7B через llama.cpp с окном 8192 токена</td>
+<td data-label="Консоль">Получен верный ответ</td>
+<td data-label="Python">Получен верный ответ</td>
+</tr>
+</tbody>
+</table></div>
+<p>Все шесть запусков дали правильный результат на контрольном вопросе.
+Приоритет переменных окружения над <code>.env</code> для адреса, модели и ключа
+проверен на двух локальных тестовых серверах. Установка через pip в этом
+прогоне не выполнялась.</p>
+
+</section>
+<footer><span>ai-dev-test · Руководство по запуску</span><a class="back" href="#start">В начало <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a></footer>
+</main></div>
+<div class="sr" id="message" role="status"></div>
+<script>
+(()=>{
+  const $=s=>document.querySelector(s);
+  const nav=$('.side'), menu=$('#menu'), theme=$('#theme');
+  const links=[...nav.querySelectorAll('a')];
+  const targets=links.map(a=>document.getElementById(a.hash.slice(1)));
+  function select(){
+    const limit=$('header').offsetHeight+60;
+    let idx=0;
+    targets.forEach((e,i)=>{if(e.getBoundingClientRect().top<=limit)idx=i});
+    if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-3)idx=targets.length-1;
+    links.forEach((a,i)=>{if(i===idx)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+  }
+  function closeNav(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}
+  menu.addEventListener('click',()=>{
+    const open=nav.classList.toggle('open');
+    menu.setAttribute('aria-expanded',String(open));
+    if(open)nav.querySelector('[aria-current]')?.focus({preventScroll:true})
+  });
+  document.addEventListener('click',e=>{if(!menu.contains(e.target))closeNav()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){closeNav();menu.focus()}});
+  theme.addEventListener('click',()=>{
+    const dark=document.documentElement.dataset.theme!=='night';
+    document.documentElement.dataset.theme=dark?'night':'day';
+    theme.setAttribute('aria-pressed',String(dark))
+  });
+  $('.print').addEventListener('click',()=>window.print());
+  document.querySelectorAll('.copy').forEach(btn=>{
+    const code=btn.closest('.codebox').querySelector('code');
+    const label=btn.querySelector('span');
+    btn.addEventListener('click',async()=>{
+      let ok=false;
+      try{await navigator.clipboard.writeText(code.textContent);ok=true}
+      catch{
+        const sel=window.getSelection(),range=document.createRange();
+        range.selectNodeContents(code);sel.removeAllRanges();sel.addRange(range);
+        try{ok=document.execCommand('copy')}catch{}
+        if(ok)sel.removeAllRanges()
+      }
+      label.textContent=ok?'Скопировано':'Выделено · Ctrl+C';
+      btn.classList.toggle('ok',ok);
+      $('#message').textContent=ok?'Команды скопированы':'Скопируйте выделенные команды вручную';
+      clearTimeout(btn.timeout);
+      btn.timeout=setTimeout(()=>{label.textContent='Копировать';btn.classList.remove('ok');$('#message').textContent=''},2200)
+    })
+  });
+  let scheduled=false;
+  function update(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;select()})}}
+  window.addEventListener('scroll',update,{passive:true});
+  window.addEventListener('resize',update);
+  document.documentElement.className='js';
+  select()
+})();
+</script>
+</body>
+</html>

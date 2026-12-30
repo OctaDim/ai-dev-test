@@ -53,7 +53,7 @@ export LLM_API_KEY
 read -rsp "Ключ API: " LLM_API_KEY; echo
 ```
 
-Для Luna через LiteLLM укажите URL шлюза, `LLM_MODEL="openai/gpt-6-luna"` и ключ шлюза.
+Например: Для Luna через LiteLLM укажите URL шлюза, `LLM_MODEL="openai/gpt-6-luna"` и ключ шлюза.
 
 ## 5. Запустите с моделью
 

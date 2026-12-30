@@ -19,7 +19,7 @@ h3{margin:22px 0 10px;font-size:19px}
 p{margin:12px 0;overflow-wrap:anywhere}
 .root,.note{font-size:15px;margin:16px 0;padding:12px 16px;border-left:3px solid #12806c;background:#ebf7f3}
 .note{background:#fff6e4;border-color:#ca8114}
-.root strong{font-weight:500}
+.root strong{font-weight:500}.check strong{color:#096956}
 code{font: .9em/1.6 "SFMono-Regular",Consolas,"Liberation Mono",monospace;overflow-wrap:anywhere}
 p code{background:#edf1f4;padding:1px 4px;border-radius:4px;color:#143844}
 .root code,.note code{background:#ffffffb8}
@@ -42,8 +42,7 @@ pre code{font-size:14px}
 <h1>Запуск ИИ-ассистента</h1>
 <p class="sub">Инструкция для Bash Ubuntu 24.04 и Python 3.12</p>
 <h2><span>1</span> Склонируйте проект</h2>
-<p>Откройте терминал в уже созданной пустой папке проекта и выполните команду.
-Благодаря точке в конце команды Git поместит файлы прямо в эту папку.</p>
+<p>Откройте терминал в пустой папке проекта. Сохраните точку в конце команды.</p>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
@@ -52,7 +51,7 @@ pre code{font-size:14px}
 </div>
 <p class="root"><strong>Все приведённые ниже команды необходимо выполнять из корневой директории проекта, в которой находятся файлы <code>README.md</code> и <code>requirements.txt</code>.</strong></p>
 <h2><span>2</span> Установите окружение</h2>
-<p>Выберите <strong>один</strong> способ и выполните команды в том же терминале.</p>
+<p>Выберите один способ. Оставайтесь в том же терминале.</p>
 <div class="ways"><div><h3>Через pip</h3>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
@@ -72,47 +71,41 @@ uv pip install -r requirements.txt
 </code></pre>
 </div>
 </div></div>
-<p>В новом терминале для активации окружения достаточно выполнить <code>source .venv/bin/activate</code> в корне проекта.</p>
-<h2><span>3</span> Запустите ассистента</h2>
-<h3>Без модели</h3>
-<p>Ассистент покажет выдержки из базы знаний.</p>
+<h2><span>3</span> Запустите без модели</h2>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
-<pre><code>export LLM_BASE_URL=""
-python -m app.cli "Сколько дней хранятся бэкапы БД?"
+<pre><code>LLM_BASE_URL="" python -m app.cli "Сколько дней хранятся бэкапы БД?"
 </code></pre>
 </div>
-<h3>С моделью</h3>
-<p class="note"><strong>URL и параметры моделей тестовые.</strong> Введите базовый URL своего сервиса, совместимого с OpenAI API (Chat Completions), имя модели и ключ. Указывайте адрес без <code>/chat/completions</code>, например <code>https://llm.example.org/v1</code>.</p>
-<p>В тестах использовались GPT-6 Luna через LiteLLM (<code>openai/gpt-6-luna</code>) и Qwen через llama.cpp (<code>qwen2.5:7b</code>). Для Qwen на сервере установили окно контекста 8192 токена.</p>
-<p>Выполните блок целиком. Ключ при вводе не отображается. Если он не нужен, нажмите Enter.</p>
+<p class="check"><strong>Проверьте</strong>, что в разделе «Найденные источники» указан срок хранения бэкапов БД — <strong>14 дней</strong>.</p>
+<h2><span>4</span> Укажите URL и ключ API</h2>
+<p class="note"><strong>URL и параметры моделей тестовые.</strong> Подставьте базовый URL своего сервиса, совместимого с OpenAI API (Chat Completions), без <code>/chat/completions</code>. Ключ введите по запросу.</p>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
-<pre><code>{
-  read -rp "Базовый URL: " LLM_BASE_URL
-  read -rp "Имя модели: " LLM_MODEL
-  read -rsp "Ключ API: " LLM_API_KEY
-  echo
-  export LLM_BASE_URL LLM_MODEL LLM_API_KEY
-  python -m app.cli "Сколько дней хранятся бэкапы БД?"
-}
+<pre><code>export LLM_BASE_URL="https://llm.example.org/v1"
+export LLM_API_KEY
+read -rsp "Ключ API: " LLM_API_KEY; echo
 </code></pre>
 </div>
-<p>Перед выдержками появится ответ модели. Для этого вопроса правильный срок хранения — <strong>14 дней</strong>.</p>
-<h3>Из Python</h3>
-<p>Выполните этот блок в том же терминале. Python использует выбранный выше режим.</p>
+<h2><span>5</span> Запустите с моделью</h2>
+<p>Выполните одну команду для своей модели.</p>
+<p><strong>Qwen</strong> (<code>qwen2.5:7b</code> по умолчанию)</p>
 <div class="terminal">
 <div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
 <button type="button" hidden>Копировать</button></div>
-<pre><code>python - &lt;&lt;'PY'
-from app.rag import RAG
-
-print(RAG().ask("Сколько дней хранятся бэкапы БД?")["answer"])
-PY
+<pre><code>python -m app.cli "Сколько дней хранятся бэкапы БД?"
 </code></pre>
 </div>
+<p><strong>Luna</strong> или другая модель — подставьте её имя в команду.</p>
+<div class="terminal">
+<div class="bar"><span aria-hidden="true">❯_ &nbsp; Bash</span>
+<button type="button" hidden>Копировать</button></div>
+<pre><code>LLM_MODEL="openai/gpt-6-luna" python -m app.cli "Сколько дней хранятся бэкапы БД?"
+</code></pre>
+</div>
+<p class="check"><strong>Проверьте</strong>, что перед источниками появился ответ модели со сроком хранения <strong>14 дней</strong>.</p>
 </main>
 <script>
 for (const button of document.querySelectorAll('button')) {

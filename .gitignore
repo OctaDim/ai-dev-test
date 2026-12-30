@@ -111,8 +111,6 @@ Desktop.ini
 /eval/runs/
 /eval/holdout/
 
-# Local prompts. Never load the example prompts as defaults.
-/prompts/generator.md
-/prompts/judge.md
+# Experimental and archived prompts stay local.
 /prompts/judge.experimental.md
 /prompts/archive/

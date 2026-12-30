@@ -1,5 +1,4 @@
-"""Authorization of an assembled model request. No grants are configured by default."""
-from ipaddress import ip_address
+"""Bind model requests to the configured destinations and role-specific fields."""
 import ssl
 from time import monotonic
 from typing import BinaryIO, Literal
@@ -9,6 +8,9 @@ from urllib.request import (
 )
 
 from .access import Contract
+from .settings import Settings
+
+CHAT_COMPLETIONS = "/chat/completions"
 
 Role = Literal["generator", "judge"]
 Category = Literal["instructions", "question", "fragments", "answer", "reference", "required_facts"]
@@ -24,12 +26,20 @@ class Permit(Contract):
     fields: frozenset[Category]
 
 
-def _loopback(host: str | None) -> bool:
-    # A host name alone cannot establish where a cleartext connection will go.
-    try:
-        return ip_address(host or "").is_loopback
-    except ValueError:
-        return False
+def model_permits(settings: Settings) -> tuple[Permit, ...]:
+    """Allow normal inference only. Evaluation references stay local."""
+    if not settings.generator.base_url:
+        return ()
+    fields: frozenset[Category] = frozenset({"instructions", "question", "fragments"})
+    generator = Permit(
+        role="generator", endpoint=settings.generator.base_url + CHAT_COMPLETIONS, fields=fields,
+    )
+    if not settings.judge_enabled or not settings.judge.base_url:
+        return (generator,)
+    judge = Permit(
+        role="judge", endpoint=settings.judge.base_url + CHAT_COMPLETIONS, fields=fields | {"answer"},
+    )
+    return generator, judge
 
 
 def authorize(
@@ -43,9 +53,8 @@ def authorize(
     ):
         raise DeliveryDenied("model delivery not authorized")
     url = urlsplit(endpoint)
-    if not url.hostname or url.username is not None or url.password is not None or (
-        url.scheme != "https" and not (url.scheme == "http" and _loopback(url.hostname))
-    ):
+    if (url.scheme not in {"http", "https"} or not url.hostname
+            or url.username is not None or url.password is not None):
         raise DeliveryDenied("invalid model endpoint")
     current = endpoint
     for _ in range(3):

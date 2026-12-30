@@ -244,7 +244,7 @@ def test_isolated_preview_does_not_convert_block_into_refusal(tmp_path, monkeypa
     assert not snapshot.selected and not snapshot.documents
 
 
-def test_configured_address_alone_cannot_send_material(store, monkeypatch):
+def test_runtime_address_change_cannot_send_material(store, monkeypatch):
     from app import llm
 
     store("Горизонт открыт.")

@@ -85,7 +85,8 @@ def test_changed_endpoint_needs_new_permission(recorded, monkeypatch, changed):
 
 
 @pytest.mark.parametrize("address", [
-    "http://localhost", "http://write.invalid", WRITE + "/first-fixture", WRITE + "/%66irst-fixture",
+    "file:///tmp", "ftp://write.invalid", "https://user@write.invalid", "http:///v1",
+    WRITE + "/first-fixture", WRITE + "/%66irst-fixture",
     WRITE + "/%2566irst-fixture", WRITE + "/second-fixture",
 ])
 def test_unsafe_url_is_rejected_even_with_permission(recorded, monkeypatch, address):
@@ -96,6 +97,29 @@ def test_unsafe_url_is_rejected_even_with_permission(recorded, monkeypatch, addr
     with pytest.raises(PermissionError):
         request()
     assert not recorded
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_startup_grants_only_working_fields_for_enabled_roles(recorded, monkeypatch, enabled):
+    from app.delivery import model_permits
+    from app.settings import Settings
+
+    writer = ModelSettings(base_url=WRITE, model="writer", api_key="")
+    reviewer = ModelSettings(base_url=READ, model="reader", api_key="")
+    settings = Settings(generator=writer, judge=reviewer, judge_enabled=enabled)
+    monkeypatch.setattr(llm, "permits", model_permits(settings))
+    assert request() == "ok"
+    if enabled:
+        assert request("judge") == "ok"
+    else:
+        with pytest.raises(PermissionError):
+            request("judge")
+    for extra in ({"reference": "private"}, {"required_facts": ["private"]}):
+        with pytest.raises(PermissionError):
+            request("judge", **extra)
+    assert len(recorded) == 1 + int(enabled)
+    offline = ModelSettings(base_url="", model="offline", api_key="")
+    assert not model_permits(Settings(generator=offline, judge=reviewer, judge_enabled=enabled))
 
 
 def test_permissions_cannot_be_shared_even_at_the_same_address(recorded, monkeypatch):

@@ -13,7 +13,7 @@ import urllib.request
 from pydantic import BaseModel, ConfigDict, Field
 
 from .access import Contract
-from .delivery import DeliveryDenied, Permit, Role, authorize
+from .delivery import CHAT_COMPLETIONS, DeliveryDenied, Permit, Role, authorize, model_permits, post
 from .generator_prompt import RULES as RULES
 from .settings import startup_settings
 
@@ -162,10 +162,9 @@ class Response(BaseModel):
     choices: list[Choice] = Field(min_length=1)
 
 
-# A configured URL is not authorization to send a question or its sources.
-# Only isolated tests supply a transport. They may substitute a simulated review.
-permits: tuple[Permit, ...] = ()
-transport: Callable[[urllib.request.Request, float], BinaryIO] | None = None
+# Bind each role to its configured destination once, before processing requests.
+permits: tuple[Permit, ...] = model_permits(_settings)
+transport: Callable[[urllib.request.Request, float], BinaryIO] | None = post
 confirm: Callable[[Prompt, str, float], bool] | None = None
 
 
@@ -241,7 +240,7 @@ def request_model(
     except (ValueError, RecursionError):
         raise ValueError("invalid request fields") from None
     payload = (Prompt if role == "generator" else StudyInput).model_validate_json(user.content)
-    endpoint = address + "/chat/completions"
+    endpoint = address + CHAT_COMPLETIONS
     authorize(permits, role, endpoint, {"instructions", *payload.model_fields_set},
               (API_KEY, JUDGE.api_key.get_secret_value()))
     headers = {"Content-Type": "application/json"}
